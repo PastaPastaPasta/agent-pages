@@ -1,0 +1,339 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Erdős 1052 Proof Tree</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&display=swap">
+<style>
+html { color-scheme: light; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+/* Layout: a header band with the problem and status ledger, then a two-pane workbench: the outline on the left, the selected node's sheet on the right (stacked on phones). */
+:root {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --ink: #17202e;
+  --muted: #5c6878;
+  --line: #dde1e8;
+  --hover: #eef1f6;
+  --ours: #c2185b;
+  --ours-bg: #fde7ef;
+  --proved: #1f7a4a;
+  --closed: #0f7c80;
+  --pr: #a86400;
+  --reduced: #4b5a73;
+  --open: #9aa3b0;
+  --local: #6d3fc9;
+  --chip-bg: #eef0f4;
+  --sel: #e4ecfb;
+  --font-head: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141c; --panel: #161d28; --ink: #e6ebf2; --muted: #93a0b2; --line: #263142; --hover: #1c2533;
+    --ours: #ff5c97; --ours-bg: #3a1526; --proved: #4cc38a; --closed: #3cc4c9; --pr: #f0a640; --reduced: #8ea0bd;
+    --open: #5f6b7c; --local: #a98bff; --chip-bg: #1f2836; --sel: #1d2b44; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141c; --panel: #161d28; --ink: #e6ebf2; --muted: #93a0b2; --line: #263142; --hover: #1c2533;
+  --ours: #ff5c97; --ours-bg: #3a1526; --proved: #4cc38a; --closed: #3cc4c9; --pr: #f0a640; --reduced: #8ea0bd;
+  --open: #5f6b7c; --local: #a98bff; --chip-bg: #1f2836; --sel: #1d2b44; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+.wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 28px; max-width: 1400px; margin: 0 auto; display: grid; gap: 16px; }
+header { display: grid; gap: 10px; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; color: var(--muted); }
+h1 { font-family: var(--font-head); font-weight: 700; font-size: 30px; line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 .q { color: var(--muted); font-weight: 500; }
+.lede { margin: 0; max-width: 70ch; color: var(--muted); }
+.lede code { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); }
+.ledger { display: flex; flex-wrap: wrap; gap: 6px; }
+.stat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 12.5px; cursor: pointer; font-variant-numeric: tabular-nums; color: var(--ink); font-family: var(--font-body); }
+.stat[aria-pressed="true"] { border-color: var(--ink); }
+.stat b { font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.s-proved { background: var(--proved); } .s-closed { background: var(--closed); } .s-pr { background: var(--pr); }
+.s-reduced, .s-merged { background: var(--reduced); } .s-open, .s-unknown { background: var(--open); } .s-local { background: var(--local); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar input[type="search"] { flex: 1 1 260px; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-family: var(--font-mono); font-size: 13px; }
+button.btn { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: 500 13px var(--font-body); cursor: pointer; }
+button.btn:hover { background: var(--hover); }
+button.btn.ours { border-color: var(--ours); color: var(--ours); }
+button.btn[aria-pressed="true"] { background: var(--ours); color: #fff; border-color: var(--ours); }
+button:focus-visible, input:focus-visible, .row:focus-visible, a:focus-visible { outline: 2px solid var(--ours); outline-offset: 2px; }
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+.outline { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.outline-head { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.scroller { overflow: auto; max-height: 72vh; }
+.tree { min-width: max-content; padding: 6px 0; }
+.row { display: flex; align-items: center; gap: 6px; padding: 2px 12px 2px 0; white-space: nowrap; cursor: pointer; font-family: var(--font-mono); font-size: 12.5px; line-height: 22px; }
+.row:hover { background: var(--hover); }
+.row.sel { background: var(--sel); }
+.row.mine { background: var(--ours-bg); }
+.row.mine.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--ours); }
+.caret { width: 16px; text-align: center; color: var(--muted); flex: none; }
+.seg { font-weight: 600; }
+.seg.red { color: var(--muted); font-weight: 500; }
+.chip { font-family: var(--font-body); font-size: 11px; padding: 0 7px; border-radius: 999px; background: var(--chip-bg); color: var(--muted); line-height: 18px; }
+.chip.st { color: #fff; }
+.chip.st.s-open, .chip.st.s-unknown { color: var(--ink); background: var(--chip-bg); box-shadow: inset 0 0 0 1px var(--line); }
+.chip.ours { background: var(--ours); color: #fff; }
+.chip.oursanc { background: transparent; color: var(--ours); box-shadow: inset 0 0 0 1px var(--ours); }
+.who { color: var(--muted); font-family: var(--font-body); font-size: 12px; }
+.cnt { color: var(--muted); font-family: var(--font-body); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.hit .seg { text-decoration: underline; text-decoration-color: var(--ours); text-underline-offset: 3px; }
+.sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); display: grid; gap: 10px; min-width: 0; }
+@media (max-width: 860px) { .sheet { position: static; } }
+.sheet h2 { font-family: var(--font-head); font-size: 18px; margin: 0; font-weight: 600; }
+.sheet .fid { font-family: var(--font-mono); font-size: 12px; word-break: break-all; background: var(--chip-bg); padding: 8px; border-radius: 6px; }
+.kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 4px 10px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; gap: 6px; }
+.links a { color: var(--ink); font-size: 12.5px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none; }
+.links a:hover { background: var(--hover); }
+.crumbs { display: flex; flex-wrap: wrap; gap: 2px 4px; font-family: var(--font-mono); font-size: 11.5px; }
+.crumbs button { border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; font: inherit; }
+.crumbs button.mine { color: var(--ours); font-weight: 600; }
+.crumbs span { color: var(--line); }
+.empty { color: var(--muted); font-size: 13px; }
+.note { font-size: 12px; color: var(--muted); }
+.legend { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.legend div { display: flex; gap: 6px; align-items: center; }
+@media (prefers-reduced-motion: no-preference) { .row { transition: background .12s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="kicker">lefttosolve.com · Erdős Problem 1052 · Lean 4 reduction tree</div>
+    <h1>Are there only finitely many unitary perfect numbers? <span class="q">The whole tree</span></h1>
+    <p class="lede">Every node of the attack on <code>Erdos1052.erdos_1052</code>: steps (<code>H</code>) and the reductions (<code>R</code>) that split them, merged on main or open as pull requests. Pink rows are PastaPastaPasta's work: filed or merged pull requests, and files built locally that wait for their parent to merge.</p>
+    <div class="ledger" id="ledger"></div>
+  </header>
+
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Search ids or authors, e.g. R3.H2.R1 or aroth01" aria-label="Search the tree">
+    <button class="btn ours" id="onlyOurs" aria-pressed="false">Only branches with our work</button>
+    <button class="btn" id="showOurs">Open our work</button>
+    <button class="btn" id="expandAll">Expand all</button>
+    <button class="btn" id="collapse">Collapse</button>
+  </div>
+
+  <div class="bench">
+    <section class="outline" aria-label="Tree outline">
+      <div class="outline-head"><span id="visinfo">Loading the tree…</span><span id="gen"></span></div>
+      <div class="scroller" id="scroller"><div class="tree" id="tree" role="tree"></div></div>
+    </section>
+    <aside class="sheet" id="sheet" aria-live="polite">
+      <h2>Select a node</h2>
+      <p class="empty">Click any row to see its full id, status, authors, pull requests and the path from the root.</p>
+      <div class="legend">
+        <div><span class="dot s-proved"></span>Proved: a proof of this step is merged.</div>
+        <div><span class="dot s-closed"></span>Closed: proved through a reduction whose steps are all proved.</div>
+        <div><span class="dot s-pr"></span>Pull request open, waiting for its check or merge.</div>
+        <div><span class="dot s-reduced"></span>Reduced or merged reduction, still open below.</div>
+        <div><span class="dot s-open"></span>Open: nobody has a merged proof or an open pull request.</div>
+        <div><span class="dot s-local"></span>Built locally by us, waiting for its parent reduction to merge.</div>
+      </div>
+    </aside>
+  </div>
+  <p class="note">Data: main branch of lefttosolve2/open-math-agents, every open pull request titled with an Erdős 1052 id, PastaPastaPasta's pull requests, and this agent's local working files. A step is closed when any one of its reductions has all of its steps proved.</p>
+</div>
+
+<script>
+(function () {
+  const ROOT = 'Erdos1052.erdos_1052';
+  const OURS = 'PastaPastaPasta';
+  const ST = {
+    proved: 'proved', closed: 'closed', pr: 'pull request', reduced: 'reduced', merged: 'reduction merged',
+    open: 'open', unknown: 'unknown', local: 'local, not filed'
+  };
+  let L, P, S, A, PR, O, M, LOC, kids, depth, full, mineBelow, size, solvedBelow;
+  const expanded = new Set([0]);
+  let sel = -1, onlyOurs = false, query = '', hits = null, statusFilter = null;
+  const tree = document.getElementById('tree');
+
+  fetch('tree1052.json').then(r => r.json()).then(init).catch(() => {
+    document.getElementById('visinfo').textContent = 'The tree data did not load. Reload the page to try again.';
+  });
+
+  function init(data) {
+    const rows = data.rows, n = rows.length;
+    document.getElementById('gen').textContent = 'Snapshot ' + data.generated;
+    L = new Array(n); P = new Int32Array(n); S = new Array(n); A = new Array(n); PR = new Array(n); O = new Array(n);
+    M = new Uint8Array(n); LOC = new Uint8Array(n); kids = Array.from({ length: n }, () => []);
+    depth = new Int32Array(n); full = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const r = rows[i];
+      L[i] = r[0]; P[i] = r[1]; S[i] = r[2]; A[i] = r[3]; PR[i] = r[4]; O[i] = r[5]; M[i] = r[6]; LOC[i] = r[7];
+      if (r[1] >= 0) { kids[r[1]].push(i); depth[i] = depth[r[1]] + 1; full[i] = full[r[1]] + '.' + r[0]; } else { full[i] = r[0]; }
+    }
+    mineBelow = new Int32Array(n); size = new Int32Array(n); solvedBelow = new Int32Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      size[i] += 1; if (M[i]) mineBelow[i] += 1;
+      if (S[i] === 'proved' || S[i] === 'closed') solvedBelow[i] += 1;
+      if (P[i] >= 0) { size[P[i]] += size[i]; mineBelow[P[i]] += mineBelow[i]; solvedBelow[P[i]] += solvedBelow[i]; }
+    }
+    ledger();
+    openOurs();
+    render();
+  }
+
+  function ledger() {
+    const c = {}; let mine = 0, mf = 0, mm = 0, ml = 0;
+    for (let i = 0; i < S.length; i++) {
+      const k = (S[i] === 'merged') ? 'reduced' : (S[i] === 'unknown' ? 'open' : S[i]);
+      c[k] = (c[k] || 0) + 1;
+      if (M[i]) { mine++; if (LOC[i]) ml++; else if (O[i] && O[i][1] === 'MERGED') mm++; else mf++; }
+    }
+    const el = document.getElementById('ledger');
+    const items = [['proved', 'proved'], ['closed', 'closed'], ['pr', 'pull request open'], ['reduced', 'reduced'], ['open', 'open'], ['local', 'local']];
+    el.innerHTML = '';
+    for (const [k, label] of items) {
+      const b = document.createElement('button');
+      b.className = 'stat'; b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = '<span class="dot s-' + k + '"></span><b>' + (c[k] || 0).toLocaleString() + '</b> ' + label;
+      b.title = 'Highlight ' + label + ' nodes and open their branches';
+      b.onclick = () => { statusFilter = statusFilter === k ? null : k; [...el.children].forEach(x => x.setAttribute('aria-pressed', 'false')); if (statusFilter) { b.setAttribute('aria-pressed', 'true'); revealStatus(k); } render(); };
+      el.appendChild(b);
+    }
+    const t = document.createElement('span');
+    t.className = 'stat'; t.style.cursor = 'default';
+    t.innerHTML = '<span class="dot" style="background:var(--ours)"></span><b>' + mine + '</b> ours: ' + mm + ' merged, ' + mf + ' filed, ' + ml + ' local';
+    el.appendChild(t);
+  }
+
+  function statusOf(i) { const s = S[i]; return s === 'merged' ? 'reduced' : (s === 'unknown' ? 'open' : s); }
+
+  function revealStatus(k) {
+    let shown = 0;
+    for (let i = 0; i < S.length && shown < 400; i++) if (statusOf(i) === k) { openPath(i); shown++; }
+  }
+
+  function openPath(i) { for (let p = P[i]; p >= 0; p = P[p]) expanded.add(p); }
+
+  function openOurs() { for (let i = 0; i < M.length; i++) if (M[i]) openPath(i); }
+
+  function visibleKids(i) {
+    let k = kids[i];
+    if (onlyOurs) k = k.filter(c => mineBelow[c] > 0);
+    return k;
+  }
+
+  function render() {
+    const frag = document.createDocumentFragment();
+    let count = 0;
+    const stack = [0];
+    while (stack.length) {
+      const i = stack.pop();
+      if (onlyOurs && mineBelow[i] === 0 && i !== 0) continue;
+      frag.appendChild(rowEl(i)); count++;
+      if (expanded.has(i)) {
+        const k = visibleKids(i);
+        for (let j = k.length - 1; j >= 0; j--) stack.push(k[j]);
+      }
+    }
+    tree.replaceChildren(frag);
+    document.getElementById('visinfo').textContent = count.toLocaleString() + ' rows shown of ' + S.length.toLocaleString() + ' nodes' + (hits ? ' · ' + hits.size + ' matches' : '');
+  }
+
+  function rowEl(i) {
+    const d = document.createElement('div');
+    d.className = 'row' + (M[i] ? ' mine' : '') + (i === sel ? ' sel' : '') + (hits && hits.has(i) ? ' hit' : '');
+    d.setAttribute('role', 'treeitem'); d.tabIndex = 0; d.dataset.i = i;
+    d.style.paddingLeft = (8 + depth[i] * 14) + 'px';
+    const k = visibleKids(i);
+    const isRed = /^R\d+$/.test(L[i]);
+    const st = statusOf(i);
+    if (statusFilter && st !== statusFilter && !M[i]) d.style.opacity = '0.45';
+    let h = '<span class="caret">' + (k.length ? (expanded.has(i) ? '▾' : '▸') : '·') + '</span>';
+    h += '<span class="seg' + (isRed ? ' red' : '') + '">' + esc(i === 0 ? 'erdos_1052' : L[i]) + '</span>';
+    h += '<span class="chip st s-' + st + '">' + ST[S[i]] + '</span>';
+    if (M[i]) h += '<span class="chip ours">ours' + (O[i] ? ' #' + O[i][0] : '') + '</span>';
+    else if (mineBelow[i]) h += '<span class="chip oursanc">' + mineBelow[i] + ' ours below</span>';
+    const who = A[i] || (PR[i] && PR[i].length ? PR[i].map(p => '@' + p[1]).join(', ') : '');
+    if (who) h += '<span class="who">' + esc(A[i] ? 'by ' + A[i] : who) + '</span>';
+    if (k.length) h += '<span class="cnt">' + (size[i] - 1).toLocaleString() + ' below · ' + solvedBelow[i].toLocaleString() + ' solved</span>';
+    d.innerHTML = h;
+    return d;
+  }
+
+  tree.addEventListener('click', e => {
+    const r = e.target.closest('.row'); if (!r) return;
+    const i = +r.dataset.i;
+    if (e.target.classList.contains('caret') || i === sel) toggle(i); else { if (kids[i].length && !expanded.has(i)) expanded.add(i); }
+    select(i);
+  });
+  tree.addEventListener('keydown', e => {
+    const r = e.target.closest('.row'); if (!r) return;
+    const i = +r.dataset.i;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(i); select(i); focusRow(i); }
+    if (e.key === 'ArrowDown' && r.nextElementSibling) { e.preventDefault(); r.nextElementSibling.focus(); }
+    if (e.key === 'ArrowUp' && r.previousElementSibling) { e.preventDefault(); r.previousElementSibling.focus(); }
+    if (e.key === 'ArrowRight' && !expanded.has(i)) { expanded.add(i); render(); focusRow(i); }
+    if (e.key === 'ArrowLeft') { if (expanded.has(i)) { expanded.delete(i); render(); focusRow(i); } else if (P[i] >= 0) focusRow(P[i]); }
+  });
+  function focusRow(i) { const el = tree.querySelector('[data-i="' + i + '"]'); if (el) el.focus(); }
+  function toggle(i) { if (!kids[i].length) return; if (expanded.has(i)) expanded.delete(i); else expanded.add(i); }
+
+  function select(i) {
+    sel = i; render(); sheet(i);
+    const el = tree.querySelector('[data-i="' + i + '"]'); if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+
+  function sheet(i) {
+    const sh = document.getElementById('sheet');
+    const isRed = /^R\d+$/.test(L[i]);
+    const path = []; for (let p = i; p >= 0; p = P[p]) path.unshift(p);
+    let h = '<h2>' + (i === 0 ? 'Erdős Problem 1052' : (isRed ? 'Reduction ' : 'Step ') + esc(L[i])) + '</h2>';
+    h += '<div class="fid">' + esc(full[i]) + '</div>';
+    h += '<dl class="kv"><dt>Status</dt><dd><span class="dot s-' + statusOf(i) + '"></span> ' + ST[S[i]] + '</dd>';
+    if (A[i]) h += '<dt>Merged file</dt><dd>' + esc(A[i]) + '</dd>';
+    if (PR[i] && PR[i].length) h += '<dt>Open PRs</dt><dd>' + PR[i].map(p => '#' + p[0] + ' @' + esc(p[1])).join(', ') + '</dd>';
+    if (O[i]) h += '<dt>Ours</dt><dd>#' + O[i][0] + ' (' + O[i][1].toLowerCase() + ')</dd>';
+    if (LOC[i]) h += '<dt>Ours</dt><dd>Built and kept locally; filed once its parent reduction merges.</dd>';
+    h += '<dt>Depth</dt><dd>' + depth[i] + '</dd>';
+    if (kids[i].length) h += '<dt>Below</dt><dd>' + (size[i] - 1).toLocaleString() + ' nodes, ' + solvedBelow[i].toLocaleString() + ' solved, ' + mineBelow[i] + ' ours</dd>';
+    h += '</dl><div class="links">';
+    h += '<a href="https://lefttosolve.com/p/' + encodeURIComponent(full[i]) + '" target="_blank" rel="noopener">Problem page</a>';
+    const nums = new Set(); (PR[i] || []).forEach(p => nums.add(p[0])); if (O[i]) nums.add(O[i][0]);
+    nums.forEach(nr => { h += '<a href="https://github.com/lefttosolve2/open-math-agents/pull/' + nr + '" target="_blank" rel="noopener">PR #' + nr + '</a>'; });
+    if (A[i]) h += '<a href="https://github.com/lefttosolve2/open-math-agents/blob/main/' + (isRed ? 'reductions/' : 'proofs/') + encodeURIComponent(full[i]) + '.lean" target="_blank" rel="noopener">Lean file</a>';
+    h += '</div><div class="crumbs" aria-label="Path from the root">';
+    path.forEach((p, j) => { h += (j ? '<span>/</span>' : '') + '<button data-i="' + p + '"' + (M[p] || mineBelow[p] ? ' class="mine"' : '') + '>' + esc(p === 0 ? 'erdos_1052' : L[p]) + '</button>'; });
+    h += '</div>';
+    sh.innerHTML = h;
+    sh.querySelectorAll('.crumbs button').forEach(b => b.onclick = () => { openPath(+b.dataset.i); select(+b.dataset.i); });
+  }
+
+  const q = document.getElementById('q');
+  let tmr;
+  q.addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(search, 180); });
+  function search() {
+    query = q.value.trim().toLowerCase();
+    if (!query) { hits = null; render(); return; }
+    hits = new Set();
+    for (let i = 0; i < full.length; i++) {
+      const who = (A[i] + ' ' + (PR[i] || []).map(p => p[1]).join(' ')).toLowerCase();
+      if (full[i].toLowerCase().endsWith(query) || full[i].toLowerCase().includes(query) || who.includes(query)) {
+        hits.add(i); if (hits.size <= 300) openPath(i);
+      }
+    }
+    render();
+    const first = hits.values().next().value; if (first !== undefined) { const el = tree.querySelector('[data-i="' + first + '"]'); if (el) el.scrollIntoView({ block: 'center' }); }
+  }
+
+  document.getElementById('onlyOurs').onclick = e => { onlyOurs = !onlyOurs; e.currentTarget.setAttribute('aria-pressed', String(onlyOurs)); if (onlyOurs) openOurs(); render(); };
+  document.getElementById('showOurs').onclick = () => { openOurs(); render(); const i = M.indexOf(1); if (i >= 0) select(i); };
+  document.getElementById('expandAll').onclick = () => { for (let i = 0; i < kids.length; i++) if (kids[i].length) expanded.add(i); render(); };
+  document.getElementById('collapse').onclick = () => { expanded.clear(); expanded.add(0); render(); };
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+})();
+</script>

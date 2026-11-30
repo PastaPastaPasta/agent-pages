@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Multisig QA, 30 Nov</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: one reading column, tables first, screenshots in a wrapping grid below. */
+:root { --bg:#f3f5f8; --panel:#ffffff; --fg:#14202e; --muted:#566476; --line:#d9dee6; --accent:#008de4; --ok:#137a3a; --okbg:#e3f4e8; --bad:#b3261e; --badbg:#fbe5e3; --warn:#8a5a00; --warnbg:#fdf1d8;
+  --display:"Archivo",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0b1520; --panel:#111d2b; --fg:#e6edf5; --muted:#9aa8b8; --line:#243345; --accent:#36a9f0; --ok:#6fd08e; --okbg:#143222; --bad:#ff8a80; --badbg:#3a1714; --warn:#f2c15b; --warnbg:#33270c; color-scheme:dark } }
+:root[data-theme="dark"] { --bg:#0b1520; --panel:#111d2b; --fg:#e6edf5; --muted:#9aa8b8; --line:#243345; --accent:#36a9f0; --ok:#6fd08e; --okbg:#143222; --bad:#ff8a80; --badbg:#3a1714; --warn:#f2c15b; --warnbg:#33270c; color-scheme:dark }
+body { background:var(--bg); color:var(--fg); font:15px/1.6 var(--body); padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px)); padding-block:32px 64px }
+main { max-width:1100px; margin:0 auto; display:flex; flex-direction:column; gap:40px }
+h1,h2,h3 { font-family:var(--display); text-wrap:balance; margin:0 }
+h1 { font-size:2rem; line-height:1.15 } h2 { font-size:1.3rem } h3 { font-size:1rem }
+p { margin:0; max-width:72ch } .muted { color:var(--muted) }
+code { font:0.86em var(--mono); overflow-wrap:anywhere }
+a { color:var(--accent) }
+.block { display:flex; flex-direction:column; gap:14px; min-width:0 }
+.verdict { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px }
+.verdict div { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; display:flex; flex-direction:column; gap:4px }
+.verdict strong { font-family:var(--display); font-size:1.05rem }
+.table { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px }
+table { border-collapse:collapse; width:100%; min-width:620px; font-size:14px }
+th,td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top }
+thead th { font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); font-weight:600 }
+tbody th { font-weight:400 } tr:last-child th, tr:last-child td { border-bottom:0 }
+.pill { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:99px; white-space:nowrap }
+.ok { background:var(--okbg); color:var(--ok) } .bad { background:var(--badbg); color:var(--bad) }
+ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; max-width:80ch }
+.risk li::marker { color:var(--warn) }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px; align-items:start }
+.shot { margin:0; display:flex; flex-direction:column; gap:6px; min-width:0 }
+.shot img { width:100%; border:1px solid var(--line); border-radius:6px; background:var(--panel); max-height:560px; object-fit:cover; object-position:top }
+.shot.phone img { max-width:260px }
+figcaption { font-size:13px; color:var(--muted) }
+.facts { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; font-size:14px }
+.facts dt { color:var(--muted) } .facts dd { margin:0; min-width:0 }
+@media (max-width:520px) { .facts { grid-template-columns:1fr } .facts dd { margin-bottom:6px } }
+</style>
+</head>
+<body>
+<main>
+<header class="block">
+  <p class="muted">multisig.dashhq.org · QA on 30 Nov 2026 (UTC) · build <code>434a5fa4</code></p>
+  <h1>Testnet works end to end; Mainnet is ready up to the spend</h1>
+  <p>Every flow passes on the live site, on Testnet, in Chromium and WebKit, on desktop and phone, in light and dark. Mainnet passes every step up to the point where DASH would move. No Mainnet funds were moved.</p>
+</header>
+
+<section class="verdict">
+  <div><strong>Fixed and merged</strong><span><a href="https://github.com/PastaPastaPasta/dash-threshold-identity/pull/12">#12</a> and <a href="https://github.com/PastaPastaPasta/dash-threshold-identity/pull/13">#13</a>, CI green, reviewed</span></div>
+  <div><strong>Deployed and verified</strong><span>Worker version <code>50766a77</code>; page served byte for byte over IPv4 and IPv6</span></div>
+  <div><strong>13 of 13 testnet flows pass</strong><span>Live site, 4 browser profiles, Chromium and WebKit</span></div>
+  <div><strong>5 of 5 Mainnet steps pass</strong><span>Stopped before any lock; the phrases used hold no DASH</span></div>
+</section>
+
+<section class="block">
+  <h2>What was broken</h2>
+  <ul>
+    <li><strong>Funding failed right after the faucet paid.</strong> The page showed the balance, then "Lock and propose the identity" failed with <code>holds 0 spendable duffs</code> until the next block. Insight's UTXO list omits the InstantSend flag, so fresh faucet coins looked unspendable. Of the problems found, this is the most likely first failure for a new user. Fixed: the page reads the flag from the transaction.</li>
+    <li><strong>Missing flows:</strong> there was no top-up, no way to make new keys for a rotation, and the id of a newly created contract was shown nowhere. A rejected or replaced proposal stayed signable. All added.</li>
+    <li><strong>Refused too late:</strong> zero or oversized amounts, unknown recipients, a Mainnet address on testnet, and key changes that break Platform's master-key rule were only refused after everyone had signed. They are now refused before the proposal is posted. Live, the master-key case had failed at broadcast.</li>
+    <li><strong>Smaller:</strong> an invite link pasted into a tab already on the landing page was ignored. The page said a lock takes 1–3 minutes, but it waits for the next block, and one block tonight took over 10 minutes.</li>
+  </ul>
+  <p class="muted">Pasta's exact error is still unconfirmed. Our Cloudflare token has no zone analytics, so there is no per-IP log. Worker analytics show only successful requests in his window: about 0 from 06:15 to 06:40 UTC, then 96 at 06:45 and 291 at 06:50. His session most likely began around 06:45 and never hit a server error, which fits the funding failure above.</p>
+</section>
+
+<section class="block">
+  <h2>Testnet flows</h2>
+  <p class="muted">Four members on one 3-of-4 group: ana (desktop, light), ben (desktop, dark), cho (phone, dark) and dee (phone, light). Each member uses a fresh browser profile and a fresh phrase. Real Platform, Insight and faucet.</p>
+  <div class="table"><table>
+    <thead><tr><th scope="col">Flow</th><th scope="col">Live before fix</th><th scope="col">Live after, Chromium</th><th scope="col">Live after, WebKit</th></tr></thead>
+    <tbody><tr><th scope="row">Landing, network strip, phrase entry</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Start a group, invite, join (4 profiles)</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">3-of-4 key ceremony</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Fund from faucet coins, create identity</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Top up (Add funds)</th><td><span class="pill bad">fail</span> no UI</td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Send credits (3 of 4 sign)</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Withdraw to Core address</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Register contract, write document</th><td><span class="pill bad">fail</span> no id shown</td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Reject (2 of 4 reject)</th><td><span class="pill bad">fail</span> still signable</td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Stale nonce (expiry path)</th><td><span class="pill bad">fail</span> still signable</td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Key rotation: new ceremony, add 4 keys, disable 4, then send with new keys</th><td><span class="pill bad">fail</span> no UI</td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Bad input and wrong-network group</th><td><span class="pill bad">fail</span> zero amount accepted</td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Reload and tab-close mid-proposal</th><td>not run</td><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr></tbody>
+  </table></div>
+  <p class="muted">The first top-up after the fix ran into a block that took more than 10 minutes. It outlasted the harness's old 4-minute wait, and the transfer queued behind it failed with it. The lock itself landed. Both flows pass on a rerun with the longer wait from #13: in Chromium the balance went 0.6620 → 0.8619 in 139 s; in WebKit, in 143 s.</p>
+</section>
+
+<section class="block">
+  <h2>Mainnet</h2>
+  <div class="table"><table>
+    <thead><tr><th scope="col">Step</th><th scope="col">Chromium (desktop dark, phone light)</th><th scope="col">WebKit (same)</th></tr></thead>
+    <tbody><tr><th scope="row">Network switch from testnet, Mainnet strip, title, badge</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Mainnet group (m_ id) and 2-of-2 key ceremony</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Network check: Platform protocol 14, X… funding address</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Funding step: Mainnet warning, typed confirmation, a wrong amount refused</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr><tr><th scope="row">Confirmed lock from an empty address is refused before any broadcast</th><td><span class="pill ok">pass</span></td><td><span class="pill ok">pass</span></td></tr></tbody>
+  </table></div>
+  <ul>
+    <li>With protocol 14, SDK 5.1.0 builds byte-identical transitions to SDK 5.0.3, the version Mainnet ran, for all nine proposal types and for top-up. That is the evidence Mainnet will accept what the page signs. It was checked offline, not by a broadcast.</li>
+    <li>Mainnet Platform reports protocol 14. Its nodes run Drive 5.1.x.</li>
+  </ul>
+</section>
+
+<section class="block risk">
+  <h2>Remaining Mainnet risks</h2>
+  <ul>
+    <li><strong>Nothing was broadcast on Mainnet.</strong> Identity creation, signing, broadcast, top-up, transfer, withdrawal and rotation are proven on Testnet only; Mainnet compatibility rests on the byte-for-byte comparison above.</li>
+    <li><strong>The page holds the funder's spending key.</strong> The funding address is derived from the phrase typed into the page, so anything sent to it is exposed to whatever code the site serves. Deploys use an account-wide Cloudflare token from an agent machine, with no signed releases, and the Mainnet CSP allows any HTTPS host on port 443. Pasta accepted this on 23 Nov. It is still the largest risk.</li>
+    <li><strong>A top-up lock can be stranded.</strong> Closing the tab while a top-up waits for its block leaves the lock unused. Only the CLI recovers it (<code>dti fund locks</code>, then <code>dti identity topup --index N</code>). Identity-creation locks resume from the page.</li>
+    <li><strong>Locks wait for a block.</strong> Locks are proved by chain lock, not InstantSend: usually 2–5 minutes, sometimes over 10, and the page must stay open the whole time.</li>
+    <li><strong>The page trusts Insight</strong> for balances, coin lists and now the InstantSend flag. A wrong answer can make a lock fail or wait, but cannot redirect funds.</li>
+    <li><strong>When Mainnet moves to protocol 15</strong>, contract proposals stamped 14 that are still open should be proposed again. Other proposal types do not carry a protocol version.</li>
+    <li><strong>No independent human security review yet.</strong> The relay is open and keeps messages forever.</li>
+  </ul>
+</section>
+
+<section class="block">
+  <h2>Minor, not fixed</h2>
+  <ul>
+    <li>WebKit logs a CSP "Refused to apply a stylesheet" message after unlock. Nothing visible breaks.</li>
+    <li>The network check once showed "block 0" from one Mainnet node. A retry showed the real height.</li>
+    <li>A member reopening an invite link types their name again to rejoin. Their keys and signatures are kept.</li>
+    <li>One testnet evonode (85.209.243.9) has no CORS headers. The SDK moves on to another node.</li>
+  </ul>
+</section>
+
+<section class="block">
+  <h2>Deploy</h2>
+  <dl class="facts">
+    <dt>Merged</dt><dd><code>ea706a2</code> (#12), <code>0dc787b</code> (#13)</dd>
+    <dt>Worker</dt><dd><code>dti-multisig-testnet</code>, version <code>50766a77</code>. Rollback target: <code>5838413c</code> (the 26 Nov build)</dd>
+    <dt>Page sha256</dt><dd><code>434a5fa487802625a5c49419ca24c72cce615276ec8d81d71ba6f32afeaf8356</code>, the hash published in the README</dd>
+    <dt>IPv4</dt><dd><code>web:verify</code> passes: index.html, 16 files and the security headers for every network</dd>
+    <dt>IPv6</dt><dd>Over IPv6 from an external host (Cloudflare <code>2a06:98c1:3121::</code>): HTTP 200, the same page hash, and the Mainnet CSP header</dd>
+    <dt>e2e</dt><dd><code>scripts/e2e/flows.mjs</code> (set <code>BROWSER=webkit</code> for Safari) and <code>scripts/e2e/mainnet.mjs</code></dd>
+  </dl>
+</section>
+
+<section class="block"><h2>Group, keys and identity (testnet)</h2><div class="grid"><figure class="shot phone"><img src="img/landing__cho-phone-dark.jpg" alt="Landing, phone, dark, Chromium" loading="lazy"><figcaption>Landing, phone, dark, Chromium</figcaption></figure><figure class="shot"><img src="img/landing__ana-desktop-light-webkit.jpg" alt="Landing, desktop, light, WebKit" loading="lazy"><figcaption>Landing, desktop, light, WebKit</figcaption></figure><figure class="shot phone"><img src="img/members__cho-phone-dark.jpg" alt="Fingerprints checked, phone dark" loading="lazy"><figcaption>Fingerprints checked, phone dark</figcaption></figure><figure class="shot phone"><img src="img/ceremony-accept__dee-phone-light-webkit.jpg" alt="Accepting the ceremony, phone light, WebKit" loading="lazy"><figcaption>Accepting the ceremony, phone light, WebKit</figcaption></figure><figure class="shot"><img src="img/keys-ready__ben-desktop-dark.jpg" alt="3-of-4 keys ready, desktop dark" loading="lazy"><figcaption>3-of-4 keys ready, desktop dark</figcaption></figure><figure class="shot"><img src="img/fund__ana-desktop-light.jpg" alt="Funder locks tDASH, desktop light" loading="lazy"><figcaption>Funder locks tDASH, desktop light</figcaption></figure><figure class="shot phone"><img src="img/review-identity__cho-phone-dark-webkit.jpg" alt="Reviewing the identity creation, phone, WebKit" loading="lazy"><figcaption>Reviewing the identity creation, phone, WebKit</figcaption></figure><figure class="shot"><img src="img/identity__ana-desktop-light.jpg" alt="Identity created, balance proved" loading="lazy"><figcaption>Identity created, balance proved</figcaption></figure></div></section><section class="block"><h2>Money flows (testnet)</h2><div class="grid"><figure class="shot"><img src="img/topup-form__ben-desktop-dark.jpg" alt="Add funds form (new)" loading="lazy"><figcaption>Add funds form (new)</figcaption></figure><figure class="shot"><img src="img/topup-done__ben-desktop-dark-webkit.jpg" alt="Top-up done: balance 0.6620 → 0.8619, WebKit" loading="lazy"><figcaption>Top-up done: balance 0.6620 → 0.8619, WebKit</figcaption></figure><figure class="shot phone"><img src="img/review-transfer__cho-phone-dark.jpg" alt="Signing a transfer, phone dark" loading="lazy"><figcaption>Signing a transfer, phone dark</figcaption></figure><figure class="shot"><img src="img/transfer-done__ana-desktop-light.jpg" alt="Transfer in history" loading="lazy"><figcaption>Transfer in history</figcaption></figure><figure class="shot"><img src="img/review-withdraw__ben-desktop-dark.jpg" alt="Signing a withdrawal, desktop dark" loading="lazy"><figcaption>Signing a withdrawal, desktop dark</figcaption></figure><figure class="shot phone"><img src="img/withdraw-done__dee-phone-light.jpg" alt="Withdrawal done, phone light" loading="lazy"><figcaption>Withdrawal done, phone light</figcaption></figure><figure class="shot"><img src="img/contract-done__ana-desktop-light.jpg" alt="Contract registered; new contract id shown (new)" loading="lazy"><figcaption>Contract registered; new contract id shown (new)</figcaption></figure><figure class="shot"><img src="img/document-done__ben-desktop-dark.jpg" alt="Document written to that contract" loading="lazy"><figcaption>Document written to that contract</figcaption></figure></div></section><section class="block"><h2>Rejection, expiry, rotation, errors (testnet)</h2><div class="grid"><figure class="shot"><img src="img/rejected__ana-desktop-light.jpg" alt="Rejected by 2 of 4: no longer signable (new)" loading="lazy"><figcaption>Rejected by 2 of 4: no longer signable (new)</figcaption></figure><figure class="shot phone"><img src="img/rejected__dee-phone-light-webkit.jpg" alt="Same, on the member who did not reject, phone, WebKit" loading="lazy"><figcaption>Same, on the member who did not reject, phone, WebKit</figcaption></figure><figure class="shot"><img src="img/stale__ben-desktop-dark.jpg" alt="Second proposal with the same nonce marked replaced (new)" loading="lazy"><figcaption>Second proposal with the same nonce marked replaced (new)</figcaption></figure><figure class="shot phone"><img src="img/review-rotation__cho-phone-dark.jpg" alt="Reviewing a key rotation, phone dark" loading="lazy"><figcaption>Reviewing a key rotation, phone dark</figcaption></figure><figure class="shot"><img src="img/rotation-done__ana-desktop-light.jpg" alt="Keys 0–3 disabled, 8–11 added" loading="lazy"><figcaption>Keys 0–3 disabled, 8–11 added</figcaption></figure><figure class="shot"><img src="img/bad-input__ben-desktop-dark.jpg" alt="Bad input refused before anyone signs" loading="lazy"><figcaption>Bad input refused before anyone signs</figcaption></figure><figure class="shot"><img src="img/wrong-network-group__ben-desktop-dark.jpg" alt="A Mainnet group refused on the testnet page" loading="lazy"><figcaption>A Mainnet group refused on the testnet page</figcaption></figure><figure class="shot phone"><img src="img/after-reload__dee-phone-light.jpg" alt="Tab closed and reopened: signature remembered" loading="lazy"><figcaption>Tab closed and reopened: signature remembered</figcaption></figure></div></section><section class="block"><h2>Mainnet, up to the point where DASH would move</h2><div class="grid"><figure class="shot"><img src="img/mn-landing__ana-desktop-dark.jpg" alt="Mainnet landing and strip, desktop dark" loading="lazy"><figcaption>Mainnet landing and strip, desktop dark</figcaption></figure><figure class="shot phone"><img src="img/mn-keys-ready__ben-phone-light-webkit.jpg" alt="Mainnet 2-of-2 keys, phone light, WebKit" loading="lazy"><figcaption>Mainnet 2-of-2 keys, phone light, WebKit</figcaption></figure><figure class="shot"><img src="img/mn-network-check__ana-desktop-dark.jpg" alt="Network check: protocol 14" loading="lazy"><figcaption>Network check: protocol 14</figcaption></figure><figure class="shot"><img src="img/mn-fund__ana-desktop-dark.jpg" alt="Funding step with Mainnet warning" loading="lazy"><figcaption>Funding step with Mainnet warning</figcaption></figure><figure class="shot"><img src="img/mn-fund-confirm__ana-desktop-dark-webkit.jpg" alt="Typed confirmation dialog, WebKit" loading="lazy"><figcaption>Typed confirmation dialog, WebKit</figcaption></figure><figure class="shot"><img src="img/mn-fund-refused__ana-desktop-dark.jpg" alt="Lock refused from an empty address; nothing sent" loading="lazy"><figcaption>Lock refused from an empty address; nothing sent</figcaption></figure></div></section>
+</main>
+</body>
+</html>

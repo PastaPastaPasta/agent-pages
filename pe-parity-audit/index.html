@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform Explorer vs Radar: parity audit</title>
+<style>
+:root{--bg:#0d1117;--fg:#e6edf3;--mut:#8b949e;--line:#30363d;--card:#161b22;--a:#58a6ff;--ok:#3fb950;--warn:#d29922;--bad:#f85149}
+@media (prefers-color-scheme: light){:root{--bg:#fff;--fg:#1f2328;--mut:#59636e;--line:#d1d9e0;--card:#f6f8fa;--a:#0969da;--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 80px}h1{font-size:28px;margin:0 0 4px}h2{margin:40px 0 10px;font-size:21px;border-bottom:1px solid var(--line);padding-bottom:6px}h3{font-size:17px;margin:0}
+a{color:var(--a)}code{font-size:12.5px;background:var(--card);padding:1px 4px;border-radius:4px}
+.mut{color:var(--mut)}.tot{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.tot div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 16px;min-width:120px}.tot b{display:block;font-size:26px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600}
+.tw{overflow-x:auto}.s-Covered{color:var(--ok)}.s-Partial{color:var(--warn)}.s-Missing{color:var(--bad)}
+.gap{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:14px 16px;margin:14px 0}
+.gap .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:6px 0}.pill{border:1px solid var(--line);border-radius:999px;padding:1px 9px}
+.urls{font-size:12.5px;word-break:break-all;margin:6px 0}
+details{margin-top:8px}summary{cursor:pointer;color:var(--a)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.pair figure{margin:0}.pair figcaption{font-size:12px;color:var(--mut);margin-bottom:4px}
+.pair .frame{max-height:620px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:#000}.pair img{display:block;width:100%;height:auto}
+@media (max-width:700px){.pair{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>Platform Explorer vs Radar: parity audit</h1>
+<p class="mut">Unified Explorer M1. Read-only audit of the PE frontend (pe.dashhq.org, testnet.pe.dashhq.org) against Radar (explorer.dashhq.org). Checked 2026-11-30 on both networks.</p>
+
+<div class="tot"><div><b class="s-Covered">12</b>pages covered</div><div><b class="s-Partial">8</b>partial</div><div><b class="s-Missing">3</b>missing</div><div><b>23</b>PE pages audited</div><div><b>17</b>gaps: 10 mode A, 5 mode B, 2 other</div><div><b>11</b>PE backend bugs Radar depends on</div></div>
+<p><b>In short:</b></p>
+<ul>
+<li><b>Write flows:</b> every page PE has and Radar lacks outright is a write flow or a doc page: create contract, create token, the API docs, plus signing and broadcasting.</li>
+<li><b>Read side:</b> Radar matches or beats PE on every read-only page, but loses on a few indexer totals:
+ <ul><li>identity, contract and token digest figures;</li>
+ <li>per-epoch activity;</li>
+ <li>chart ranges past one month;</li>
+ <li>the validator boards, filters and activity lists.</li></ul></li>
+<li><b>URLs:</b> no PE URL works on Radar today. Every pattern has a mechanical target, except <code>/document/&lt;id&gt;</code>, which needs a lookup.</li>
+<li><b>Modes:</b> mode A = needs the PE API or indexer; mode B = the Evo SDK or DAPI alone can serve it.</li>
+<li><b>Sizes:</b> S ≈ under a day, M ≈ 1–3 days, L ≈ a week or more.</li>
+</ul>
+
+<h2>Gaps</h2>
+<div class="gap" id="g1"><h3>G1. Create a data contract</h3><div class="meta"><span class="pill s-Missing">Missing</span><span class="pill">Mode: B (write)</span><span class="pill">Size: L</span></div><p>PE has a schema editor and deploys through the browser extension or a pasted private key. Radar is read-only and only links to Bridge from contract pages. It's a product decision: build the editor, point at Bridge, or keep PE's page.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/dataContract/create">pe.dashhq.org/dataContract/create</a> · Radar <a href="https://explorer.dashhq.org/contracts">explorer.dashhq.org/contracts</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/dataContract/create">testnet.pe.dashhq.org/dataContract/create</a> · Radar <a href="https://explorer.dashhq.org/contracts?network=testnet">explorer.dashhq.org/contracts?network=testnet</a></div>
+</div>
+<details open><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/dataContract/create</figcaption><div class="frame"><a href="shots/mainnet-create-contract-pe.webp"><img loading="lazy" src="shots/mainnet-create-contract-pe.webp" alt="Platform Explorer Create a data contract mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/contracts</figcaption><div class="frame"><a href="shots/mainnet-create-contract-radar.webp"><img loading="lazy" src="shots/mainnet-create-contract-radar.webp" alt="Radar Create a data contract mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/dataContract/create</figcaption><div class="frame"><a href="shots/testnet-create-contract-pe.webp"><img loading="lazy" src="shots/testnet-create-contract-pe.webp" alt="Platform Explorer Create a data contract testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/contracts?network=testnet</figcaption><div class="frame"><a href="shots/testnet-create-contract-radar.webp"><img loading="lazy" src="shots/testnet-create-contract-radar.webp" alt="Radar Create a data contract testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g2"><h3>G2. Create a token</h3><div class="meta"><span class="pill s-Missing">Missing</span><span class="pill">Mode: B (write)</span><span class="pill">Size: L</span></div><p>A four-step wizard (essentials, rules, distribution, advanced) with a JSON preview and deploy. Radar has nothing like it. Same decision as G1.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/tokens/create">pe.dashhq.org/tokens/create</a> · Radar <a href="https://explorer.dashhq.org/tokens">explorer.dashhq.org/tokens</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/tokens/create">testnet.pe.dashhq.org/tokens/create</a> · Radar <a href="https://explorer.dashhq.org/tokens?network=testnet">explorer.dashhq.org/tokens?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/tokens/create</figcaption><div class="frame"><a href="shots/mainnet-create-token-pe.webp"><img loading="lazy" src="shots/mainnet-create-token-pe.webp" alt="Platform Explorer Create a token mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/tokens</figcaption><div class="frame"><a href="shots/mainnet-create-token-radar.webp"><img loading="lazy" src="shots/mainnet-create-token-radar.webp" alt="Radar Create a token mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/tokens/create</figcaption><div class="frame"><a href="shots/testnet-create-token-pe.webp"><img loading="lazy" src="shots/testnet-create-token-pe.webp" alt="Platform Explorer Create a token testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/tokens?network=testnet</figcaption><div class="frame"><a href="shots/testnet-create-token-radar.webp"><img loading="lazy" src="shots/testnet-create-token-radar.webp" alt="Radar Create a token testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g3"><h3>G3. Sign and broadcast a state transition</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: B (write); the dry run is A (PE calls Tenderdash check_tx)</span><span class="pill">Size: M</span></div><p>Radar's Transition tool decodes the transition locally and can dry-run it through PE's <code>POST /transaction/verify</code>. It can't sign (extension or private key), broadcast, or wait for the result. It links to Bridge instead.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/developers/broadcast">pe.dashhq.org/developers/broadcast</a> · Radar <a href="https://explorer.dashhq.org/tools/transition">explorer.dashhq.org/tools/transition</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/developers/broadcast">testnet.pe.dashhq.org/developers/broadcast</a> · Radar <a href="https://explorer.dashhq.org/tools/transition?network=testnet">explorer.dashhq.org/tools/transition?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/developers/broadcast</figcaption><div class="frame"><a href="shots/mainnet-broadcast-pe.webp"><img loading="lazy" src="shots/mainnet-broadcast-pe.webp" alt="Platform Explorer Sign and broadcast a state transition mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/tools/transition</figcaption><div class="frame"><a href="shots/mainnet-broadcast-radar.webp"><img loading="lazy" src="shots/mainnet-broadcast-radar.webp" alt="Radar Sign and broadcast a state transition mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/developers/broadcast</figcaption><div class="frame"><a href="shots/testnet-broadcast-pe.webp"><img loading="lazy" src="shots/testnet-broadcast-pe.webp" alt="Platform Explorer Sign and broadcast a state transition testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/tools/transition?network=testnet</figcaption><div class="frame"><a href="shots/testnet-broadcast-radar.webp"><img loading="lazy" src="shots/testnet-broadcast-radar.webp" alt="Radar Sign and broadcast a state transition testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g4"><h3>G4. Wallet actions on entity pages: contract Update, contested-name vote</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: B (write)</span><span class="pill">Size: M</span></div><p>PE lets a connected extension update a contract and cast a masternode vote (towards, abstain or lock) on a contested name. Radar shows the same contest with proof-checked tallies and voters, but voting is a "Vote in Governance" link and updating is "Manage in Bridge".</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/contestedResource/WyJkYXNoIiwibWFya2V0Il0=">pe.dashhq.org/contestedResource/WyJkYXNoIiwibWFya2V0Il0=</a> · Radar <a href="https://explorer.dashhq.org/contest/market">explorer.dashhq.org/contest/market</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/contestedResource/WyJkYXNoIiwicWF3YWFhIl0=">testnet.pe.dashhq.org/contestedResource/WyJkYXNoIiwicWF3YWFhIl0=</a> · Radar <a href="https://explorer.dashhq.org/contest/qawaaa?network=testnet">explorer.dashhq.org/contest/qawaaa?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/contestedResource/WyJkYXNoIiwibWFya2V0Il0=</figcaption><div class="frame"><a href="shots/mainnet-contest-pe.webp"><img loading="lazy" src="shots/mainnet-contest-pe.webp" alt="Platform Explorer Wallet actions on entity pages: contract Update, contested-name vote mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/contest/market</figcaption><div class="frame"><a href="shots/mainnet-contest-radar.webp"><img loading="lazy" src="shots/mainnet-contest-radar.webp" alt="Radar Wallet actions on entity pages: contract Update, contested-name vote mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/contestedResource/WyJkYXNoIiwicWF3YWFhIl0=</figcaption><div class="frame"><a href="shots/testnet-contest-pe.webp"><img loading="lazy" src="shots/testnet-contest-pe.webp" alt="Platform Explorer Wallet actions on entity pages: contract Update, contested-name vote testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/contest/qawaaa?network=testnet</figcaption><div class="frame"><a href="shots/testnet-contest-radar.webp"><img loading="lazy" src="shots/testnet-contest-radar.webp" alt="Radar Wallet actions on entity pages: contract Update, contested-name vote testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g5"><h3>G5. Platform REST API documentation</h3><div class="meta"><span class="pill s-Missing">Missing</span><span class="pill">Mode: A (it documents PE's own API)</span><span class="pill">Size: S</span></div><p>PE's <code>/api</code> documents its HTTP API: about 285 endpoints with examples and curl copy. Radar's <code>/api</code> documents Radar's masternode census API. If PE's API stays, the cheapest fix is a link-out; otherwise there is no equivalent.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/api">pe.dashhq.org/api</a> · Radar <a href="https://explorer.dashhq.org/api">explorer.dashhq.org/api</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/api">testnet.pe.dashhq.org/api</a> · Radar <a href="https://explorer.dashhq.org/api?network=testnet">explorer.dashhq.org/api?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/api</figcaption><div class="frame"><a href="shots/mainnet-api-pe.webp"><img loading="lazy" src="shots/mainnet-api-pe.webp" alt="Platform Explorer Platform REST API documentation mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/api</figcaption><div class="frame"><a href="shots/mainnet-api-radar.webp"><img loading="lazy" src="shots/mainnet-api-radar.webp" alt="Radar Platform REST API documentation mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/api</figcaption><div class="frame"><a href="shots/testnet-api-pe.webp"><img loading="lazy" src="shots/testnet-api-pe.webp" alt="Platform Explorer Platform REST API documentation testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/api?network=testnet</figcaption><div class="frame"><a href="shots/testnet-api-radar.webp"><img loading="lazy" src="shots/testnet-api-radar.webp" alt="Radar Platform REST API documentation testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g6"><h3>G6. Validators list with PE&#x27;s filters</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: A (PE reads Core and Tenderdash)</span><span class="pill">Size: M</span></div><p>Radar's <code>/validators</code> redirects to the Platform view of <code>/masternodes</code>. That view has more columns (blocks this epoch, Drive version, earnings, claimable, upgrade vote) and presets such as proposed, not-in-set and vote-not-counted. What's missing: PE's status filter (in quorum, not in quorum, banned), the blocks-proposed range, last-block height and date ranges, and last-block-hash filters, plus sorting by last proposed.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/validators">pe.dashhq.org/validators</a> · Radar <a href="https://explorer.dashhq.org/masternodes?type=evo&amp;view=platform">explorer.dashhq.org/masternodes?type=evo&amp;view=platform</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/validators">testnet.pe.dashhq.org/validators</a> · Radar <a href="https://explorer.dashhq.org/masternodes?type=evo&amp;view=platform&amp;network=testnet">explorer.dashhq.org/masternodes?type=evo&amp;view=platform&amp;network=testnet</a></div>
+</div>
+<details open><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/validators</figcaption><div class="frame"><a href="shots/mainnet-validators-pe.webp"><img loading="lazy" src="shots/mainnet-validators-pe.webp" alt="Platform Explorer Validators list with PE&#x27;s filters mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/masternodes?type=evo&amp;view=platform</figcaption><div class="frame"><a href="shots/mainnet-validators-radar.webp"><img loading="lazy" src="shots/mainnet-validators-radar.webp" alt="Radar Validators list with PE&#x27;s filters mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/validators</figcaption><div class="frame"><a href="shots/testnet-validators-pe.webp"><img loading="lazy" src="shots/testnet-validators-pe.webp" alt="Platform Explorer Validators list with PE&#x27;s filters testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/masternodes?type=evo&amp;view=platform&amp;network=testnet</figcaption><div class="frame"><a href="shots/testnet-validators-radar.webp"><img loading="lazy" src="shots/testnet-validators-radar.webp" alt="Radar Validators list with PE&#x27;s filters testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g7"><h3>G7. Validator activity lists: proposed blocks, Platform votes, transactions</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: A (votes alone could be B: SDK <code>contestedResourceIdentityVotes</code>)</span><span class="pill">Size: M</span></div><p>Radar's evonode page is richer overall: rewards, estimates, a proof-checked withdrawals list, the next block, and 12 epochs compared against proofs. It lacks PE's paged lists of every block this validator proposed, every Platform vote it cast, and the transitions its identities sent. Radar shows charts and counts for these instead.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/validator/2D80CA81D3CE72365889060A9C5DCC30B04E7075F589552739188ECAC01B01D0">pe.dashhq.org/validator/2D80CA81D3CE72365889060A9C5DCC30B04E7075F589552739188ECAC01B01D0</a> · Radar <a href="https://explorer.dashhq.org/mn/2D80CA81D3CE72365889060A9C5DCC30B04E7075F589552739188ECAC01B01D0?tab=platform">explorer.dashhq.org/mn/2D80CA81D3CE72365889060A9C5DCC30B04E7075F589552739188ECAC01B01D0?tab=platform</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/validator/05B687978344FA2433B2AA99D41F643E2D8581A789CDC23084889CECA5244EA8">testnet.pe.dashhq.org/validator/05B687978344FA2433B2AA99D41F643E2D8581A789CDC23084889CECA5244EA8</a> · Radar <a href="https://explorer.dashhq.org/mn/05B687978344FA2433B2AA99D41F643E2D8581A789CDC23084889CECA5244EA8?tab=platform&amp;network=testnet">explorer.dashhq.org/mn/05B687978344FA2433B2AA99D41F643E2D8581A789CDC23084889CECA5244EA8?tab=platform&amp;network=testnet</a></div>
+</div>
+<details open><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/validator/2D80CA81D3CE72365889060A9C5DCC30B04E7075F589552739188ECAC01B01D0</figcaption><div class="frame"><a href="shots/mainnet-validator-pe.webp"><img loading="lazy" src="shots/mainnet-validator-pe.webp" alt="Platform Explorer Validator activity lists: proposed blocks, Platform votes, transactions mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/mn/2D80CA81D3CE72365889060A9C5DCC30B04E7075F589552739188ECAC01B01D0?tab=platform</figcaption><div class="frame"><a href="shots/mainnet-validator-radar.webp"><img loading="lazy" src="shots/mainnet-validator-radar.webp" alt="Radar Validator activity lists: proposed blocks, Platform votes, transactions mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/validator/05B687978344FA2433B2AA99D41F643E2D8581A789CDC23084889CECA5244EA8</figcaption><div class="frame"><a href="shots/testnet-validator-pe.webp"><img loading="lazy" src="shots/testnet-validator-pe.webp" alt="Platform Explorer Validator activity lists: proposed blocks, Platform votes, transactions testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/mn/05B687978344FA2433B2AA99D41F643E2D8581A789CDC23084889CECA5244EA8?tab=platform&amp;network=testnet</figcaption><div class="frame"><a href="shots/testnet-validator-radar.webp"><img loading="lazy" src="shots/testnet-validator-radar.webp" alt="Radar Validator activity lists: proposed blocks, Platform votes, transactions testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g8"><h3>G8. Identity digest totals</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: A</span><span class="pill">Size: S</span></div><p>PE's identity digest shows total top-ups, total withdrawals, last withdrawal, total gas spent and average gas spent. Radar shows balance, revision, nonce, names and the funding transaction (all proof-checked), but none of these indexer totals.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/identity/Ha8HVinKmgq8oDAFHnsbF7mPE3rtzf4rwYzxRSPDf1RN">pe.dashhq.org/identity/Ha8HVinKmgq8oDAFHnsbF7mPE3rtzf4rwYzxRSPDf1RN</a> · Radar <a href="https://explorer.dashhq.org/identity/Ha8HVinKmgq8oDAFHnsbF7mPE3rtzf4rwYzxRSPDf1RN">explorer.dashhq.org/identity/Ha8HVinKmgq8oDAFHnsbF7mPE3rtzf4rwYzxRSPDf1RN</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/identity/4hUrroaDe281iaMpW6KL5yR2V6LFsUiY6tFFFnMY5c2t">testnet.pe.dashhq.org/identity/4hUrroaDe281iaMpW6KL5yR2V6LFsUiY6tFFFnMY5c2t</a> · Radar <a href="https://explorer.dashhq.org/identity/4hUrroaDe281iaMpW6KL5yR2V6LFsUiY6tFFFnMY5c2t?network=testnet">explorer.dashhq.org/identity/4hUrroaDe281iaMpW6KL5yR2V6LFsUiY6tFFFnMY5c2t?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/identity/Ha8HVinKmgq8oDAFHnsbF7mPE3rtzf4rwYzxRSPDf1RN</figcaption><div class="frame"><a href="shots/mainnet-identity-pe.webp"><img loading="lazy" src="shots/mainnet-identity-pe.webp" alt="Platform Explorer Identity digest totals mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/identity/Ha8HVinKmgq8oDAFHnsbF7mPE3rtzf4rwYzxRSPDf1RN</figcaption><div class="frame"><a href="shots/mainnet-identity-radar.webp"><img loading="lazy" src="shots/mainnet-identity-radar.webp" alt="Radar Identity digest totals mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/identity/4hUrroaDe281iaMpW6KL5yR2V6LFsUiY6tFFFnMY5c2t</figcaption><div class="frame"><a href="shots/testnet-identity-pe.webp"><img loading="lazy" src="shots/testnet-identity-pe.webp" alt="Platform Explorer Identity digest totals testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/identity/4hUrroaDe281iaMpW6KL5yR2V6LFsUiY6tFFFnMY5c2t?network=testnet</figcaption><div class="frame"><a href="shots/testnet-identity-radar.webp"><img loading="lazy" src="shots/testnet-identity-radar.webp" alt="Radar Identity digest totals testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g9"><h3>G9. Contract digest totals</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: A</span><span class="pill">Size: S</span></div><p>PE shows total transactions, top identity, total gas spent and average gas spent. Radar's Activity card has registered, documents, tokens and identities interacted, but no gas totals and no top identity. Radar is ahead on schema, types, history diffs and config.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/dataContract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec">pe.dashhq.org/dataContract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec</a> · Radar <a href="https://explorer.dashhq.org/contract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec">explorer.dashhq.org/contract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/dataContract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec">testnet.pe.dashhq.org/dataContract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec</a> · Radar <a href="https://explorer.dashhq.org/contract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec?network=testnet">explorer.dashhq.org/contract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/dataContract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec</figcaption><div class="frame"><a href="shots/mainnet-contract-pe.webp"><img loading="lazy" src="shots/mainnet-contract-pe.webp" alt="Platform Explorer Contract digest totals mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/contract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec</figcaption><div class="frame"><a href="shots/mainnet-contract-radar.webp"><img loading="lazy" src="shots/mainnet-contract-radar.webp" alt="Radar Contract digest totals mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/dataContract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec</figcaption><div class="frame"><a href="shots/testnet-contract-pe.webp"><img loading="lazy" src="shots/testnet-contract-pe.webp" alt="Platform Explorer Contract digest totals testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/contract/GWRSAVFMjXx8HpQFaNJMqBV7MBgMK4br5UESsB4S31Ec?network=testnet</figcaption><div class="frame"><a href="shots/testnet-contract-radar.webp"><img loading="lazy" src="shots/testnet-contract-radar.webp" alt="Radar Contract digest totals testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g10"><h3>G10. Token digest: burnt, frozen, gas, creator</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: A (the creator could be B, from the contract owner)</span><span class="pill">Size: S</span></div><p>PE's token digest shows the transactions count, burnt and frozen amounts, total gas spent and the token creator. Radar shows supply, rules, distribution and price from the SDK, plus the transitions count, holders and activity from PE, but not burnt, frozen, gas or creator. Radar's activity and holders tabs work; PE's activity tab shows only the first page and its holders tab is disabled.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/token/AxAYWyXV6mrm8Sq7vc7wEM18wtL8a8rgj64SM3SDmzsB">pe.dashhq.org/token/AxAYWyXV6mrm8Sq7vc7wEM18wtL8a8rgj64SM3SDmzsB</a> · Radar <a href="https://explorer.dashhq.org/token/AxAYWyXV6mrm8Sq7vc7wEM18wtL8a8rgj64SM3SDmzsB">explorer.dashhq.org/token/AxAYWyXV6mrm8Sq7vc7wEM18wtL8a8rgj64SM3SDmzsB</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/token/FeBTYx1tqtQ8bQrC5GyZaSELqdvnbaXdoqfRPsDUn2N6">testnet.pe.dashhq.org/token/FeBTYx1tqtQ8bQrC5GyZaSELqdvnbaXdoqfRPsDUn2N6</a> · Radar <a href="https://explorer.dashhq.org/token/FeBTYx1tqtQ8bQrC5GyZaSELqdvnbaXdoqfRPsDUn2N6?network=testnet">explorer.dashhq.org/token/FeBTYx1tqtQ8bQrC5GyZaSELqdvnbaXdoqfRPsDUn2N6?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/token/AxAYWyXV6mrm8Sq7vc7wEM18wtL8a8rgj64SM3SDmzsB</figcaption><div class="frame"><a href="shots/mainnet-token-pe.webp"><img loading="lazy" src="shots/mainnet-token-pe.webp" alt="Platform Explorer Token digest: burnt, frozen, gas, creator mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/token/AxAYWyXV6mrm8Sq7vc7wEM18wtL8a8rgj64SM3SDmzsB</figcaption><div class="frame"><a href="shots/mainnet-token-radar.webp"><img loading="lazy" src="shots/mainnet-token-radar.webp" alt="Radar Token digest: burnt, frozen, gas, creator mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/token/FeBTYx1tqtQ8bQrC5GyZaSELqdvnbaXdoqfRPsDUn2N6</figcaption><div class="frame"><a href="shots/testnet-token-pe.webp"><img loading="lazy" src="shots/testnet-token-pe.webp" alt="Platform Explorer Token digest: burnt, frozen, gas, creator testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/token/FeBTYx1tqtQ8bQrC5GyZaSELqdvnbaXdoqfRPsDUn2N6?network=testnet</figcaption><div class="frame"><a href="shots/testnet-token-radar.webp"><img loading="lazy" src="shots/testnet-token-radar.webp" alt="Radar Token digest: burnt, frozen, gas, creator testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g11"><h3>G11. Per-epoch activity figures</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: A</span><span class="pill">Size: M</span></div><p>PE's home Epochs panel gives each epoch its transactions, documents (created and deleted), names, contested names, votes, TPS, block time, top proposer, top voter and top resource. Radar's <code>/epochs</code> and <code>/epoch/&lt;n&gt;</code> show blocks, proposers, fees, Core rewards and the fee multiplier (proof-checked), plus PE's transition count, but none of the document, name, vote or TPS figures.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/">pe.dashhq.org/</a> · Radar <a href="https://explorer.dashhq.org/epochs">explorer.dashhq.org/epochs</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/">testnet.pe.dashhq.org/</a> · Radar <a href="https://explorer.dashhq.org/epochs?network=testnet">explorer.dashhq.org/epochs?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/</figcaption><div class="frame"><a href="shots/mainnet-epochs-pe.webp"><img loading="lazy" src="shots/mainnet-epochs-pe.webp" alt="Platform Explorer Per-epoch activity figures mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/epochs</figcaption><div class="frame"><a href="shots/mainnet-epochs-radar.webp"><img loading="lazy" src="shots/mainnet-epochs-radar.webp" alt="Radar Per-epoch activity figures mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/</figcaption><div class="frame"><a href="shots/testnet-epochs-pe.webp"><img loading="lazy" src="shots/testnet-epochs-pe.webp" alt="Platform Explorer Per-epoch activity figures testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/epochs?network=testnet</figcaption><div class="frame"><a href="shots/testnet-epochs-radar.webp"><img loading="lazy" src="shots/testnet-epochs-radar.webp" alt="Radar Per-epoch activity figures testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g12"><h3>G12. Chart ranges longer than a month, and a custom range</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: A</span><span class="pill">Size: S</span></div><p>PE's activity, identity-growth, transaction-type and shielded charts offer 24h, 1W, 1M, 3M, 6M, 1Y, All and a calendar range. Radar's charts on <code>/platform</code> and <code>/shielded</code> stop at 24h, 3d, 1w and 1m.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/">pe.dashhq.org/</a> · Radar <a href="https://explorer.dashhq.org/platform">explorer.dashhq.org/platform</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/">testnet.pe.dashhq.org/</a> · Radar <a href="https://explorer.dashhq.org/platform?network=testnet">explorer.dashhq.org/platform?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/</figcaption><div class="frame"><a href="shots/mainnet-home-pe.webp"><img loading="lazy" src="shots/mainnet-home-pe.webp" alt="Platform Explorer Chart ranges longer than a month, and a custom range mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/platform</figcaption><div class="frame"><a href="shots/mainnet-home-radar.webp"><img loading="lazy" src="shots/mainnet-home-radar.webp" alt="Radar Chart ranges longer than a month, and a custom range mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/</figcaption><div class="frame"><a href="shots/testnet-home-pe.webp"><img loading="lazy" src="shots/testnet-home-pe.webp" alt="Platform Explorer Chart ranges longer than a month, and a custom range testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/platform?network=testnet</figcaption><div class="frame"><a href="shots/testnet-home-radar.webp"><img loading="lazy" src="shots/testnet-home-radar.webp" alt="Radar Chart ranges longer than a month, and a custom range testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g13"><h3>G13. Leaderboards: contracts by documents, and validators</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: A</span><span class="pill">Size: S</span></div><p>PE's leaders panel is 3×3: identities (highest balance, most transactions, recently active), data contracts (recently active, most activity, most documents) and validators (most blocks, current set, recently active). Radar has the identity boards, busiest contracts and trending tokens. It lacks contracts by documents and the three validator boards, though <code>/platform</code> does show top proposers for the current epoch.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/">pe.dashhq.org/</a> · Radar <a href="https://explorer.dashhq.org/platform">explorer.dashhq.org/platform</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/">testnet.pe.dashhq.org/</a> · Radar <a href="https://explorer.dashhq.org/platform?network=testnet">explorer.dashhq.org/platform?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/</figcaption><div class="frame"><a href="shots/mainnet-home-pe.webp"><img loading="lazy" src="shots/mainnet-home-pe.webp" alt="Platform Explorer Leaderboards: contracts by documents, and validators mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/platform</figcaption><div class="frame"><a href="shots/mainnet-home-radar.webp"><img loading="lazy" src="shots/mainnet-home-radar.webp" alt="Radar Leaderboards: contracts by documents, and validators mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/</figcaption><div class="frame"><a href="shots/testnet-home-pe.webp"><img loading="lazy" src="shots/testnet-home-pe.webp" alt="Platform Explorer Leaderboards: contracts by documents, and validators testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/platform?network=testnet</figcaption><div class="frame"><a href="shots/testnet-home-radar.webp"><img loading="lazy" src="shots/testnet-home-radar.webp" alt="Radar Leaderboards: contracts by documents, and validators testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g14"><h3>G14. Page-number paging and a page-size switch</h3><div class="meta"><span class="pill s-Partial">Partial</span><span class="pill">Mode: n/a (UI)</span><span class="pill">Size: S</span></div><p>Every PE list can switch between scroll and pages, with page sizes of 10 to 100 kept in the URL. Radar's lists always scroll; <code>page=</code> and <code>limit=</code> deep links work, but there are no page buttons. This is low priority and may be a deliberate design choice.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/transactions">pe.dashhq.org/transactions</a> · Radar <a href="https://explorer.dashhq.org/platform/txs">explorer.dashhq.org/platform/txs</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/transactions">testnet.pe.dashhq.org/transactions</a> · Radar <a href="https://explorer.dashhq.org/platform/txs?network=testnet">explorer.dashhq.org/platform/txs?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/transactions</figcaption><div class="frame"><a href="shots/mainnet-txs-pe.webp"><img loading="lazy" src="shots/mainnet-txs-pe.webp" alt="Platform Explorer Page-number paging and a page-size switch mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/platform/txs</figcaption><div class="frame"><a href="shots/mainnet-txs-radar.webp"><img loading="lazy" src="shots/mainnet-txs-radar.webp" alt="Radar Page-number paging and a page-size switch mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/transactions</figcaption><div class="frame"><a href="shots/testnet-txs-pe.webp"><img loading="lazy" src="shots/testnet-txs-pe.webp" alt="Platform Explorer Page-number paging and a page-size switch testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/platform/txs?network=testnet</figcaption><div class="frame"><a href="shots/testnet-txs-radar.webp"><img loading="lazy" src="shots/testnet-txs-radar.webp" alt="Radar Page-number paging and a page-size switch testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g15"><h3>G15. A document URL with only the document id</h3><div class="meta"><span class="pill s-Missing">Missing</span><span class="pill">Mode: A (contract and type need a lookup: PE <code>/document/:id</code> or <code>/search</code>)</span><span class="pill">Size: S</span></div><p>Radar's document page needs <code>/document/&lt;contract&gt;/&lt;type&gt;/&lt;id&gt;</code>. Opening PE's bare <code>/document/&lt;id&gt;</code> shape on Radar gives "Page not found". Radar's search box does resolve a bare document id, through PE.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/document/EGNAnpFCGaSoZD5gJsVLmQU83MkuDFkjkyzRvXFQNxEV">pe.dashhq.org/document/EGNAnpFCGaSoZD5gJsVLmQU83MkuDFkjkyzRvXFQNxEV</a> · Radar <a href="https://explorer.dashhq.org/document/EGNAnpFCGaSoZD5gJsVLmQU83MkuDFkjkyzRvXFQNxEV">explorer.dashhq.org/document/EGNAnpFCGaSoZD5gJsVLmQU83MkuDFkjkyzRvXFQNxEV</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/document/Hg8rhiWK3oXPbHBMnGtt2Jyq3GmW9xP51mLRmpJNGAnX">testnet.pe.dashhq.org/document/Hg8rhiWK3oXPbHBMnGtt2Jyq3GmW9xP51mLRmpJNGAnX</a> · Radar <a href="https://explorer.dashhq.org/document/Hg8rhiWK3oXPbHBMnGtt2Jyq3GmW9xP51mLRmpJNGAnX?network=testnet">explorer.dashhq.org/document/Hg8rhiWK3oXPbHBMnGtt2Jyq3GmW9xP51mLRmpJNGAnX?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/document/EGNAnpFCGaSoZD5gJsVLmQU83MkuDFkjkyzRvXFQNxEV</figcaption><div class="frame"><a href="shots/mainnet-document-pe.webp"><img loading="lazy" src="shots/mainnet-document-pe.webp" alt="Platform Explorer A document URL with only the document id mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/document/EGNAnpFCGaSoZD5gJsVLmQU83MkuDFkjkyzRvXFQNxEV</figcaption><div class="frame"><a href="shots/mainnet-document-radar.webp"><img loading="lazy" src="shots/mainnet-document-radar.webp" alt="Radar A document URL with only the document id mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/document/Hg8rhiWK3oXPbHBMnGtt2Jyq3GmW9xP51mLRmpJNGAnX</figcaption><div class="frame"><a href="shots/testnet-document-pe.webp"><img loading="lazy" src="shots/testnet-document-pe.webp" alt="Platform Explorer A document URL with only the document id testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/document/Hg8rhiWK3oXPbHBMnGtt2Jyq3GmW9xP51mLRmpJNGAnX?network=testnet</figcaption><div class="frame"><a href="shots/testnet-document-radar.webp"><img loading="lazy" src="shots/testnet-document-radar.webp" alt="Radar A document URL with only the document id testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g16"><h3>G16. Platform address in base58 form</h3><div class="meta"><span class="pill s-Missing">Missing</span><span class="pill">Mode: B / local (both forms encode the same hash; a pure re-encode, not yet verified)</span><span class="pill">Size: S</span></div><p>PE accepts a Platform address as base58 (<code>X…</code> / <code>y…</code>) or as bech32m. Radar accepts bech32m only and says "That isn't a Platform address" for the base58 form. Radar's own address page works, while PE's Transitions tab is broken (bug B1).</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/platformAddress/XvP3ZYcorGBtUbZfV2hriaWApRKRnTxfrc">pe.dashhq.org/platformAddress/XvP3ZYcorGBtUbZfV2hriaWApRKRnTxfrc</a> · Radar <a href="https://explorer.dashhq.org/platform-address/XvP3ZYcorGBtUbZfV2hriaWApRKRnTxfrc">explorer.dashhq.org/platform-address/XvP3ZYcorGBtUbZfV2hriaWApRKRnTxfrc</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/platformAddress/yWnXoDeN22Ss813BaZa3Qv94pzyE7UGAyh">testnet.pe.dashhq.org/platformAddress/yWnXoDeN22Ss813BaZa3Qv94pzyE7UGAyh</a> · Radar <a href="https://explorer.dashhq.org/platform-address/yWnXoDeN22Ss813BaZa3Qv94pzyE7UGAyh?network=testnet">explorer.dashhq.org/platform-address/yWnXoDeN22Ss813BaZa3Qv94pzyE7UGAyh?network=testnet</a></div>
+</div>
+<details open><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/platformAddress/XvP3ZYcorGBtUbZfV2hriaWApRKRnTxfrc</figcaption><div class="frame"><a href="shots/mainnet-address-b58-pe.webp"><img loading="lazy" src="shots/mainnet-address-b58-pe.webp" alt="Platform Explorer Platform address in base58 form mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/platform-address/XvP3ZYcorGBtUbZfV2hriaWApRKRnTxfrc</figcaption><div class="frame"><a href="shots/mainnet-address-b58-radar.webp"><img loading="lazy" src="shots/mainnet-address-b58-radar.webp" alt="Radar Platform address in base58 form mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/platformAddress/yWnXoDeN22Ss813BaZa3Qv94pzyE7UGAyh</figcaption><div class="frame"><a href="shots/testnet-address-b58-pe.webp"><img loading="lazy" src="shots/testnet-address-b58-pe.webp" alt="Platform Explorer Platform address in base58 form testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/platform-address/yWnXoDeN22Ss813BaZa3Qv94pzyE7UGAyh?network=testnet</figcaption><div class="frame"><a href="shots/testnet-address-b58-radar.webp"><img loading="lazy" src="shots/testnet-address-b58-radar.webp" alt="Radar Platform address in base58 form testnet"></a></div></figure>
+</div></details>
+</div>
+<div class="gap" id="g17"><h3>G17. PE URLs don&#x27;t resolve on Radar</h3><div class="meta"><span class="pill s-Missing">Missing</span><span class="pill">Mode: local rewrite (only <code>/document/&lt;id&gt;</code> needs A)</span><span class="pill">Size: S–M</span></div><p>None of PE's URL shapes are redirected, so <code>/transaction/</code>, <code>/dataContract/</code>, <code>/validator/</code>, <code>/platformAddress/</code>, <code>/contestedResource(s)</code> and <code>/masternodeVotes</code> all show "Page not found" on explorer.dashhq.org. The route map below gives the target for every pattern.</p><div class="urls">
+<div>mainnet: PE <a href="https://pe.dashhq.org/transaction/9FA47B96FA20065706715DD54D1D67F354F89CD06358B004FB99DD7DA3E7EDE1">pe.dashhq.org/transaction/9FA47B96FA20065706715DD54D1D67F354F89CD06358B004FB99DD7DA3E7EDE1</a> · Radar <a href="https://explorer.dashhq.org/transaction/9FA47B96FA20065706715DD54D1D67F354F89CD06358B004FB99DD7DA3E7EDE1">explorer.dashhq.org/transaction/9FA47B96FA20065706715DD54D1D67F354F89CD06358B004FB99DD7DA3E7EDE1</a></div>
+<div>testnet: PE <a href="https://testnet.pe.dashhq.org/transaction/9886D2F8ACA03721DC8140FC4206236C0D7566C6F76664A52B1BCEB4AEB62BF4">testnet.pe.dashhq.org/transaction/9886D2F8ACA03721DC8140FC4206236C0D7566C6F76664A52B1BCEB4AEB62BF4</a> · Radar <a href="https://explorer.dashhq.org/transaction/9886D2F8ACA03721DC8140FC4206236C0D7566C6F76664A52B1BCEB4AEB62BF4?network=testnet">explorer.dashhq.org/transaction/9886D2F8ACA03721DC8140FC4206236C0D7566C6F76664A52B1BCEB4AEB62BF4?network=testnet</a></div>
+</div>
+<details><summary>Screenshots, mainnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: pe.dashhq.org/transaction/9FA47B96FA20065706715DD54D1D67F354F89CD06358B004FB99DD7DA3E7EDE1</figcaption><div class="frame"><a href="shots/mainnet-pe-url-pe.webp"><img loading="lazy" src="shots/mainnet-pe-url-pe.webp" alt="Platform Explorer PE URLs don&#x27;t resolve on Radar mainnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/transaction/9FA47B96FA20065706715DD54D1D67F354F89CD06358B004FB99DD7DA3E7EDE1</figcaption><div class="frame"><a href="shots/mainnet-pe-url-radar.webp"><img loading="lazy" src="shots/mainnet-pe-url-radar.webp" alt="Radar PE URLs don&#x27;t resolve on Radar mainnet"></a></div></figure>
+</div></details>
+<details><summary>Screenshots, testnet (PE left, Radar right)</summary><div class="pair">
+<figure><figcaption>Platform Explorer: testnet.pe.dashhq.org/transaction/9886D2F8ACA03721DC8140FC4206236C0D7566C6F76664A52B1BCEB4AEB62BF4</figcaption><div class="frame"><a href="shots/testnet-pe-url-pe.webp"><img loading="lazy" src="shots/testnet-pe-url-pe.webp" alt="Platform Explorer PE URLs don&#x27;t resolve on Radar testnet"></a></div></figure>
+<figure><figcaption>Radar: explorer.dashhq.org/transaction/9886D2F8ACA03721DC8140FC4206236C0D7566C6F76664A52B1BCEB4AEB62BF4?network=testnet</figcaption><div class="frame"><a href="shots/testnet-pe-url-radar.webp"><img loading="lazy" src="shots/testnet-pe-url-radar.webp" alt="Radar PE URLs don&#x27;t resolve on Radar testnet"></a></div></figure>
+</div></details>
+</div>
+<h2>Page coverage</h2><div class="tw"><table><tr><th>PE route</th><th>Page</th><th>Radar route</th><th>Status</th><th>Notes</th></tr>
+<tr><td><code>/</code></td><td>Home</td><td><code>/platform</code></td><td class="s-Partial">Partial</td><td>G11, G12, G13. Radar adds vitals, proof-checked figures, quorums, polls and well-known contracts</td></tr>
+<tr><td><code>/blocks</code></td><td>Blocks</td><td><code>/platform/blocks</code></td><td class="s-Covered">Covered</td><td>Same filters, plus a sort. PE&#x27;s exact-hash filter is handled by Radar&#x27;s search</td></tr>
+<tr><td><code>/block/[hash]</code></td><td>Block</td><td><code>/platform/block/&lt;hash|height&gt;</code></td><td class="s-Covered">Covered</td><td>PE&#x27;s quorum-members and quorum-info tabs are one Quorum tab on Radar</td></tr>
+<tr><td><code>/transactions</code></td><td>Transactions</td><td><code>/platform/txs</code></td><td class="s-Covered">Covered</td><td>Same filters, plus a sort. Scroll only (G14)</td></tr>
+<tr><td><code>/transaction/[hash]</code></td><td>Transaction</td><td><code>/platform/tx/&lt;hash&gt;</code></td><td class="s-Covered">Covered</td><td>Radar adds the node&#x27;s live result, which flags disagreement with PE, and local decoding</td></tr>
+<tr><td><code>/identities</code></td><td>Identities</td><td><code>/identities</code></td><td class="s-Covered">Covered</td><td>The balance filter fails on some ranges in both, because of PE bug B6</td></tr>
+<tr><td><code>/identity/[id]</code></td><td>Identity</td><td><code>/identity/&lt;id&gt;</code></td><td class="s-Partial">Partial</td><td>G8. Radar adds proof-checked keys, names, votes, groups and per-contract nonces</td></tr>
+<tr><td><code>/dataContracts</code></td><td>Data contracts</td><td><code>/contracts</code></td><td class="s-Covered">Covered</td><td>Radar adds featured contracts and opening a contract by id</td></tr>
+<tr><td><code>/dataContract/[id]</code></td><td>Data contract</td><td><code>/contract/&lt;id&gt;</code></td><td class="s-Partial">Partial</td><td>G9, G4 (Update). Radar adds types, history diffs, config and an indexed-query documents browser</td></tr>
+<tr><td><code>/dataContract/create</code></td><td>Create data contract</td><td><code>none</code></td><td class="s-Missing">Missing</td><td>G1</td></tr>
+<tr><td><code>/document/[id]</code></td><td>Document</td><td><code>/document/&lt;contract&gt;/&lt;type&gt;/&lt;id&gt;</code></td><td class="s-Covered">Covered</td><td>The content is covered; the URL shape is not (G15)</td></tr>
+<tr><td><code>/tokens</code></td><td>Tokens</td><td><code>/tokens</code></td><td class="s-Covered">Covered</td><td>Radar adds direct-purchase prices and opening a token by contract and position</td></tr>
+<tr><td><code>/token/[id]</code></td><td>Token</td><td><code>/token/&lt;id&gt;</code></td><td class="s-Partial">Partial</td><td>G10. Radar&#x27;s activity and holders work, where PE&#x27;s activity is first-page only and its holders tab is disabled</td></tr>
+<tr><td><code>/tokens/create</code></td><td>Create token</td><td><code>none</code></td><td class="s-Missing">Missing</td><td>G2</td></tr>
+<tr><td><code>/contestedResources</code></td><td>Contested resources</td><td><code>/contests</code></td><td class="s-Covered">Covered</td><td>Radar adds proof-checked open contests and stats</td></tr>
+<tr><td><code>/contestedResource/[value]</code></td><td>Contested resource</td><td><code>/contest/&lt;label&gt;</code></td><td class="s-Partial">Partial</td><td>G4 (voting). Radar adds per-contender voters from proofs</td></tr>
+<tr><td><code>/masternodeVotes</code></td><td>Masternode votes</td><td><code>/votes</code></td><td class="s-Covered">Covered</td><td>Same filters</td></tr>
+<tr><td><code>/validators</code></td><td>Validators</td><td><code>/masternodes?type=evo&amp;view=platform</code></td><td class="s-Partial">Partial</td><td>G6</td></tr>
+<tr><td><code>/validator/[hash]</code></td><td>Validator</td><td><code>/mn/&lt;protx&gt;?tab=platform</code></td><td class="s-Partial">Partial</td><td>G7. Radar is ahead on rewards, estimates, withdrawals, endpoint health and epoch proofs</td></tr>
+<tr><td><code>/platformAddress/[hash]</code></td><td>Platform address</td><td><code>/platform-address/&lt;bech32m&gt;</code></td><td class="s-Covered">Covered</td><td>Radar&#x27;s transitions work, where PE&#x27;s are broken (B1). The base58 URL form is not accepted (G16)</td></tr>
+<tr><td><code>/api</code></td><td>API docs</td><td><code>none (Radar&#x27;s /api is its census API)</code></td><td class="s-Missing">Missing</td><td>G5</td></tr>
+<tr><td><code>/developers/broadcast</code></td><td>Broadcast</td><td><code>/tools/transition</code></td><td class="s-Partial">Partial</td><td>G3</td></tr>
+<tr><td><code>/search?query=</code></td><td>Search</td><td><code>/search?q=</code></td><td class="s-Covered">Covered</td><td>Radar resolves more kinds and finds Platform addresses, which PE&#x27;s search can&#x27;t (B5)</td></tr>
+</table></div><p class="mut">That's 23 user-facing pages: PE's 22 <code>page.tsx</code> routes plus the deployed <code>/search</code>. <code>/api/markdown</code> is a route handler, not a page. Radar-only pages PE lacks: names, polls, epochs and epoch detail, credits, shielded pool, quorums, groups, identity lookup by key hash, an indexed-query documents browser, the SQL query tool, decoders, the proof inspector and Decentralized-only mode.</p>
+<h2>Route map (for the redirect decision due before 2026-12-18)</h2><h3>pe.dashhq.org and testnet.pe.dashhq.org → Radar</h3><p class="mut">Testnet host: add <code>?network=testnet</code>. PE's upper-case hashes work as they are. <code>/block/</code> and <code>/blocks</code> mean Core on explorer.dashhq.org, so these rules are only safe as host-scoped rules on the pe hosts.</p><div class="tw"><table><tr><th>PE URL</th><th>Radar target</th><th>Kind</th><th>Notes</th></tr>
+<tr><td><code>/</code></td><td><code>/platform</code></td><td>rewrite</td><td></td></tr>
+<tr><td><code>/blocks</code></td><td><code>/platform/blocks</code></td><td>rewrite (host-scoped)</td><td>Collides with Radar's Core <code>/blocks</code>, so redirect only on the pe hosts. Filter parameters map one to one</td></tr>
+<tr><td><code>/block/&lt;hash&gt;?tab=…</code></td><td><code>/platform/block/&lt;hash&gt;?tab=…</code></td><td>rewrite (host-scoped)</td><td>Collides with Core <code>/block/</code>. Tabs: transactions→transitions, quorum-members and quorum-info→quorum</td></tr>
+<tr><td><code>/transactions</code></td><td><code>/platform/txs</code></td><td>rewrite</td><td>Filters map: type, batch, status, gas, owner, from/to</td></tr>
+<tr><td><code>/transaction/&lt;hash&gt;[?block=]</code></td><td><code>/platform/tx/&lt;hash&gt;</code></td><td>rewrite</td><td>Drop <code>block</code>; Radar lists duplicates inline</td></tr>
+<tr><td><code>/identities</code></td><td><code>/identities</code></td><td>same path</td><td></td></tr>
+<tr><td><code>/identity/&lt;id&gt;?tab=…</code></td><td><code>/identity/&lt;id&gt;?tab=…</code></td><td>same path, plus a tab rename</td><td><code>datacontracts</code>→<code>contracts</code>. Today the unknown tab is dropped and the page falls back to overview</td></tr>
+<tr><td><code>/dataContracts</code></td><td><code>/contracts</code></td><td>rewrite</td><td></td></tr>
+<tr><td><code>/dataContract/&lt;id&gt;?tab=…</code></td><td><code>/contract/&lt;id&gt;?tab=…</code></td><td>rewrite</td><td>Tab names match. Documents filters map to Radar's own</td></tr>
+<tr><td><code>/dataContract/create</code></td><td><code>Bridge, or keep on PE</code></td><td>decision</td><td>G1</td></tr>
+<tr><td><code>/document/&lt;id&gt;</code></td><td><code>/document/&lt;contract&gt;/&lt;type&gt;/&lt;id&gt;</code></td><td>needs a lookup</td><td>PE <code>/document/:id</code> gives the contract and type; or send it to <code>/search?q=&lt;id&gt;</code>, which already resolves (G15)</td></tr>
+<tr><td><code>/tokens</code></td><td><code>/tokens</code></td><td>same path</td><td></td></tr>
+<tr><td><code>/token/&lt;id&gt;?tab=activity|holders</code></td><td><code>/token/&lt;id&gt;?tab=…</code></td><td>same path</td><td>Tab names match</td></tr>
+<tr><td><code>/tokens/create</code></td><td><code>Bridge, or keep on PE</code></td><td>decision</td><td>G2</td></tr>
+<tr><td><code>/contestedResources</code></td><td><code>/contests</code></td><td>rewrite</td><td></td></tr>
+<tr><td><code>/contestedResource/&lt;b64&gt;?tab=…</code></td><td><code>/contest/&lt;label&gt;</code></td><td>decode</td><td>base64 JSON <code>["dash","label"]</code> → label. Other contracts → <code>?contract=&amp;type=&amp;index=</code>. Vote tabs → <code>tab=votes&amp;towards=</code></td></tr>
+<tr><td><code>/masternodeVotes</code></td><td><code>/votes</code></td><td>rewrite</td><td></td></tr>
+<tr><td><code>/validators</code></td><td><code>/masternodes?type=evo&amp;view=platform</code></td><td>rewrite</td><td>Radar's <code>/validators</code> already redirects there</td></tr>
+<tr><td><code>/validator/&lt;protx&gt;</code></td><td><code>/mn/&lt;protx&gt;?tab=platform</code></td><td>rewrite</td><td>Any case</td></tr>
+<tr><td><code>/validator/identity/&lt;id&gt;</code></td><td><code>/mn/&lt;id&gt;?tab=platform</code></td><td>rewrite</td><td>Radar's <code>/mn/&lt;base58&gt;</code> converts the id to the ProTx</td></tr>
+<tr><td><code>/platformAddress/&lt;bech32m&gt;</code></td><td><code>/platform-address/&lt;addr&gt;</code></td><td>rewrite</td><td></td></tr>
+<tr><td><code>/platformAddress/&lt;base58&gt;</code></td><td><code>/platform-address/&lt;bech32m&gt;</code></td><td>re-encode</td><td>G16</td></tr>
+<tr><td><code>/platformAddresses</code></td><td><code>/platform</code></td><td>rewrite</td><td>A dead breadcrumb on PE (404)</td></tr>
+<tr><td><code>/api</code></td><td><code>PE API docs stay on PE, or a link-out</code></td><td>decision</td><td>G5</td></tr>
+<tr><td><code>/developers/broadcast</code></td><td><code>/tools/transition</code></td><td>rewrite plus a decision</td><td>Radar decodes and dry-runs only (G3)</td></tr>
+<tr><td><code>/search?query=&lt;q&gt;</code></td><td><code>/search?q=&lt;q&gt;</code></td><td>rewrite</td><td></td></tr>
+</table></div><h3>explorer-classic URLs → Radar (already live on explorer.dashhq.org, 301)</h3><p class="mut">These rules are in Radar's edge Worker today. Both <code>?network=</code> and the old <code>?net=</code> are read and canonicalised. explorer-classic.dashhq.org itself retires on 2026-12-18.</p><div class="tw"><table><tr><th>explorer-classic URL</th><th>Radar target</th><th>Notes</th></tr>
+<tr><td><code>/identity?id=&lt;id&gt;&amp;tab=…</code></td><td><code>/identity/&lt;id&gt;?tab=…</code></td><td>Tabs: dpns→names; keys, tokens, groups, votes and advanced keep their names</td></tr>
+<tr><td><code>/identity (no id)</code></td><td><code>/identities</code></td><td></td></tr>
+<tr><td><code>/identity/lookup?pkh=</code></td><td><code>/identity/lookup?pkh=</code></td><td>Same path</td></tr>
+<tr><td><code>/contract?id=&lt;id&gt;&amp;tab=…</code></td><td><code>/contract/&lt;id&gt;?tab=…</code></td><td>documents→types, internal→config</td></tr>
+<tr><td><code>/contract (no id)</code></td><td><code>/contracts</code></td><td></td></tr>
+<tr><td><code>/contract/documents?id=&amp;type=&amp;where=&amp;order=&amp;after=&amp;limit=</code></td><td><code>/contract/&lt;c&gt;/documents/&lt;t&gt;?where=f~op~v&amp;order=-f&amp;after=&amp;prev=</code></td><td>The <code>where</code> JSON becomes Radar's operators; the cursor stack becomes after and prev</td></tr>
+<tr><td><code>/contract/document?id=&amp;type=&amp;docId=&amp;tab=</code></td><td><code>/document/&lt;c&gt;/&lt;t&gt;/&lt;d&gt;?tab=</code></td><td>metadata→meta, history→revisions</td></tr>
+<tr><td><code>/contract/token?id=&amp;position=</code></td><td><code>/contract/&lt;c&gt;?tab=tokens</code></td><td>The position is dropped</td></tr>
+<tr><td><code>/token?id=&amp;tab=</code></td><td><code>/token/&lt;id&gt;?tab=</code></td><td></td></tr>
+<tr><td><code>/token/holders?id=</code></td><td><code>/token/&lt;id&gt;/holders</code></td><td></td></tr>
+<tr><td><code>/dpns?name=&lt;label&gt;[.dash]</code></td><td><code>/name/&lt;label&gt;</code></td><td></td></tr>
+<tr><td><code>/dpns/search?q=&amp;after=</code></td><td><code>/names?q=&amp;after=</code></td><td></td></tr>
+<tr><td><code>/governance/contested</code></td><td><code>/contests</code></td><td></td></tr>
+<tr><td><code>/governance/contested/detail?…indexValues=["dash","x"]</code></td><td><code>/contest/x</code></td><td>DPNS only; anything else goes to /contests</td></tr>
+<tr><td><code>/governance/polls?window=</code></td><td><code>/polls?range=</code></td><td></td></tr>
+<tr><td><code>/groups?contractId=</code></td><td><code>/groups/&lt;c&gt;</code></td><td></td></tr>
+<tr><td><code>/groups/detail?contractId=&amp;position=</code></td><td><code>/group/&lt;c&gt;/&lt;n&gt;</code></td><td></td></tr>
+<tr><td><code>/epoch, /epoch/detail?index=, /epoch/history</code></td><td><code>/epochs, /epoch/&lt;n&gt;, /epochs?from=&amp;to=</code></td><td></td></tr>
+<tr><td><code>/evonode?proTxHash=</code></td><td><code>/mn/&lt;h&gt;?tab=platform</code></td><td></td></tr>
+<tr><td><code>/network/{status,quorums,protocol,credits,shielded}</code></td><td><code>/{status,quorums,protocol,credits,shielded}</code></td><td></td></tr>
+<tr><td><code>/address?addr=&lt;bech32m&gt;</code></td><td><code>/platform-address/&lt;addr&gt;</code></td><td></td></tr>
+<tr><td><code>/state-transition?hash=</code></td><td><code>/platform/tx/&lt;h&gt;</code></td><td></td></tr>
+<tr><td><code>/tools?tool=…</code></td><td><code>/tools/&lt;t&gt;</code></td><td>state-transition→transition, path-elements→path</td></tr>
+<tr><td><code>/broadcast?…, /wallet?…</code></td><td><code>/identity|contract|token/&lt;id&gt;, or /about</code></td><td>Write flows have no target</td></tr>
+<tr><td><code>/destinations</code></td><td><code>/</code></td><td></td></tr>
+<tr><td><code>/offline, /search, /saved, /settings, /about, /sdk-reference, /query</code></td><td><code>same path</code></td><td></td></tr>
+</table></div>
+<h2>PE backend bugs Radar depends on</h2><div class="tw"><table><tr><th>Id</th><th>Bug</th><th>Upstream</th><th>What it breaks in Radar</th></tr>
+<tr><td>B3</td><td><code>/validators</code> intermittently answers 500 (testnet 2 of 17 calls) or 503 (mainnet, seen in a browser run)</td><td>#915 (open)</td><td>Radar's Platform view of <code>/masternodes</code> (blocks proposed, last block) and the Validators card on <code>/platform</code></td></tr>
+<tr><td>B15</td><td>Mainnet <code>/validators</code> rows are about 14 h stale and disagree with their own sort</td><td>#892 (open, related)</td><td>The same Radar columns: last block and blocks proposed</td></tr>
+<tr><td>B6</td><td>Identity balance ranges are compared as strings, so a 9–10 DASH range gives 400; schema errors answer 500 instead of 400</td><td>none filed</td><td>Radar's <code>/identities?bal=</code> filter: confirmed live, a 9–10 DASH range is refused</td></tr>
+<tr><td>B7</td><td><code>/blocks</code> date-range check is inverted, so a valid range gives 400</td><td>none filed</td><td>Radar works around it by turning the end date into a height. A fix upstream would let Radar drop the workaround</td></tr>
+<tr><td>B9</td><td><code>/tokens/rating</code> total counts all tokens, and pages come back short</td><td>none filed</td><td>The trending tokens strips on Radar's <code>/tokens</code> and <code>/platform</code></td></tr>
+<tr><td>B11</td><td>Slow testnet queries: the blocks tx-count filter times out with a 500 after 10 s; DPNS documents take 4–10 s; contested resources take 2–7 s</td><td>#745 (open PR)</td><td>Radar's testnet <code>/contests</code>, the contract documents tab, and the platform blocks <code>txs=</code> filter</td></tr>
+<tr><td>B12</td><td><code>/epoch/:n</code> answers 400 "not found" for some existing testnet epochs (5, 100)</td><td>#819 (open, related)</td><td>The PE columns of Radar's epochs range table (transitions, fees) for those epochs</td></tr>
+<tr><td>B4</td><td>Testnet <code>/transactions/shielded/pool</code> answers 500 ("Shielded module is not configured"), a develop regression</td><td>none filed</td><td>Radar's testnet <code>/shielded</code> loses the notes total and marks PE's figure out of date</td></tr>
+<tr><td>B2</td><td><code>/document/:id</code> fallback for an unindexed document, and <code>/raw</code>, always answer 500 (the limit is passed where the SDK expects the sort order)</td><td>none filed</td><td>Radar's document Provenance tab for a document PE hasn't indexed yet</td></tr>
+<tr><td>B17</td><td>Every non-system contract name is null (mainnet 0 of 69 named)</td><td>#905 / PR #906 (open)</td><td>Contract names in Radar's contracts list and search, outside Radar's own well-known table</td></tr>
+<tr><td>B14</td><td>Empty pages report <code>total: -1</code></td><td>none filed</td><td>Every PE-backed Radar list has to special-case it</td></tr>
+</table></div><h3>Other PE bugs (PE UI only, or not used by Radar)</h3><div class="tw"><table><tr><th>Id</th><th>Bug</th><th>Impact</th></tr>
+<tr><td>B1</td><td>The Platform address Transitions tab calls <code>/transactions</code>, but the API route is <code>/transitions</code>, so it gets a 404 on both networks</td><td>Breaks PE's own page; Radar uses the correct route</td></tr>
+<tr><td>B5</td><td>Search can't find Platform addresses: the pattern expects 48–90 characters, real ones are 34–45</td><td>Breaks PE's search; Radar resolves addresses locally</td></tr>
+<tr><td>B8</td><td><code>/identity/:id/withdrawals</code> ignores page and limit</td><td>PE's validator withdrawals list; Radar reads withdrawals from the SDK</td></tr>
+<tr><td>B10</td><td>A malformed contested-resource value answers 500 instead of 404</td><td>PE only</td></tr>
+<tr><td>B13</td><td><code>/status</code> counts disagree with the list totals (they count revisions)</td><td>PE header counts; Radar doesn't read them</td></tr>
+<tr><td>B16</td><td>Silently ignored filters and sort keys (for example <code>/transactions?hash</code>, <code>order_by</code> on identities and contested resources)</td><td>#791, #722 and #798 (open)</td></tr>
+</table></div>
+<p class="mut">Other PE UI problems seen live:</p>
+<ul class="mut">
+<li>token Activity shows the first page only, and its Holders tab is disabled;</li>
+<li>searching "DUFF" (mainnet) or "dpns" (testnet) and pressing Enter lands on an identity;</li>
+<li>the <code>/platformAddresses</code> breadcrumb gives a 404.</li>
+</ul>
+<p class="mut">Deployed builds:</p>
+<ul class="mut">
+<li>both API bases report v2.6.2;</li>
+<li>mainnet's API behaves like master, and testnet's like develop;</li>
+<li>the frontend is develop from about 2026-11-12, plus open PRs #912 (an early revision that also retries 500s), #913 and #914.</li>
+</ul>
+<h2>Radar issues seen during the audit</h2><ul><li>On testnet, <code>/polls</code> rows render with an empty Contest cell and a "·" Resource (4 polls in range). The cause hasn't been found yet.</li></ul>
+<h2>Method</h2><ul>
+<li><b>PE source:</b> pshenmic/platform-explorer <code>develop</code> 277cbc7 and <code>master</code> 77f0f26, every route in <code>packages/frontend/src/app</code> plus <code>packages/api/src/routes.js</code>.</li>
+<li><b>Radar source:</b> <code>main</code> c503e89, the routes, the PE, SDK and Radar data layers, and the edge Worker redirects.</li>
+<li><b>Live checks:</b>
+ <ul><li>PE: 36 URLs per network in headless Chromium, plus the navbar search driven with 15 query kinds per network;</li>
+ <li>PE API: all 73 GET routes probed on both networks, at a few requests per second;</li>
+ <li>Radar: 81 page loads.</li></ul></li>
+<li><b>Screenshots:</b> a single disposable cloud browser run, 64 full-page captures at 1440×900 in dark theme (PE has no light theme). They are shown here cropped to 7,000 px tall.</li>
+<li><b>Read-only:</b> nothing was posted upstream, and no hosting changes were made.</li>
+</ul>
+</main></body></html>

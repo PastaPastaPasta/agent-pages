@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 5, Friday 4 December 2026, about 20:15 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 6, Friday 4 December 2026, about 21:10 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -375,7 +375,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 5 is done and pushed (head <code>fd513025504</code>, 111 commits). All round-5 findings were taken. The round-6 independent review is running on both parts.</li>
+<li><strong>State:</strong> fix round 5 is done and pushed (head <code>fd513025504</code>, 111 commits). Round 6, cryptography part: devnet only, for one new major finding (false complaints, below); the new aggregate signature is sound and all round-5 findings are closed. Round 6, consensus part: still running. Fix round 6 has started.</li>
 <li><strong>What the round changed that matters here:</strong>
 <ul>
 <li>Verifying a quorum commitment got much cheaper. The members' signature is now a plain sum checked against proofs of possession, so a commitment costs 1.6 to 5.2 times BLS12-381's, where it was 18 to 20 times. Every limit the old cost had needed was deleted. This is new cryptography in the consensus path and the reviewer starts with it.</li>
@@ -427,8 +427,10 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </table></div>
 <ul>
 <li><strong>What is measured:</strong> a 50-member DKG, and single operations at three sizes. Everything else is a model. No DKG above 50 members has run. The reviewer is checking the model.</li>
+<li><strong>The model left out the adversarial case, and that is what limits the size</strong> (round-6 review). A member that complains falsely about every other member forces every member to check a share per accused member, at 90 times today's cost on this curve, and nothing bounds or penalises it. With the phase lengths in the table, four lying members make a third of 400-member DKGs fail and ten make all fail; 200 members with ten liars needs 23 blocks a phase, not 9. The lane is fixing the protocol (a cap on what one complaint may name, and checking a justification's shares in one batch), and will redo the table with a liars column. <strong>Decision 2 should wait for that table.</strong></li>
+<li><strong>Otherwise the model holds:</strong> the reviewer found its terms match the code and its numbers are within 10% of a measured run. The 400-member shapes do fit their cycles on the portable code with longer phases, absent liars.</li>
 <li><strong>The lane's recommendation:</strong> 200 members for both the ChainLock and the EHF role on the portable code, with the assembly as a later improvement. Sizing phases for the assembly would make it mandatory, and ARM hosts and older processors would then fail those DKGs.</li>
-<li><strong>RELIC's assembly backend</strong> is 3.5 to 4 times faster, measured on RELIC's own functions only. Nothing of this work has been built or tested on it.</li>
+<li><strong>RELIC's assembly backend</strong> is about 3 times faster (the reviewer reproduced 2.0 to 3.4 under load). It excludes every ARM host and older x86 processors, needs two builds or runtime dispatch, and the two backends must refuse exactly the same inputs or host types split. Nothing of this work has been built or tested on it.</li>
 <li><strong>Platform's 67-of-100 quorum does not fit its 24-block cycle on either backend.</strong> So Platform's quorum either stays on BLS12-381 at first, or its cycle or size changes. This bears on decision 9.</li>
 <li><strong>InstantSend</strong> needs 3-block phases on the portable code.</li>
 <li><strong>The EHF role is undecided too.</strong> On mainnet EHF signals come from the 400-member, 85% quorum (<code>src/kernel/chainparams.cpp:303</code>). Lane 1 maps EHF to the ChainLock type, so the same size problem applies.</li>
@@ -455,7 +457,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.4 Funds (lane 4, v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 5 is done and pushed (head <code>79e58b1f39d</code>). Round 6, wallet part: safe for testnet again, for default wallets. Two major findings sit in the opt-in stateful signing path, so that mode is not offered to testnet users until they are fixed. One finding bears on the plan: the key derivation has no version field, so the wallet format cannot yet change without stranding coins; the lane is adding one. Round 6, consensus part: still running. Fix round 6 has started.</li>
+<li><strong>State:</strong> fix round 5 is done and pushed (head <code>79e58b1f39d</code>). <strong>Round 6 says safe for testnet in both parts</strong>, and for the first time the consensus part has no condition: a testnet may activate the output type and fire the tripwire or the lockdown. Fix round 6 is running.
+<ul>
+<li><strong>Must be fixed before any mainnet release carries this code, even inactive:</strong> the round's own change to mempool acceptance lets a <code>submitpackage</code> RPC call abort a node whose deployment is dormant. Develop does not have it.</li>
+<li><strong>Stateful signing stays off for testnet users</strong> until two major findings in that opt-in mode are fixed.</li>
+<li><strong>The key derivation has no version field yet</strong>, so the wallet format cannot change without stranding coins; the lane is adding one.</li>
+</ul>
+</li>
 <li><strong>Built:</strong> SHRINCS and SLH-DSA outputs, hybrid scripts, masternode payouts to post-quantum addresses, the tripwire and the retirement of ECDSA.</li>
 <li><strong>To add:</strong> ML-DSA-44 as another key type (QuantumExplorer wants lattice; Pasta wants both ready), and a witness section for these outputs only, so signatures get a quarter fee weight and can be pruned.</li>
 <li><strong>The witness section must be decided before the output type activates anywhere public.</strong> Adding it afterwards needs a new output version and a second migration.</li>
@@ -786,8 +794,8 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>2</td>
 <td>Quorum shapes on BLS24-509 for ChainLocks and for EHF signals (section 5.2)</td>
-<td>Fri 11 Dec</td>
-<td>200 members with a 67% threshold for both, on the portable code, as the lane recommends, if the round-6 review confirms the cost model. New quorum type numbers follow from the choice, and Platform needs them by 18 December</td>
+<td>Mon 14 Dec (was 11 Dec)</td>
+<td>Wait for lane 1's table with lying members in it. Provisionally 200 members with a 67% threshold for both, on the portable code. New quorum type numbers follow from the choice, and Platform needs them by 18 December</td>
 </tr>
 <tr>
 <td>3</td>

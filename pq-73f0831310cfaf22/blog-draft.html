@@ -50,8 +50,8 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h1>Moving Dash to PQAI cryptography</h1>
 <p>On 1 December, the NSA published an advisory urging an immediate move to post-quantum cryptography. It does not name a break, yet it lists as unapproved the kinds of elliptic curves almost every cryptocurrency relies on, including the pairing-based cryptography behind Dash's quorums.</p>
 <p>We would love more certainty, but right now it does not exist. Rather than waiting for information we do not have, we are making changes so Dash is safe and stays safe as more becomes known.</p>
-<h2>What we mean by PQAI</h2>
-<p>People usually say &quot;post-quantum,&quot; but our goal is broader. Progress against today's cryptography could come from quantum computers or from AI-assisted advances in mathematics. We want Dash to be safe against both, and we call that <strong>PQAI</strong>.</p>
+<h2>What PQAI means</h2>
+<p>You will see the term <strong>PQAI</strong> throughout this post. It refers to both kinds of change that today's cryptography needs: those that defend against quantum computers, and those that defend against classical attacks found with the help of AI-assisted mathematics. It is broader than &quot;post-quantum&quot; alone, and Dash needs to be safe against both.</p>
 <h2>Why the order matters</h2>
 <p>Our plan starts from one expectation: the first breaks will be hard and slow, taking a lot of work to recover a single key.</p>
 <p>Long-lived public keys sitting out in the open for years are the most exposed, so we are addressing them first. Keys used for only a few days and then discarded are a much harder target. Dash's quorum keys fall into that second group: none stays in use for more than about four days.</p>

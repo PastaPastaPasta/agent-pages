@@ -39,6 +39,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li>&quot;At most about four days&quot; for a quorum key is today's longest rotation (the 400-member 85% quorum). v25.0 also stops signatures from retired quorums being accepted, which makes the statement strictly true.</li>
 <li>Please check the Platform paragraph.</li>
 <li>The post calls the retirement of the old signature scheme &quot;a pre-defined network activation&quot;. As built in lane 4 it activates by miner signalling or by the tripwire, not by an EHF signal, so the wording is true for either mechanism.</li>
+<li>&quot;In line with the advisory, which continues to accept larger curves such as P-384&quot; (Pasta's addition) is an argument about size. The advisory lists pairing-based cryptography as unapproved without a size qualifier, so it does not approve the larger pairing curve; the sentence is worded not to claim that. The curve we move to has a 509-bit field and a 409-bit group, larger than P-384.</li>
 <li>Left out on purpose: how many masternode collateral keys are already public, any security-level figure for BLS12-381, and anything about how a break might work.</li>
 <li>Voice: rewritten by Gemini 4 Neon from draft 2; facts unchanged. Two later additions are not Neon's: the &quot;pre-defined network activation&quot; sentence and the section &quot;Yes, this is fast&quot;.</li>
 </ul>
@@ -67,7 +68,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <p>The lock is only for masternodes because today's hardware wallets cannot create PQAI keys or signatures. It lets owners keep hardware-wallet custody and get PQAI protection at the same time: the new owner key lives in software while the coins stay on the device. Once hardware wallets support PQAI cryptography, we will enable it for masternodes and work with vendors where we can.</p>
 <p>Version 25.0 also stops signatures from retired quorums from being accepted anywhere.</p>
 <h3>Dash Core 25.1: quorums and funds</h3>
-<p>In 25.1, Dash's quorums move to a much larger curve. Compact quorum signatures keep ChainLocks, InstantSend, and Platform's proofs small and fast. Because quorum keys are short-lived and we expect breaks to be slow, a much larger curve is the right first step.</p>
+<p>In 25.1, Dash's quorums move to a much larger curve. Compact quorum signatures keep ChainLocks, InstantSend, and Platform's proofs small and fast. Because quorum keys are short-lived and we expect breaks to be slow, a much larger curve is the right first step. It is also in line with the advisory itself, which continues to accept larger curves such as P-384.</p>
 <p>This release also introduces new PQAI address types for everyone, protecting coins with PQAI signatures even after you spend from them. A hash-based design is already implemented and in testing, and we are adding ML-DSA beside it so users can choose.</p>
 <p>Nobody's coins are frozen in advance, and moving is voluntary. Retiring the old signature scheme for spending is a pre-defined network activation. The rule ships inactive and only the network's own signalling can turn it on, so Dash can upgrade rapidly once the need is apparent.</p>
 <p>With 25.1, masternodes without the new keys leave the masternode list.</p>

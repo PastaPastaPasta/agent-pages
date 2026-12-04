@@ -455,7 +455,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.4 Funds (lane 4, v25.1)</h3>
 <ul>
-<li><strong>State:</strong> round 5 review says safe for testnet in both parts; fix round 5 is running.</li>
+<li><strong>State:</strong> fix round 5 is done and pushed (head <code>79e58b1f39d</code>). Round 6, wallet part: safe for testnet again, for default wallets. Two major findings sit in the opt-in stateful signing path, so that mode is not offered to testnet users until they are fixed. One finding bears on the plan: the key derivation has no version field, so the wallet format cannot yet change without stranding coins; the lane is adding one. Round 6, consensus part: still running. Fix round 6 has started.</li>
 <li><strong>Built:</strong> SHRINCS and SLH-DSA outputs, hybrid scripts, masternode payouts to post-quantum addresses, the tripwire and the retirement of ECDSA.</li>
 <li><strong>To add:</strong> ML-DSA-44 as another key type (QuantumExplorer wants lattice; Pasta wants both ready), and a witness section for these outputs only, so signatures get a quarter fee weight and can be pruned.</li>
 <li><strong>The witness section must be decided before the output type activates anywhere public.</strong> Adding it afterwards needs a new output version and a second migration.</li>

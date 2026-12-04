@@ -38,12 +38,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li>The comparison with Chrome's certificate guidance (long-lived intermediates may not use P-256, site certificates may) is Pasta's. It needs a link to the source before publishing; I could not check it.</li>
 <li>&quot;At most about four days&quot; for a quorum key is today's longest rotation (the 400-member 85% quorum). v25.0 also stops signatures from retired quorums being accepted, which makes the statement strictly true.</li>
 <li>Please check the Platform paragraph.</li>
-<li>The post calls the retirement of the old signature scheme &quot;a pre-defined network activation&quot;. As built in lane 4 it activates by miner signalling or by the tripwire, not by an EHF signal, so the wording is true for either mechanism.</li>
+<li>The post says the rule that retires the old signature scheme &quot;takes effect only if the network itself signals for it&quot;. As built in lane 4 it activates by miner signalling or by the tripwire, not by an EHF signal; the wording is true for either.</li>
+<li>&quot;After 25.1&quot; no longer says that a lattice ChainLock design is implemented and in testing (a reviewer asked not to promise that much). It is true, and it is in the roadmap, but the post now only says further protections are planned on the new keys.</li>
 <li>&quot;In line with the advisory, which continues to accept larger curves such as P-384&quot; (Pasta's addition) is an argument about size. The advisory lists pairing-based cryptography as unapproved without a size qualifier, so it does not approve the larger pairing curve; the sentence is worded not to claim that. The curve we move to has a 509-bit field and a 409-bit group, larger than P-384.</li>
 <li>A reviewer's edit asked for &quot;Each Evonode will also register new …&quot; after the sentence on keys, without saying what. I have not added it: tell me what evonodes register in addition (a Platform node key?) and I will.</li>
 <li>&quot;The one PQ-safe address&quot; in the lock paragraph: in 25.0 that is an ordinary address that has never been spent from, since the new address types arrive in 25.1. The parenthesis says so, to avoid suggesting a new address type exists already.</li>
 <li>Left out on purpose: how many masternode collateral keys are already public, any security-level figure for BLS12-381, and anything about how a break might work.</li>
-<li>Voice: rewritten by Gemini 4 Neon from draft 2; facts unchanged. Two later additions are not Neon's: the &quot;pre-defined network activation&quot; sentence and the section &quot;Yes, this is fast&quot;.</li>
+<li>Voice: rewritten by Gemini 4 Neon from draft 2; facts unchanged. Later edits after review are not Neon's: the paragraph on retiring the old signature scheme and the opening paragraph of &quot;After 25.1&quot;.</li>
 </ul>
 </blockquote>
 <h1>Moving Dash to PQAI cryptography</h1>
@@ -73,16 +74,14 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <p>This step is our current plan. It may change as more information comes out, and we will say so if it does.</p>
 <p>In 25.1, Dash's quorums move to a much larger curve. Compact quorum signatures keep ChainLocks, InstantSend, and Platform's proofs small and fast. Because quorum keys are short-lived and we expect breaks to be slow, a much larger curve is the right first step. It is also in line with the advisory itself, which continues to accept larger curves such as P-384.</p>
 <p>This release also introduces new PQAI address types for everyone, protecting coins with PQAI signatures even after you spend from them. A hash-based design is already implemented and in testing, and we are adding ML-DSA beside it so users can choose.</p>
-<p>Nobody's coins are frozen in advance, and moving is voluntary. Retiring the old signature scheme for spending is a pre-defined network activation. The rule ships inactive and only the network's own signalling can turn it on, so Dash can upgrade rapidly once the need is apparent.</p>
+<p>Nobody's coins are frozen in advance, and moving to the new addresses is voluntary. Coins at today's addresses keep working exactly as they do now.</p>
+<p>If a break of the old signature scheme is ever demonstrated, the network needs to be able to stop accepting it for spending. The rule for that is included in 25.1 but stays inactive. It takes effect only if the network itself signals for it, as with any other Dash upgrade. Having it ready means Dash can act quickly once the need is apparent, without waiting for a new release.</p>
 <p>With 25.1, masternodes without the new keys leave the masternode list.</p>
 <h3>After 25.1</h3>
-<p>Fully PQAI-safe ChainLocks and InstantSend are in planning, and a lattice-based way to sign ChainLocks is already implemented and in testing. Because masternodes will already have their PQAI keys on chain, these arrive as software upgrades with no second migration for masternode owners.</p>
+<p>The keys masternodes register in 25.0 are the foundation for what comes next. As needed, we have further protections for ChainLocks and InstantSend planned that build on those keys. Because the keys will already be on chain, these can arrive as software upgrades with no second migration for masternode owners.</p>
 <p>CoinJoin keeps working as today, with mixing for the new address types in planning. As hardware wallet vendors add PQAI cryptography, we will support it.</p>
 <h3>Dash Platform</h3>
 <p>Platform follows its own release cycle, coordinated with Core's quorum change. Its validator sets come from the same quorums and move to the larger curve too, while Platform identities gain ML-DSA keys. A PQAI design for Platform's shielded pool is in planning; we are following the research closely, particularly the work of the Zcash developers.</p>
-<h2>Yes, this is fast</h2>
-<p>This is a fast release with a lot of work in it, and we are not going to pretend otherwise.</p>
-<p>We think it is the prudent plan given the information we have, and given the actions of those who have been given more information than we have. We would like more to plan with. Right now we do not have that luxury. As more information becomes available, we will update our plans and tell you.</p>
 <h2>Timeline</h2>
 <p>These dates are targets that depend on review and testnet testing, and we will say so if one moves.</p>
 <div class="tw"><table>

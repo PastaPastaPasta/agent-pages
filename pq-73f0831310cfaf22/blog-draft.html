@@ -44,39 +44,39 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </blockquote>
 <h1>Moving Dash to PQAI cryptography</h1>
 <p>On 1 December, the NSA published an advisory urging an immediate move to post-quantum cryptography. It does not name a break, yet it lists as unapproved the kinds of elliptic curves almost every cryptocurrency relies on, including the pairing-based cryptography behind Dash's quorums.</p>
-<p>We would love more certainty than that, but right now it does not exist. Rather than waiting for information we do not have, we are making changes so Dash is safe and stays safe as more becomes known.</p>
+<p>We would love more certainty, but right now it does not exist. Rather than waiting for information we do not have, we are making changes so Dash is safe and stays safe as more becomes known.</p>
 <h2>What we mean by PQAI</h2>
-<p>The usual term is &quot;post-quantum,&quot; but our goal is broader. Progress against today's cryptography could come from quantum computers, or it could come from advances in mathematics aided by AI. We want Dash to be safe against both, and we call that <strong>PQAI</strong>.</p>
+<p>People usually say &quot;post-quantum,&quot; but our goal is broader. Progress against today's cryptography could come from quantum computers or from AI-assisted advances in mathematics. We want Dash to be safe against both, and we call that <strong>PQAI</strong>.</p>
 <h2>Why the order matters</h2>
-<p>Our plan starts from one expectation: the first breaks will be hard and slow, taking a great deal of work to recover a single key.</p>
-<p>Keys that sit in public for years are the most exposed, so we are tackling them first. A key that is used for only a few days and then thrown away is a much harder target. Dash's quorum keys fall into that second group, since none stays in use for more than about four days.</p>
-<p>This follows the same reasoning as Google Chrome's guidance for web certificates, where long-lived intermediate certificates may no longer use the P-256 curve while short-lived site certificates still may.</p>
+<p>Our plan starts from one expectation: the first breaks will be hard and slow, taking a lot of work to recover a single key.</p>
+<p>Long-lived public keys sitting out in the open for years are the most exposed, so we are addressing them first. Keys used for only a few days and then discarded are a much harder target. Dash's quorum keys fall into that second group: none stays in use for more than about four days.</p>
+<p>That follows the same reasoning as Google Chrome's guidance for web certificates, where long-lived intermediate certificates may not use the P-256 curve while short-lived site certificates still may.</p>
 <h2>What you can do today</h2>
-<p>An ordinary Dash address hides its public key behind a hash, and that key is not published until you spend from the address. Coins sitting at an address that has never been spent from are already protected.</p>
-<p>The advice for today is straightforward: do not reuse addresses. If you hold coins at an address you have spent from before, move them to a fresh one. Dash wallets already give you a new receiving address each time and send change to a fresh one.</p>
+<p>An ordinary Dash address hides its public key behind a hash until you spend from it. Coins at an address that has never been spent from are already protected.</p>
+<p>Today's advice is simple: do not reuse addresses, and move coins off any address you have spent from before to a fresh one. Dash wallets already hand out a new receiving address each time and send change to a fresh one.</p>
 <h2>The upgrade plan</h2>
-<p>There will be no Dash Core 24.1. Its work folds into version 25, which will roll out in two steps.</p>
+<p>There is no Dash Core 24.1. Its work moves into version 25, which arrives in two steps.</p>
 <h3>Dash Core 25.0: PQAI keys for masternodes</h3>
-<p>The first step focuses on masternodes. Every masternode will register new owner, voting, and operator keys alongside its current ones, using ML-DSA, the lattice-based signature scheme standardized by NIST as FIPS 204. Governance votes will move to the new voting keys.</p>
-<p>Collateral takes extra care because it sits still for years and most owners keep its key on a hardware wallet. Owners have two ways to protect it:</p>
+<p>First come masternodes. Every masternode will register new owner, voting, and operator keys beside its current ones using ML-DSA, the lattice-based signature scheme standardized by NIST as FIPS 204. Governance votes move to the new voting keys.</p>
+<p>Collateral needs extra care because it sits still for years and most owners keep its key on a hardware wallet. You have two options:</p>
 <ol>
-<li><strong>An unpublished key.</strong> Like any other coins, collateral at an address whose public key has never been published is already protected. Registration has to be done in a way that does not publish the key either, and our guide for 25.0 will cover how.</li>
-<li><strong>The collateral lock.</strong> Using the new owner key, you commit in advance the one address the collateral may ever be sent to. Even someone with the collateral key could not send the coins anywhere else. Your collateral key stays on the hardware wallet, and nothing about spending changes.</li>
+<li><strong>An unpublished key.</strong> Like any other coins, collateral at an address whose public key has never been published is already protected. Registration must avoid publishing the key too, and our 25.0 guide will walk through how.</li>
+<li><strong>The collateral lock.</strong> With the new owner key, you commit in advance the one address the collateral may ever be sent to, so even someone with the collateral key could not send it anywhere else. The collateral key stays on your hardware wallet and spending does not change.</li>
 </ol>
-<p>The lock is only for masternodes because today's hardware wallets cannot create PQAI keys or signatures. It lets owners keep hardware-wallet custody and get PQAI protection at the same time: the new owner key lives in software while the coins stay on the device. When hardware wallets support PQAI cryptography, we will enable it for masternodes, and we will work with vendors where we can.</p>
-<p>Version 25.0 also ensures retired quorum keys stay retired: signatures from quorums that are no longer active will stop being accepted anywhere.</p>
+<p>The lock is only for masternodes because today's hardware wallets cannot create PQAI keys or signatures. It lets owners keep hardware-wallet custody and get PQAI protection at the same time: the new owner key lives in software while the coins stay on the device. Once hardware wallets support PQAI cryptography, we will enable it for masternodes and work with vendors where we can.</p>
+<p>Version 25.0 also stops signatures from retired quorums from being accepted anywhere.</p>
 <h3>Dash Core 25.1: quorums and funds</h3>
-<p>In 25.1, Dash's quorums move to a much larger curve. Compact quorum signatures are what keep ChainLocks, InstantSend, and Platform's proofs small and fast. Because quorum keys are short-lived and we expect breaks to be slow, a much larger curve is the right first step for them.</p>
-<p>This release also adds new PQAI address types for everyone, protecting coins with PQAI signatures even after you spend from an address. A hash-based design is already implemented and in testing, and we are adding ML-DSA beside it so users can choose.</p>
-<p>Nobody's coins are frozen in advance, and moving to the new addresses is voluntary. The software will have a switch to retire the old signature scheme for spending, and that switch is used only on proof of a break.</p>
-<p>With 25.1, masternodes that have not registered the new keys leave the masternode list.</p>
+<p>In 25.1, Dash's quorums move to a much larger curve. Compact quorum signatures keep ChainLocks, InstantSend, and Platform's proofs small and fast. Because quorum keys are short-lived and we expect breaks to be slow, a much larger curve is the right first step.</p>
+<p>This release also introduces new PQAI address types for everyone, protecting coins with PQAI signatures even after you spend from them. A hash-based design is already implemented and in testing, and we are adding ML-DSA beside it so users can choose.</p>
+<p>Nobody's coins are frozen in advance, and moving is voluntary. The software includes a switch to retire the old signature scheme for spending, used only on proof of a break.</p>
+<p>With 25.1, masternodes without the new keys leave the masternode list.</p>
 <h3>After 25.1</h3>
-<p>Fully PQAI-safe ChainLocks and InstantSend are in planning, and a lattice-based way to sign ChainLocks is already implemented and in testing. Because every masternode will already have its PQAI keys on chain, these will arrive as software upgrades with no second migration for owners.</p>
-<p>CoinJoin keeps working as it does today, and mixing with the new address types is in planning. As hardware wallet vendors add PQAI cryptography, we will support it as well.</p>
+<p>Fully PQAI-safe ChainLocks and InstantSend are in planning, and a lattice-based way to sign ChainLocks is already implemented and in testing. Because masternodes will already have their PQAI keys on chain, these arrive as software upgrades with no second migration for owners.</p>
+<p>CoinJoin keeps working as today, with mixing for the new address types in planning. As hardware wallet vendors add PQAI cryptography, we will support it.</p>
 <h3>Dash Platform</h3>
-<p>Platform follows its own release cycle, coordinated with Core's quorum change. Its validator sets come from the same quorums, so they move to the larger curve too, and Platform identities gain ML-DSA keys. A PQAI design for Platform's shielded pool is in planning, and we are following the research closely, in particular the work of the Zcash developers.</p>
+<p>Platform follows its own release cycle, coordinated with Core's quorum change. Its validator sets come from the same quorums and move to the larger curve too, while Platform identities gain ML-DSA keys. A PQAI design for Platform's shielded pool is in planning; we are following the research closely, particularly the work of the Zcash developers.</p>
 <h2>Timeline</h2>
-<p>These are targets that depend on review and testnet testing, and we will say so if one moves.</p>
+<p>These dates are targets that depend on review and testnet testing, and we will say so if one moves.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -110,11 +110,11 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h2>What you need to do</h2>
 <ul>
 <li><strong>Everyone holding Dash:</strong> Do not reuse addresses, and upgrade your wallet when the new versions come out.</li>
-<li><strong>Masternode owners and operators:</strong> Upgrade to 25.0 in January, register your new keys once it activates (one transaction per masternode does it), and upgrade again to 25.1 in February. Before 25.0 is released, we will publish a step-by-step guide, including for collateral held on a hardware wallet.</li>
-<li><strong>Miners and pools:</strong> There are two upgrades to plan for, in January and February.</li>
-<li><strong>Exchanges and integrators:</strong> Two upgrades as well. Starting in 25.1, there will be new address types whose transactions are several kilobytes, and the quorum signature format will change. Details and test vectors will come with the 25.1 release candidate.</li>
+<li><strong>Masternode owners and operators:</strong> Upgrade to 25.0 in January, register your new keys once it activates (one transaction per masternode does it), and upgrade again to 25.1 in February. We will publish a step-by-step guide, including for hardware-wallet collateral, before 25.0 is released.</li>
+<li><strong>Miners and pools:</strong> Two upgrades, in January and February.</li>
+<li><strong>Exchanges and integrators:</strong> Two upgrades as well. From 25.1 there are new address types with transactions several kilobytes in size, and the quorum signature format changes. Details and test vectors will come with the 25.1 release candidate.</li>
 </ul>
 <h2>Public review</h2>
-<p>Specifications, code, and test results will be public as each piece is ready for review. If you find a problem in any of it, we want to hear about it.</p>
+<p>Specifications, code, and test results will be public as each piece is ready for review. If you find a problem anywhere in it, we want to hear about it.</p>
 
 </main></body></html>

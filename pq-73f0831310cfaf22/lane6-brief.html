@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Lane 6 brief: small hardening changes for v25.0</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+nav{font-size:14px;margin-bottom:18px}
+a{color:var(--acc)}
+h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
+h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.4em 0 .4em}
+code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;font-size:14px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
+.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
+ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+</style>
+</head><body><main>
+<nav><a href="./">All documents</a></nav>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<h1>Lane 6: small hardening changes for v25.0 found by the audits</h1>
+<p>Read <code>LANE-COMMON.md</code> first, then <code>LANE-ADDENDUM-1.md</code> and <code>LANE-ADDENDUM-2.md</code> (written for lanes 1 to 4; everything general applies to you: fork branch only, no pull requests, issues or comments anywhere, never push to <code>upstream</code> (dashpay/dash), push only to <code>origin</code> (PastaPastaPasta/dash), signed commits, machine rules, report format, a validator that reads every change it forces as committed). Then this file.</p>
+<h2>Why</h2>
+<p>Dash is preparing for a break of elliptic-curve cryptography (roadmap: <code>ROADMAP.md</code>). The plan keeps quorum keys on BLS because they are &quot;short-lived&quot;. Reading audits of 4 December found that several rules accept signatures from quorums that are long gone, so an attacker could break an old quorum public key at leisure and still use it. They also found a few defaults that publish keys or keep weak script forms standard. Each fix is small. Together they are a candidate for v25.0 (code complete Friday 18 December).</p>
+<p>Sources (read the cited sections; they were reading audits, nothing was run):</p>
+<ul>
+<li><code>audit/a2-llmq.md</code>: section 4 claim 2 (&quot;not long-living&quot;), section 5, rows of the table it cites, open question 4.</li>
+<li><code>audit/a3-governance-coinjoin.md</code>: sporks (row S1, &quot;things nobody listed&quot; item 10).</li>
+<li><code>audit/a4-wallet-funds-transport.md</code>: open question 7 and the rows it cites.</li>
+</ul>
+<h2>Rule of this lane: reproduce first</h2>
+<p>For every item, first write a functional test that shows the behaviour on unmodified develop (a signature by a quorum that is no longer active is accepted, and so on). If you cannot reproduce an item, the audit was wrong: say so with the evidence and drop the item. Only then write the change, and show the same test failing to reproduce with it.</p>
+<h2>Items</h2>
+<p>Branch <code>feat/pq-quorum-hardening</code> on <code>origin</code>, from develop <code>342df2f4418</code>. <strong>One commit series per item, each able to stand as its own pull request later</strong>, in this order:</p>
+<ol>
+<li><strong>InstantSend locks only from a recent quorum.</strong> The audit says a lock is accepted when signed by a quorum of any past cycle. Bound it to the cycles a lock can honestly come from. This is the dangerous one to get wrong: this project's reviews found, seven times, that an InstantSend rule which each node evaluates against its own tip or its own arrival time splits the network or lets a miner double-spend (read &quot;InstantSend at a boundary&quot; in <code>DECISION.md</code>, and how lanes 1 and 2 ended up defining which locks bind). The bound must be a function of the lock's own content and of chain data every node agrees on. Say whether it is a P2P acceptance rule only or changes which blocks are valid, and argue the three properties in <code>DECISION.md</code> (no split, no cheaper double spend than develop, delivery no worse than develop).</li>
+<li><strong>EHF signals only from a quorum that is active at the signal's block.</strong> Consensus rule, so behind a dormant deployment with a height. Check what it does to signals already mined on mainnet and testnet (it must not invalidate history: bound from the activation height on).</li>
+<li><strong><code>platformban</code> only from an active Platform quorum.</strong></li>
+<li><strong><code>qwatch</code> only for verified masternodes</strong> (or whatever narrower rule keeps the legitimate users working: find who uses it).</li>
+<li><strong>Mainnet spork messages are not relayed or stored</strong> (Core already ignores their values on mainnet, <code>src/spork.cpp:184</code>). Keep test networks working.</li>
+<li><strong>Policy defaults:</strong> bare multisig not standard by default; creating pay-to-public-key outputs not standard; <code>signmessage</code> help text and RPC result warn that signing publishes the address's public key. Each is a default or a text, with its test and a release-note line.</li>
+</ol>
+<p>Not yours: the orphan-vote cache cap (lane 5 has it), anything about which curve quorums use (lane 1), the tripwire (lane 4).</p>
+<h2>Deliver</h2>
+<ul>
+<li>A short design note per item at <code>dips/note-quorum-hardening.md</code> (what the rule is, why it cannot split, what it changes for honest users, activation).</li>
+<li>Dormancy for the consensus item: develop's whole functional suite, several runs per inactive state, next to a develop binary (<code>&lt;scratch&gt;/lane1-bls24/develop/build/src/dashd</code>).</li>
+<li>Report at <code>reports/lane6-quorum-hardening.md</code>.</li>
+</ul>
+<p>Aim for something an independent reviewer can read by <strong>Tuesday 8 December</strong>.</p>
+<p>Port seeds 70000 to 70499. Scratch <code>&lt;scratch&gt;/lane6-hardening/</code>. Python venv with <code>dash_hash</code>: <code>&lt;scratch&gt;/lane3/venv/bin/python3</code>. Builds under <code>ionice -c3 nice -n10</code>, at most <code>-j6</code>; functional tests at most <code>-j4</code> with datadirs and cache on <code>/dev/shm</code>. The machine is shared with five other lanes: check load and memory before heavy work.</p>
+
+</main></body></html>

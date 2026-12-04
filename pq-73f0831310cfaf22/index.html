@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Dash post-quantum plan: working documents</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+nav{font-size:14px;margin-bottom:18px}
+a{color:var(--acc)}
+h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
+h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.4em 0 .4em}
+code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;font-size:14px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
+.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
+ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+</style>
+</head><body><main>
+
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<h1>Dash post-quantum plan: working documents</h1><p>Start with the roadmap. The audits are the evidence behind it; the lane briefs say what is being built.</p><ul class="docs"><li><a href="roadmap.html">Roadmap to 15 March 2027</a><br><span class="d">Two releases, dates, workstreams, 17 decisions, risks</span></li>
+<li><a href="blog-draft.html">Blog post draft</a><br><span class="d">Public announcement, draft 1, for review before it goes out</span></li>
+<li><a href="audit-a1-masternodes.html">Audit A1: masternode keys, collateral, mnauth</a><br><span class="d">Registration, owner, voting and operator keys, the collateral, light-client lists</span></li>
+<li><a href="audit-a2-quorums.html">Audit A2: quorums, DKG, ChainLocks, InstantSend, EHF</a><br><span class="d">What each quorum message is signed by, key lifetimes, emergency triggers</span></li>
+<li><a href="audit-a3-governance-coinjoin.html">Audit A3: governance, sporks, CoinJoin</a><br><span class="d">Vote signing and sizes, sporks on mainnet, mixing with post-quantum coins</span></li>
+<li><a href="audit-a4-wallet-funds.html">Audit A4: funds, wallet, hardware wallets, transport</a><br><span class="d">Scripts, key derivation, limits, the witness section, BIP324</span></li>
+<li><a href="lane5-brief.html">Lane 5 brief: masternode lattice keys and the collateral lock</a><br><span class="d">What the v25.0 consensus work was asked to build</span></li>
+<li><a href="lane6-brief.html">Lane 6 brief: small hardening changes for v25.0</a><br><span class="d">Age bounds on quorum signatures and policy defaults</span></li></ul>
+</main></body></html>

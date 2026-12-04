@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Audit A3: governance, sporks, CoinJoin</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+nav{font-size:14px;margin-bottom:18px}
+a{color:var(--acc)}
+h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
+h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.4em 0 .4em}
+code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;font-size:14px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
+.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
+ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+</style>
+</head><body><main>
+<nav><a href="./">All documents</a></nav>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<h1>Audit A3: governance, sporks, CoinJoin and other masternode-signed messages</h1>
+<p>Source: Dash Core develop <code>342df2f4418</code>, read-only at <code>&lt;lane worktree&gt;</code>. Every <code>file:line</code> is relative to its <code>src/</code> directory. Nothing was built or run. The numbers come from the measured table in <code>AUDIT-COMMON.md</code> and from serialisations computed from the code.</p>
+<p>Tags: <strong>[traced]</strong> means read in the code; <strong>[inferred]</strong> means a conclusion from code that was read but not exercised; <strong>[not verified]</strong> means ecosystem knowledge or an assumption that was not checked here.</p>
+<p>Mainnet scale used throughout: about 3,000 masternodes (one vote message each; an evonode carries weight 4 in the tally, <code>evo/dmn_types.h:33,38</code>, but still sends one message). No mainnet node was available, so proposal counts and participation are <strong>assumptions</strong>: 40 live proposals per cycle as &quot;realistic&quot;, 100 as &quot;high&quot;, and 3,000 voters per proposal as the upper bound. Check them with <code>gobject list</code> / <code>gobject getcurrentvotes</code> on a mainnet node.</p>
+<hr />
+<h2>1. Inventory: every key, signature, key agreement and short hash in the area</h2>
+<p>Column key: <strong>(1)</strong> where produced / verified / carrier · <strong>(2)</strong> primitive, key, holder · <strong>(3)</strong> exposure today · <strong>(4)</strong> what a discrete-log attacker gains: (a) days per key, (b) minutes per key, (c) record now, break later · <strong>(5)</strong> change needed · <strong>(6)</strong> cost · <strong>(7)</strong> consensus / policy / local · <strong>(8)</strong> dependencies · <strong>(9)</strong> when, and the work.</p>
+<h3>1.1 Governance</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>(1) Where</th>
+<th>(2) Primitive, key</th>
+<th>(3) Exposure today</th>
+<th>(4) Attacker gains</th>
+<th>(5) Change</th>
+<th>(6) Cost</th>
+<th>(7) Kind</th>
+<th>(8) Depends on</th>
+<th>(9) When / work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G1</td>
+<td><strong>Funding vote on a proposal.</strong> Produced by <code>wallet/wallet.cpp:2613-2638</code> (mainnet: <code>SignMessage</code> over <code>GetSignatureString()</code>, <code>governance/vote.h:175-181</code>; testnet: hash) or externally through <code>voteraw</code> (<code>rpc/governance.cpp:882-951</code>). Verified at <code>governance/vote.cpp:162-188</code> (mainnet <code>CMessageSigner::VerifyMessage</code>, line 180 → <code>messagesigner.cpp:91-104</code> <code>RecoverCompact</code>), chosen by <code>object.cpp:457-460</code> and <code>governance.cpp:719-721</code>. Carried in P2P <code>govobjvote</code> (<code>net_governance.cpp:199-260</code>), stored in <code>governance.dat</code> (<code>governance.cpp:35</code>, version string &quot;CGovernanceManager-Version-17&quot;), and published by ZMQ <code>pubrawgovernancevote</code> (<code>zmq/zmqnotificationinterface.cpp:67</code>)</td>
+<td>secp256k1 ECDSA, 65-byte compact recoverable signature. <strong>Voting key</strong> (<code>keyIDVoting</code>, Hash160 in the list). Long-lived and on chain as a hash. Held in the owner's Core wallet (<code>vote-many</code> needs the key as spendable P2PKH, <code>rpc/governance.cpp:538-544</code>), or in DMT or web voting services [not verified]</td>
+<td>Hash only until the <strong>first vote</strong>. Every vote is a recoverable signature, so the public key is public from that vote on, for as long as the vote is held, which is the proposal's lifetime; explorers keep votes longer [not verified]. Every masternode that has ever voted has an exposed voting key. <strong>If voting key = owner key</strong> (the RPC default when <code>votingAddress</code> is empty, <code>rpc/evo.cpp:235-240</code>), every vote also exposes the <strong>owner key</strong></td>
+<td>(a) Votes in the name of chosen masternodes: tilt or kill proposals; or, with about 10 % of weighted masternodes, pass the attacker's own proposal. Honest triggers then include it, because <code>CreateSuperblockCandidate</code> funds every approved proposal in yes order within budget (<code>governance/signing.cpp:47-104</code>, threshold <code>governance.cpp:1274-1283</code>). That is <strong>treasury theft without any operator key</strong>. (b) The same within hours, across the whole exposed set. Where voting = owner: masternode takeover through ProUpRegTx (audit A1). (c) Nothing is secret</td>
+<td>New voting key type (ML-DSA) registered by a new ProTx version (A1). The vote carries a scheme-tagged signature verified against the <strong>full public key stored in the deterministic list</strong>. Remove the size-based key dispatch (<code>governance.cpp:46-49</code>) and the 65/96-byte parse limit (<code>vote.h:216-220</code>). Define a domain-separated signature hash in place of the message-magic string. After a cutover height, refuse ECDSA votes. <strong>Interim</strong>: none in code. Tell owners to separate the voting key from the owner key (a ProUpRegTx today), which protects the owner key and not the vote</td>
+<td>Per vote 150 B → 2,507 B (ML-DSA-44) / 3,396 B (65) / 4,714 B (87). Per proposal at 3,000 voters 0.45 → 7.5 / 10.2 / 14.1 MB. Per cycle at 40 proposals 18 → 301 / 408 / 566 MB. Verification is faster than today (0.040 ms against an ECDSA recovery). Details in §2</td>
+<td>Governance validity decides whether a superblock is triggered, and superblock payees are <strong>block validity at the tip</strong> (<code>validation.cpp:2556-2592</code>, <code>governance/superblock.cpp:523-527</code>). Acceptance of new votes and refusal of old ones must activate <strong>by height or deployment</strong>, never as local policy</td>
+<td>A1 ProTx with a PQ voting key; the wallet's PQ key type (A4); external voting tools; Platform's masternode voter identities (<code>platform-impact.md</code> M2)</td>
+<td><strong>v25.0</strong>: owners need a full superblock cycle (about 29 days) to register keys and re-vote. Medium (one to two weeks in Core) plus the ecosystem</td>
+</tr>
+<tr>
+<td>G2</td>
+<td><strong>Operator-signed vote</strong>: the funding vote on a <strong>trigger</strong>, and every non-funding signal (<code>valid</code>, <code>delete</code>, <code>endorsed</code>) on any object. Signed at <code>governance/signing.cpp:290-294</code> (<code>SignBasic</code>); verified at <code>vote.cpp:190-207</code> and <code>:238</code>. Same carriers as G1</td>
+<td>BLS12-381, basic scheme, 96 bytes. <strong>Operator key</strong> <code>pubKeyOperator</code>, on the operator's server</td>
+<td>The public key is in the masternode list (on chain) since registration</td>
+<td>(a) Trigger yes votes in the name of chosen masternodes. A trigger is funded when yes − no ≥ 10 % of weighted masternodes (<code>object.cpp:949,965</code>). Honest masternodes vote no on every trigger but the one matching their own candidate (<code>signing.cpp:237-287</code>), so the attacker must outvote the honest no votes; lane 1 states the same. <code>delete</code> on any proposal needs 2/3 of weighted masternodes (<code>object.cpp:950,966-968</code>). (b) With most operator keys: fund a trigger of his own, which pays the treasury to himself, and delete any proposal</td>
+<td>Sign with the operator's <strong>lattice</strong> key once one is registered; the masternode list decides which key is valid. Reject BLS-signed governance after a cutover</td>
+<td>Trigger votes per cycle: 3,000 × T triggers (T is typically 1 to 3 [not verified]). At ML-DSA-44 and T = 2: 15 MB per cycle</td>
+<td>As G1 (superblocks)</td>
+<td>A1/A2: the operator's lattice key; lane 1 plans BLS24-509 for this (see claim 4)</td>
+<td>v25.0 to register; the cutover can be v25.1. Small</td>
+</tr>
+<tr>
+<td>G3</td>
+<td><strong>Trigger object signature.</strong> Created and signed at <code>signing.cpp:130-163</code> (only by the next projected payee, <code>:151-161</code>). Verified at <code>object.cpp:549-558</code> and <code>:734-755</code>. P2P <code>govobj</code>, <code>governance.dat</code></td>
+<td>BLS12-381 basic. Operator key</td>
+<td>Public key in the list</td>
+<td>Forged triggers in the name of any masternode. A trigger still needs the G2 votes, so a forged trigger alone does nothing. Each masternode is rate limited (<code>MasternodeRateCheck</code>, <code>governance.cpp:747-758,775-780</code>)</td>
+<td>As G2. <code>Governance::Object::MAX_SIGNATURE_SIZE</code> = 96 (<code>governance/common.h:38,86</code>) must grow</td>
+<td>+2.3 to 4.5 KB per trigger, a few per cycle: negligible</td>
+<td>As G1</td>
+<td>As G2</td>
+<td>v25.0 / v25.1. Small</td>
+</tr>
+<tr>
+<td>G4</td>
+<td><strong>Proposal object.</strong> Not signed by any key (<code>object.cpp:719-733</code>). It is bound to its author only by the collateral transaction, which burns 1 DASH to <code>OP_RETURN &lt;object hash&gt;</code> (<code>governance/collateral.h:18</code>, <code>collateral.cpp:22-29</code>, <code>object.cpp:799-858</code>)</td>
+<td>SHA-256d commitment. The collateral transaction's inputs are ordinary ECDSA spends of the proposer's wallet</td>
+<td>The object hash is public. The collateral's input keys are exposed when it is mined, as for any spend</td>
+<td>(a/b) Nothing: preimage resistance suffices. Ordinary theft risk on the proposer's funds (A4)</td>
+<td>None for the object. <strong>But</strong> the collateral's outputs must be P2PKH or unspendable (<code>collateral.cpp:25</code>), so a wallet that returns change to a post-quantum address invalidates the proposal. Accept the PQ output type there when lane 4 outputs activate</td>
+<td>None</td>
+<td>Governance validity (as G1)</td>
+<td>Lane 4 outputs; wallet change type</td>
+<td>With lane 4. Small</td>
+</tr>
+<tr>
+<td>G5</td>
+<td><strong>Superblock payees</strong>: the proposal's <code>payment_address</code>, P2PKH or P2SH (<code>object.cpp:176-200</code>), paid each cycle in the coinbase (<code>signing.cpp:67-104</code>, <code>masternode/payments.cpp:135-200</code>)</td>
+<td>Hash160 destination; the recipient's key</td>
+<td>Public once the recipient spends from it. A multi-month proposal is paid to the <strong>same address every cycle</strong>: address reuse by design</td>
+<td>(a/b) Steals every later payment to an address whose key has been spent from (A4 covers address reuse). (c) Nothing</td>
+<td>Let a proposal name a lane 4 PQ address. Trigger JSON (<code>GetHexStrData</code>) and <code>CGovernancePayment</code> must parse it, gated by activation, or old nodes reject the trigger and disagree on the superblock [inferred]</td>
+<td>+9 B per PQ output in the coinbase</td>
+<td>Consensus (superblock payees)</td>
+<td>Lane 4 (its table lists &quot;May also be a post-quantum address once outputs are active&quot;)</td>
+<td>With lane 4</td>
+</tr>
+<tr>
+<td>G6</td>
+<td><strong>Vote-signing tools</strong>: <code>gobject vote-many</code> / <code>vote-alias</code> (<code>rpc/governance.cpp:475-536,563-688</code>), <code>voteraw</code> (base64 signature, <code>:919-935</code>), DMT, hardware wallets and web voting services that use Bitcoin-style message signing [not verified]</td>
+<td>ECDSA message signing (<code>messagesigner.cpp:25-32</code>)</td>
+<td>As G1</td>
+<td>As G1</td>
+<td>A wallet key type for ML-DSA voting keys; <code>voteraw</code> accepts a scheme-tagged signature; a published vote signature-hash spec for external tools</td>
+<td>Base64 of 2.4 to 4.6 KB in RPC: fine</td>
+<td>Local / RPC</td>
+<td>Hardware wallets (no ML-DSA firmware known [not verified]); DMT; mobile</td>
+<td>v25.0. Medium (wallet)</td>
+</tr>
+<tr>
+<td>G7</td>
+<td><strong>Vote storage and caches</strong>: <code>CGovernanceObjectVoteFile</code> keeps one vote per (masternode, object, signal) (<code>votedb.cpp:26-36,80-96</code>), changeable once an hour (<code>object.h:90</code>, <code>object.cpp:443-453</code>). Orphan votes for unknown parents are verified and cached in <code>cmmapOrphanVotes</code>, <strong>1,000,000 entries</strong> (<code>governance.h:181</code>, <code>governance.cpp:101,877-892</code>) for 10 minutes (<code>governance.cpp:39</code>)</td>
+<td>none</td>
+<td>none</td>
+<td>Pre-existing, now amplified: one holder of a single valid voting or operator key can fill the orphan cache with signed votes for random parent hashes. That is about 0.35 GB today and <strong>2.7 GB at ML-DSA-44, 3.6 GB at 65, 4.9 GB at 87</strong> [inferred: 1 M × (vote + about 200 B overhead)]</td>
+<td>A byte cap or a per-masternode cap on orphan votes before any larger signature is accepted</td>
+<td>§2.3</td>
+<td>Local</td>
+<td>none</td>
+<td><strong>v25.0</strong>, with the format change. Small</td>
+</tr>
+</tbody>
+</table></div>
+<h3>1.2 Sporks</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>(1) Where</th>
+<th>(2) Primitive, key</th>
+<th>(3) Exposure today</th>
+<th>(4) Attacker gains</th>
+<th>(5) Change</th>
+<th>(6) Cost</th>
+<th>(7) Kind</th>
+<th>(8) Depends on</th>
+<th>(9) When / work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1</td>
+<td><strong>Spork message</strong>: signed at <code>spork.cpp:280-309</code> (<code>CHashSigner::SignHash</code>), verified at <code>spork.cpp:85-101,311-316</code> → <code>messagesigner.cpp:91-104</code>. P2P <code>spork</code> / <code>getsporks</code> (<code>net_processing.cpp:5772-5795,4275,3067-3069</code>), stored in <code>sporks.dat</code> (<code>spork.cpp:40-58</code>). Signature limited to 65 bytes (<code>spork.h:105-106</code>)</td>
+<td>secp256k1 compact recoverable signature. <strong>Spork key</strong>, one fixed key. Mainnet address <code>Xgtyuk76vhuFW2iT7UAiHgNdWXCf3J34wh</code> (<code>kernel/chainparams.cpp:315</code>); testnet and devnet keys at <code>:520,714,973</code>. Held by Dash Core developers</td>
+<td>Public key recoverable from every spork message ever signed on that network, so mainnet's has been public for years [inferred: any historical spork message]</td>
+<td><strong>Mainnet: nothing inside current Core.</strong> <code>GetSporkValue</code> returns compiled-in values on every non-test chain (<code>spork.cpp:182-192</code>: all 0 = active, SPORK_21 = 1); messages are still verified, stored and relayed, but have no effect. Old Core versions and third-party clients that still honour sporks (dashj, DashSync, explorers [not verified]) can be switched: InstantSend or ChainLocks shown as off. <strong>Testnet/devnet</strong>: (a/b) switch InstantSend, DKG, ChainLocks, all-connected and PoSe (<code>spork.h:36-40</code>)</td>
+<td>Mainnet: stop accepting and relaying <code>spork</code> and drop the mainnet spork address (or make <code>getsporks</code> return nothing), so a forged spork cannot circulate. Testnet: accept the risk or swap to a PQ key there; nothing on mainnet depends on it</td>
+<td>none</td>
+<td>Local (policy)</td>
+<td>Mobile clients that read sporks [not verified]</td>
+<td>v25.0. Small (days)</td>
+</tr>
+</tbody>
+</table></div>
+<h3>1.3 CoinJoin</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>(1) Where</th>
+<th>(2) Primitive, key</th>
+<th>(3) Exposure today</th>
+<th>(4) Attacker gains</th>
+<th>(5) Change</th>
+<th>(6) Cost</th>
+<th>(7) Kind</th>
+<th>(8) Depends on</th>
+<th>(9) When / work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td><strong><code>dsq</code> queue announcement</strong>: signed at <code>coinjoin/server.cpp:749,1083</code> (<code>SignBasic</code>), verified at <code>coinjoin/coinjoin.cpp:50-55</code> from <code>server.cpp:132-165</code> and the client. Fields at <code>coinjoin/coinjoin.h:251-282</code>. Rate limited per masternode by the dsq-count threshold (<code>masternode/meta.cpp:94-128</code>)</td>
+<td>BLS12-381 basic. Operator key</td>
+<td>Public key in the list</td>
+<td>(a/b) Queues in the name of masternodes: clients connect to the address <strong>in the list</strong>, so a forged queue alone only wastes sessions (lane 1 says the same). Combined with a forged ProUpServTx that moves the address (A1), the attacker <em>is</em> that masternode for mixing (see C5)</td>
+<td>Sign with the operator's lattice key</td>
+<td>142 B → 2,468 (ML-DSA-44) / 3,357 (65) / 4,675 (87). At an assumed 10,000 dsq a day: 1.4 → 24.7 / 33.6 / 46.8 MB a day to every peer that sent <code>senddsq</code></td>
+<td>P2P policy</td>
+<td>Operator's lattice key (A1); mobile mixing clients</td>
+<td>v25.1. Small</td>
+</tr>
+<tr>
+<td>C2</td>
+<td><strong><code>dstx</code> mixing broadcast</strong>: signed at <code>server.cpp:464-476</code> (<code>SignBasic</code>, <code>:470</code>), verified at <code>net_processing.cpp:3703-3760</code> (signature at <code>:3753</code>). It earns a <strong>0.1 DASH fee delta</strong> (<code>net_processing.cpp:3759</code>, <code>server.cpp:453</code>), so the zero-fee mixing transaction relays and is mined</td>
+<td>BLS12-381 basic. Operator key</td>
+<td>Public key in the list</td>
+<td>(a/b) Zero-fee relay and mining of structurally valid mixing transactions (denominated P2PKH, inputs = outputs, <code>coinjoin.cpp:101-155</code>), once per masternode per dsq round (<code>meta.cpp:119-128</code>). That is free block space. Under a 100 duff/B floor, free space is worth more</td>
+<td>Lattice operator key</td>
+<td>+2.3 to 4.5 KB per dstx, against a 9 to 33 KB transaction</td>
+<td>P2P policy</td>
+<td>as C1</td>
+<td>v25.1. Small</td>
+</tr>
+<tr>
+<td>C3</td>
+<td><strong>Client input signatures</strong> in <code>dss</code> (<code>coinjoin/client.cpp:465-626</code>; collected at <code>server.cpp:202-266</code>) and in the final mixing transaction</td>
+<td>secp256k1 ECDSA, P2PKH. Fresh denominated coins in the user's wallet. Inputs and outputs <strong>must</strong> be P2PKH (<code>coinjoin.cpp:116,345-350,396</code>)</td>
+<td>Public keys are revealed to the mixing masternode at <code>dss</code>, <strong>even when the session then fails and the coins stay unspent</strong>; and to everyone once the transaction is mined</td>
+<td>(a/b) Steal mixed coins whose keys were revealed by a failed session, or any coin once spent. (c) A recorded BIP324 session to the masternode yields the same keys later</td>
+<td>No PQ path by March (see claim 5). Interim: a wallet re-mixes or moves inputs revealed in a failed session promptly [inferred: today they are simply retried]</td>
+<td>§2.4</td>
+<td>Consensus for PQ outputs; local for the wallet</td>
+<td>Lane 4</td>
+<td>Cannot be done by March. Large</td>
+</tr>
+<tr>
+<td>C4</td>
+<td><strong>Collateral transaction</strong> in <code>dsa</code> and <code>dsi</code> (<code>client.cpp:1165-1180,1451,1542,1673</code>; checked at <code>coinjoin.cpp:460-505</code>, outputs P2PKH or unspendable at <code>:472</code>). Amount 10,000 to 40,000 duffs (<code>coinjoin/common.h:117-118</code>), reused across sessions until charged (<code>server.cpp:580-606</code>)</td>
+<td>ECDSA P2PKH, user's wallet</td>
+<td>The collateral input's public key is revealed to <strong>every masternode the client tries</strong>. It is on chain only if charged</td>
+<td>Steal collateral coins (≤ 40,000 duffs): negligible</td>
+<td>none needed for value. Accepting PQ collateral inputs needs <code>:472</code> and the size/fee issue in §2.5</td>
+<td>§2.5</td>
+<td>P2P policy</td>
+<td>Fee floor (PLAN.md §2.5)</td>
+<td>can wait</td>
+</tr>
+<tr>
+<td>C5</td>
+<td><strong>Confidentiality of mixing messages</strong> (<code>dsa</code>, <code>dsi</code>, <code>dsf</code>, <code>dss</code>). The masternode receives each participant's inputs <strong>and</strong> outputs together (<code>CCoinJoinEntry</code>, <code>coinjoin.h:187-227</code>), so it always learns the linkage. Between client and masternode the only protection is the transport: BIP324 v2 by default (<code>net.h:141</code>), ElligatorSwift ECDH per connection (audit A4)</td>
+<td>secp256k1 ECDH, ephemeral per connection</td>
+<td>Ephemeral keys in the handshake; plaintext with v1 peers</td>
+<td>(c) <strong>Record now, break later</strong>: whoever recorded v2 traffic to mixing masternodes can later recover each participant's input→output linkage, the same view a logging masternode has. One break per connection. (a/b) With a hijacked masternode identity (C1 + ProUpServTx) the attacker deanonymises future sessions routed to it. No blinding or elliptic-curve-based unlinkability exists in CoinJoin to break</td>
+<td>Hybrid ML-KEM in the transport (A4); nothing in CoinJoin itself</td>
+<td>A4</td>
+<td>Local</td>
+<td>A4</td>
+<td>A4 decides; record-now exposure exists already</td>
+</tr>
+<tr>
+<td>C6</td>
+<td><strong>Denominated outputs and change</strong> (fresh P2PKH per output, duplicate scripts refused at <code>coinjoin.cpp:351-357</code>)</td>
+<td>Hash160 key hash</td>
+<td>Hidden until spent (or until a failed session, C3)</td>
+<td>As for any P2PKH coin</td>
+<td>Move to PQ outputs <strong>one denomination at a time</strong>: consolidating mixed coins links them (see §4)</td>
+<td>lane 4 sizes</td>
+<td>–</td>
+<td>Lane 4, wallet</td>
+<td>Wallet guidance with lane 4</td>
+</tr>
+</tbody>
+</table></div>
+<h3>1.4 Other signed messages found by the sweep, and where they belong</h3>
+<p>The sweep searched <code>Sign(</code>, <code>SignBasic</code>, <code>VerifyInsecure</code>, <code>CheckSignature</code>, <code>CMessageSigner</code>, <code>CHashSigner</code>, <code>RecoverCompact</code> and the P2P message table (<code>protocol.h</code>). Signed messages outside the rows above:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Message / use</th>
+<th>Signed by</th>
+<th>Where</th>
+<th>Audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mnauth</code></td>
+<td>operator BLS</td>
+<td><code>evo/mnauth.cpp:47</code></td>
+<td>A1</td>
+</tr>
+<tr>
+<td>ProTx payloads (owner ECDSA, external collateral message signature, shared-masternode consents with <code>VerifyHashCanonical</code>, operator BLS)</td>
+<td>various</td>
+<td><code>evo/specialtxman.cpp:1217,1227,1459,1757,1814,1921-1927</code>; <code>qt/mnsharesession.cpp:957</code>, <code>qt/sharedmndialogs.cpp:598</code></td>
+<td>A1</td>
+</tr>
+<tr>
+<td>DKG messages, sig shares, <code>clsig</code>, <code>isdlock</code>, EHF, asset unlock, <code>qgetdata</code></td>
+<td>operator BLS / quorum BLS</td>
+<td><code>active/dkgsession.cpp:180,437,527,691,867</code>; <code>llmq/signing_shares.cpp:1603</code></td>
+<td>A2</td>
+</tr>
+<tr>
+<td><code>platformban</code></td>
+<td>quorum BLS signature</td>
+<td><code>masternode/meta.h:167-186</code>, verified at <code>net_processing.cpp:3955</code></td>
+<td>A2 (in my files, signed by a quorum and not by a masternode key)</td>
+</tr>
+<tr>
+<td><code>signmessage</code> / <code>verifymessage</code>, transaction scripts</td>
+<td>user keys</td>
+<td><code>util/message.cpp:46,64</code></td>
+<td>A4</td>
+</tr>
+</tbody>
+</table></div>
+<p>No other P2P message in <code>protocol.h</code> carries a masternode or fixed-key signature. <code>ssc</code>, <code>govsync</code>, <code>senddsq</code>, <code>dsc</code>, <code>dssu</code> and <code>dsf</code> are unsigned.</p>
+<h3>1.5 Short hashes in the area</h3>
+<ul>
+<li><code>keyIDVoting</code>, <code>keyIDOwner</code> and the spork address are Hash160 of a key. The key holder chooses the key, so <strong>collision resistance is not relied on</strong>. Only second-preimage resistance matters: 2^160, or 2^80 under Grover in theory. It stops mattering once the key has signed (G1, S1).</li>
+<li>Proposal payees may be P2SH (<code>object.cpp:196-200</code>). For a multi-party P2SH, 160-bit collision resistance matters (A4).</li>
+<li>Object hashes, vote hashes, collateral <code>OP_RETURN</code> commitments and dsq/dstx signature hashes are SHA-256d: preimage resistance suffices, <strong>not a problem</strong>.</li>
+</ul>
+<hr />
+<h2>2. Size arithmetic</h2>
+<h3>2.1 Vote serialisation</h3>
+<p>From <code>vote.h:199-207</code>: outpoint 36 + parent hash 32 + outcome 4 + signal 4 + time 8 = <strong>84 B</strong>, plus compact size and signature. The vote hash excludes the signature (<code>vote.cpp:143-154</code>).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Signature</th>
+<th>Vote, key in the list</th>
+<th>Vote carrying its key</th>
+<th>3,000 voters, one proposal</th>
+<th>Cycle, 40 proposals</th>
+<th>Cycle, 100 proposals</th>
+<th>Orphan cache full (1 M)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ECDSA compact (today, voting key)</td>
+<td>150 B</td>
+<td>184</td>
+<td>0.45 MB</td>
+<td>18 MB</td>
+<td>45 MB</td>
+<td>≈ 0.35 GB</td>
+</tr>
+<tr>
+<td>BLS12-381 (today, operator)</td>
+<td>181</td>
+<td>230</td>
+<td>0.54</td>
+<td>22</td>
+<td>54</td>
+<td>≈ 0.38</td>
+</tr>
+<tr>
+<td>BLS24-509</td>
+<td>149</td>
+<td>408</td>
+<td>0.45</td>
+<td>18</td>
+<td>45</td>
+<td>≈ 0.35</td>
+</tr>
+<tr>
+<td><strong>ML-DSA-44</strong></td>
+<td><strong>2,507</strong></td>
+<td>3,822</td>
+<td><strong>7.5</strong></td>
+<td><strong>301</strong></td>
+<td>752</td>
+<td>≈ 2.7</td>
+</tr>
+<tr>
+<td>ML-DSA-65</td>
+<td>3,396</td>
+<td>5,351</td>
+<td>10.2</td>
+<td>408</td>
+<td>1,019</td>
+<td>≈ 3.6</td>
+</tr>
+<tr>
+<td>ML-DSA-87</td>
+<td>4,714</td>
+<td>7,309</td>
+<td>14.1</td>
+<td>566</td>
+<td>1,414</td>
+<td>≈ 4.9</td>
+</tr>
+<tr>
+<td>SLH-DSA-SHA2-128s</td>
+<td>7,943</td>
+<td>7,976</td>
+<td>23.8</td>
+<td>953</td>
+<td>2,383</td>
+<td>≈ 8.1</td>
+</tr>
+<tr>
+<td>SHRINCS stateless</td>
+<td>5,864</td>
+<td>5,913</td>
+<td>17.6</td>
+<td>704</td>
+<td>1,759</td>
+<td>≈ 6.1</td>
+</tr>
+</tbody>
+</table></div>
+<p>The cycle figures are an upper bound (every masternode votes on every proposal once). Real participation is lower [not verified]; scale linearly.</p>
+<h3>2.2 What a new node downloads, and memory</h3>
+<ul>
+<li><strong>Governance sync</strong>: a new node fetches every object and every stored vote, one <code>inv</code> and one <code>govobjvote</code> message per vote (<code>net_governance.cpp:113-160,199-304</code>). With V stored votes it downloads V × (vote size).
+<ul>
+<li>At V = 120,000 (the upper bound above): 18 MB today, <strong>301 MB at ML-DSA-44</strong>, 408 MB at 65, 566 MB at 87.</li>
+<li>The sync step ends 30 s after the last new item (<code>masternode/sync.h:23</code>, bumped per vote at <code>net_governance.cpp:242</code>). Each vote bumps it, so a longer sync does not time out [inferred].</li>
+<li>Verification cost is not an issue: 120,000 × 0.040 ms ≈ 5 s at ML-DSA-44, against 120,000 BLS pairings (≈ 78 s) for operator votes today.</li>
+</ul>
+</li>
+<li><strong>Memory</strong>: votes are held in memory per object (<code>votedb.h</code>) on every node with governance on (<code>DEFAULT_GOVERNANCE_ENABLE</code>, <code>governance.h:66</code>). At V = 120,000: about 45 MB today and <strong>about 325 MB at ML-DSA-44</strong> [inferred: vote + about 200 B overhead]. That is tolerable on a masternode but noticeable on desktop wallets; the orphan cache (G7) is the real exposure.</li>
+<li><strong>Disk</strong>: <code>governance.dat</code> grows by the same factor. The serialisation version must be bumped (<code>governance.cpp:35</code>).</li>
+<li><strong>Light clients</strong>: Core's SPV peers do not verify votes. If a mobile wallet syncs governance (DashSync had a governance sync [not verified]) it downloads the same hundreds of MB.</li>
+</ul>
+<h3>2.3 Message and object limits that a lattice signature exceeds</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Value</th>
+<th>Where</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vote signature on the network</td>
+<td><code>LIMITED_VECTOR(vchSig, 96)</code> and size exactly 65 or 96</td>
+<td><code>governance/vote.h:76-80,216-220</code></td>
+<td>A lattice vote is a parse failure. It is logged and dropped without a score (<code>net_processing.cpp:6026</code>). Needs a new format behind activation</td>
+</tr>
+<tr>
+<td>Governance object signature</td>
+<td><code>MAX_SIGNATURE_SIZE</code> = 96</td>
+<td><code>governance/common.h:38,86</code></td>
+<td>Same for triggers</td>
+</tr>
+<tr>
+<td>Spork signature</td>
+<td>65</td>
+<td><code>spork.h:105-106</code></td>
+<td>n/a if mainnet sporks are dropped</td>
+</tr>
+<tr>
+<td>Key dispatch by signature size</td>
+<td>65 = voting key, otherwise operator</td>
+<td><code>governance.cpp:46-49,89-95</code></td>
+<td>Must become an explicit rule; the sizes stay distinct (2,420 / 3,309 / 4,627 / 64 / 96 / 65), but that is fragile</td>
+</tr>
+<tr>
+<td>P2P message</td>
+<td><code>MAX_PROTOCOL_MESSAGE_LENGTH</code> = 3 MiB</td>
+<td><code>net.h:83</code></td>
+<td>Not exceeded by a vote, trigger, dsq or dstx</td>
+</tr>
+<tr>
+<td>Orphan votes</td>
+<td>1,000,000 entries, not bytes</td>
+<td><code>governance.h:181</code></td>
+<td>2.7 to 4.9 GB at ML-DSA (G7)</td>
+</tr>
+<tr>
+<td>Special transaction payload</td>
+<td><code>MAX_TX_EXTRA_PAYLOAD</code> = 10,000</td>
+<td><code>consensus/consensus.h:22</code></td>
+<td>Relevant to the ProTx that registers keys (A1). An ML-DSA-87 key and signature = 7,219 B; an SLH-DSA-128s key and signature = 7,888 B. Both fit alone, but not alongside other PQ keys</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.4 CoinJoin mixing transactions with post-quantum inputs</h3>
+<p>Per input (outpoint + script + sequence): P2PKH 148; SHRINCS first use 649; SHRINCS stateless 5,878; SLH-DSA 7,941 (all lane 4, measured). For ML-DSA (key revealed in the input, as P2PKH does today; computed): <strong>44: 3,782</strong>, <strong>65: 5,311</strong>, <strong>87: 7,269</strong>. Outputs: P2PKH 34, a PQ output 43.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Inputs</th>
+<th>50 in / 50 out</th>
+<th>Full standard session 180 / 180 (<code>coinjoin.h:58,66</code>, 20 participants × 9)</th>
+<th>Share of a 2 MB block</th>
+<th>Most pairs under <code>MAX_STANDARD_TX_SIZE</code> = 100,000 (<code>policy/policy.h:27</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P2PKH (today)</td>
+<td>9,110 B</td>
+<td>32,774</td>
+<td>2 %</td>
+<td>549 (capped at 180 to 200 by the rules)</td>
+</tr>
+<tr>
+<td>SHRINCS first use</td>
+<td>34,610</td>
+<td>124,574 (non-standard)</td>
+<td>6 %</td>
+<td>144</td>
+</tr>
+<tr>
+<td><strong>ML-DSA-44</strong></td>
+<td>191,260 (non-standard)</td>
+<td>688,514</td>
+<td>34 %</td>
+<td><strong>26</strong></td>
+</tr>
+<tr>
+<td>ML-DSA-65</td>
+<td>267,710</td>
+<td>963,734</td>
+<td>48 %</td>
+<td>18</td>
+</tr>
+<tr>
+<td>ML-DSA-87</td>
+<td>365,610</td>
+<td>1,316,174</td>
+<td>66 %</td>
+<td>13</td>
+</tr>
+<tr>
+<td>SHRINCS stateless</td>
+<td>296,060</td>
+<td>1,065,794</td>
+<td>53 %</td>
+<td>16</td>
+</tr>
+<tr>
+<td>SLH-DSA-128s</td>
+<td>399,210</td>
+<td>1,437,134</td>
+<td>72 %</td>
+<td>12</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>With mainnet's three to twenty participants (<code>kernel/chainparams.cpp:311-312</code>) and at most 26 pairs at ML-DSA-44, a session holds about three participants with about eight inputs each.</li>
+<li>A promotion entry (10 inputs, <code>coinjoin/common.h:121</code>) alone is about 38 KB at ML-DSA-44, so at most two promotions fit in one transaction.</li>
+<li>Mixing transactions are zero-fee: the 0.1 DASH <code>dstx</code> fee delta pays for them (C2). PQ mixing would multiply free block use by 4 to 40.</li>
+</ul>
+<h3>2.5 Collaterals against the fee floor</h3>
+<p>This section notes only where sizes change PLAN.md §2.5.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Collateral input</th>
+<th>CoinJoin collateral, 1 in / 1 out</th>
+<th>Fee rate that the 10,000-duff collateral pays</th>
+<th>Governance collateral, 1 in / OP_RETURN / P2PKH change</th>
+<th>Fee at 100 duff/B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P2PKH</td>
+<td>192 B</td>
+<td>52 duff/B</td>
+<td>235 B</td>
+<td>0.00024 DASH</td>
+</tr>
+<tr>
+<td>SHRINCS first use</td>
+<td>693</td>
+<td>14.4</td>
+<td>736</td>
+<td>0.0007</td>
+</tr>
+<tr>
+<td>ML-DSA-44</td>
+<td>3,826</td>
+<td>2.6</td>
+<td>3,869</td>
+<td>0.0039</td>
+</tr>
+<tr>
+<td>ML-DSA-87</td>
+<td>7,313</td>
+<td>1.4</td>
+<td>7,356</td>
+<td>0.0074</td>
+</tr>
+<tr>
+<td>SLH-DSA-128s</td>
+<td>7,985</td>
+<td>1.25</td>
+<td>8,028</td>
+<td>0.0080</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>CoinJoin collateral.</strong> PLAN.md already says a charged collateral of 10,000 duffs is below a 100 duff/B floor for P2PKH. With PQ inputs it is below the floor by 7 to 80 times, so &quot;raise the collateral&quot; would mean 0.004 to 0.008 DASH per session. The exemption route is the only one that scales. Moot until CoinJoin takes PQ inputs (C3), which it cannot by March.</li>
+<li><strong>Governance collateral.</strong> Fees stay negligible against the 1 DASH burn, even at 100 duff/B with an SLH-DSA input. The only blocker is the P2PKH-or-unspendable output rule (<code>collateral.cpp:25</code>, G4).</li>
+</ul>
+<hr />
+<h2>3. Claims from the call</h2>
+<h3>Claim 1 (15:11 to 16:40): governance stays in Core and &quot;it's mostly just swapping out&quot; the voting key</h3>
+<p><strong>Partly true.</strong> The governance logic does not change: tallies, thresholds, triggers, superblock construction and validation (<code>governance.cpp:1265-1295</code>, <code>object.cpp:938-971</code>, <code>signing.cpp</code>, <code>superblock.cpp</code>, <code>validation.cpp:2556-2592</code>). But &quot;swapping the key&quot; touches all of the following.</p>
+<p><strong>Every signature in governance, and its key [traced]:</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Signal</th>
+<th>Key</th>
+<th>Code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vote on a <strong>proposal</strong></td>
+<td><code>funding</code></td>
+<td><strong>voting key</strong> (ECDSA)</td>
+<td><code>object.cpp:457</code>, <code>vote.cpp:235-236</code></td>
+</tr>
+<tr>
+<td>Vote on a proposal</td>
+<td><code>valid</code>, <code>delete</code>, <code>endorsed</code></td>
+<td>operator key (BLS)</td>
+<td>same lines, <code>useVotingKey = false</code></td>
+</tr>
+<tr>
+<td>Vote on a <strong>trigger</strong></td>
+<td>any (in practice <code>funding</code> yes or no)</td>
+<td>operator key (BLS)</td>
+<td><code>signing.cpp:290-294</code></td>
+</tr>
+<tr>
+<td><strong>Trigger</strong> object</td>
+<td>–</td>
+<td>operator key (BLS)</td>
+<td><code>signing.cpp:162-163</code>, <code>object.cpp:748</code></td>
+</tr>
+<tr>
+<td><strong>Proposal</strong> object</td>
+<td>–</td>
+<td>none (collateral burn commitment)</td>
+<td><code>object.cpp:719-733</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The owner key signs nothing in governance. It only appoints the voting key, and a voting-key change deletes the old votes (claim 2).</p>
+<p><strong>What the swap really touches (each traced):</strong></p>
+<ol>
+<li>The masternode list must carry the PQ voting key, through a new ProTx version (A1). <code>keyIDVoting</code> is a hash, and ML-DSA has no key recovery.</li>
+<li>Vote wire format: the 96-byte cap and the 65/96 sizes (<code>vote.h:216-220</code>).</li>
+<li>Key dispatch by signature size (<code>governance.cpp:46-49</code>).</li>
+<li>A new signature hash in place of the message-magic string (<code>vote.cpp:180</code>, <code>wallet.cpp:2626</code>).</li>
+<li>Re-voting: a voting-key change <strong>removes all of the masternode's votes</strong> (<code>governance.cpp:1233</code>).</li>
+<li>The wallet key type, <code>vote-many</code> and <code>voteraw</code> (<code>rpc/governance.cpp:510,538-544,919-935</code>).</li>
+<li>External tools.</li>
+<li>The orphan cache cap (<code>governance.h:181</code>).</li>
+<li>The <code>governance.dat</code> version (<code>governance.cpp:35</code>).</li>
+<li>ZMQ <code>pubrawgovernancevote</code> consumers (<code>zmq/zmqnotificationinterface.cpp:67</code>).</li>
+<li>Activation by height, because votes decide superblock validity.</li>
+</ol>
+<p>Core work is medium (one to two weeks). The ecosystem is the long pole.</p>
+<p><strong>Cost</strong> (§2.1): per vote 2,507 / 3,396 / 4,714 B for ML-DSA-44 / 65 / 87. Per proposal at 3,000 voters 7.5 / 10.2 / 14.1 MB. Per cycle at 40 proposals 301 / 408 / 566 MB. Governance sync at V = 120,000 votes is the same figure. Memory about 325 MB at 44. Limits exceeded: the vote and object signature caps, and the orphan cache in bytes.</p>
+<p><strong>Does a vote need to carry the public key?</strong> Only if the list stores a hash. Since there is no key recovery, either the list stores the <strong>full key</strong> (+1,312 / 1,952 / 2,592 B per masternode in full nodes' state, written once) or every vote carries it (+1,315 to 2,595 B per vote, repeated on every vote and in every sync). There are about 40 to 100 times more votes than masternodes per cycle, so <strong>put the full key in the deterministic list state and only a 32-byte digest in the simplified list entries</strong> that light clients receive. Light clients never verify votes. This matches lane 3's key-id approach and is A1's decision on <code>mnlistdiff</code>.</p>
+<h3>Claim 2 (16:43 to 17:35): &quot;for voting we use the 44 … maybe for the owner key the 87&quot;</h3>
+<p>Which key signs how often, and where the signature lives:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Signs</th>
+<th>Rate per masternode</th>
+<th>Stored where, for how long</th>
+<th>Verified by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Voting</td>
+<td>funding votes on proposals</td>
+<td>one per live proposal per cycle, plus changes (at most hourly, <code>object.h:90</code>): about 40 to 100 a month</td>
+<td>every node's memory and <code>governance.dat</code>, for the proposal's life</td>
+<td>every node, at relay and sync</td>
+</tr>
+<tr>
+<td>Owner</td>
+<td>ProUpRegTx and the new key-registration transaction (A1)</td>
+<td>a handful in a masternode's life</td>
+<td>in blocks, forever</td>
+<td>every full node, once</td>
+</tr>
+<tr>
+<td>Operator (lattice)</td>
+<td>triggers, trigger votes, non-funding signals, <code>dsq</code>, <code>dstx</code>, <code>mnauth</code>, ProUpServTx/RevTx</td>
+<td>trigger votes 1 to 3 per cycle; dsq/dstx per mixing session; <code>mnauth</code> per connection</td>
+<td>governance as above; dsq/dstx transient; ProTx in blocks</td>
+<td>every node</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Recommendation, with the arithmetic:</strong></p>
+<ul>
+<li><strong>Voting: ML-DSA-44.</strong> It is the volume key. 44 against 65 saves 889 B per vote: about 107 MB per cycle at 120,000 votes and 2.7 MB per proposal at 3,000 voters. The treasury that a voting-key forgery steals is bounded per cycle, and votes can be re-cast with a new key. The NIST category 2 margin suffices.</li>
+<li><strong>Owner: ML-DSA-87 (or SLH-DSA-128s, see claim 3)</strong>, with <strong>only a 32-byte hash in the list</strong>, revealing key and signature in each owner-signed transaction. Cost: 2,592 + 4,627 = 7,219 B per owner transaction, a few per masternode per lifetime. Over 3,000 masternodes that is about 22 MB once, in blocks. The list cost is nil. It fits <code>MAX_TX_EXTRA_PAYLOAD</code> = 10,000 if no other PQ key is in the same payload (A1). The owner key controls the payout, the operator and the voting key, so the strongest level costs almost nothing here.</li>
+<li><strong>Operator lattice key: A1/A2's choice.</strong> For my messages, 44 against 65 is 889 B per trigger vote (≈ 5 MB per cycle at 6,000 trigger votes) and per dsq; negligible either way. The list cost of the key (1,312 against 1,952 B × 3,000 = 3.9 against 5.9 MB in full-node state) matters more.</li>
+</ul>
+<p>So the call's split is right in direction. The owner key can be 87 only because it is <strong>not</strong> stored in full in the list and signs rarely.</p>
+<h3>Claim 3 (14:34 to 15:05): &quot;hash-based is a one-time use … so for the owner key we would need lattice&quot;</h3>
+<p><strong>False as stated.</strong></p>
+<p>Kinds of hash-based scheme:</p>
+<ul>
+<li><strong>One-time schemes</strong> (Lamport, WOTS) sign once.</li>
+<li><strong>Stateful few-time / many-time schemes</strong> (XMSS, LMS, and SHRINCS's stateful mode) sign up to 2^h messages per key, but <strong>the signer must never reuse a state</strong>. That is dangerous for any key copied between devices or restored from a backup. SHRINCS signs statefully from 548 B, growing about 16 B per use (lane 4), and otherwise falls back to stateless at 5,777 B.</li>
+<li><strong>Stateless SLH-DSA</strong> (FIPS 205) is many-time (2^64 signatures per key) with no state. The cost is size (7,856 B for 128s) and signing time (261 ms measured).</li>
+</ul>
+<p><strong>Owner key:</strong> hash-based is fully workable, because it signs a handful of times in its life. SLH-DSA-128s gives a <strong>32-byte public key</strong> (good for the list and <code>mnlistdiff</code>) and a 7,856 B signature in a rare ProTx (7,888 B with the key: fits 10,000). Signing in 0.26 s is irrelevant. Lattice is therefore not needed for the owner key. SLH-DSA also rests on hash assumptions only, which is the most conservative choice for the key that controls everything. Prefer stateless over XMSS/LMS: owner keys live in backups and on several devices.</p>
+<p><strong>Voting key at governance volume:</strong></p>
+<ul>
+<li><em>Stateful</em>: not advisable. Voting keys are routinely copied into DMT, web voting services and several wallets [not verified], and a reused state is a forgery.</li>
+<li><em>SLH-DSA-128s</em>: works, at 7,943 B per vote (3.2 × ML-DSA-44): 23.8 MB per proposal at 3,000 voters and 953 MB per cycle at 120,000 votes. Signing: <code>vote-many</code> for 100 masternodes × 40 proposals = 4,000 signatures ≈ 17 minutes single-threaded. Workable but heavy; ML-DSA-44 is the better trade for voting.</li>
+<li><em>SHRINCS</em>: a voting key signs 40 to 100 times a month, so it would sit mostly in stateless mode (5,864 B per vote).</li>
+</ul>
+<h3>Claim 4: votes and triggers signed by the operator key, when the operator has three keys</h3>
+<ul>
+<li><strong>Today</strong>: the operator BLS key signs triggers (<code>signing.cpp:163</code>), trigger votes (<code>:294</code>) and non-funding signals, verified against <code>pubKeyOperator</code> (<code>vote.cpp:238</code>, <code>object.cpp:748</code>).</li>
+<li><strong>Lane 1</strong> (its DIP, lines 530-533 and 1981-1982) moves these to BLS24-509 once a masternode has such a key, with 64-byte signatures, and drops BLS12-381 votes when the key is registered.</li>
+<li><strong>What three keys change:</strong>
+<ol>
+<li>None of these objects needs aggregation or threshold signing. They are single signatures checked against the list, so they should be signed by the <strong>lattice</strong> operator key, not by BLS24-509, which is still elliptic-curve and only margin. Moving them to BLS24-509 first means <strong>two</strong> format migrations for the same objects; go straight to lattice.</li>
+<li>The verifier must take the key <strong>from the list state at the tip</strong> and accept only the strongest registered key for that masternode. Otherwise an attacker who breaks the BLS key just signs with it (a downgrade). From a cutover height, BLS-signed governance and CoinJoin objects are refused for every masternode.</li>
+<li>Masternodes without a lattice key then cannot create or vote on triggers. The trigger threshold is 10 % of all weighted valid masternodes (<code>object.cpp:949</code>), and that count includes non-upgraded ones, so superblocks keep working as long as clearly more than 10 % plus the no votes have upgraded [inferred]. The same holds for the voting-key cutover on proposals.</li>
+<li>Today an operator-key change deletes the masternode's operator-signed votes (<code>governance.cpp:1235</code>). A <strong>separate</strong> lattice field needs its own equivalent, or votes signed with a superseded key survive. For triggers (one cycle long) that is minor.</li>
+<li>The size dispatch (<code>governance.cpp:46-49</code>) and the 96-byte caps (<code>vote.h:216-220</code>, <code>common.h:38</code>) must go.</li>
+</ol>
+</li>
+<li><strong>Cost:</strong> +2.3 to 4.5 KB per trigger vote, about 6,000 a cycle: 15 to 28 MB per cycle.</li>
+</ul>
+<h3>Claim 5: CoinJoin and a discrete-log break</h3>
+<p><strong>Privacy.</strong> CoinJoin uses <strong>no elliptic-curve blinding, commitment or encryption of its own</strong> [traced: dsq, dsa, dsi, dsf, dss, dstx carry plain transactions, <code>coinjoin.h:118-337</code>]. Its unlinkability rests entirely on the mixing masternode not disclosing what it saw. Each participant hands its inputs <strong>and</strong> outputs to the masternode in one <code>CCoinJoinEntry</code> (<code>coinjoin.h:187-227</code>). A discrete-log break therefore does not undo past mixing by itself. It harms privacy in three indirect ways:</p>
+<ol>
+<li><strong>Record now, break later</strong>: client↔masternode traffic is protected only by BIP324 (ECDH, <code>net.h:141</code>). Anyone who recorded it can later recover the linkage the masternode saw. Past mixing is exposed to a passive recorder (one ECDH break per connection) (C5).</li>
+<li><strong>Hijacked masternode identities</strong>: a broken operator key lets the attacker move a masternode's service address (ProUpServTx, A1) and sign its <code>dsq</code>/<code>dstx</code> (C1/C2). He then <em>is</em> that mixing masternode and logs future sessions. Today the same needs collateral; with a break it needs none.</li>
+<li><strong>Migration</strong>: moving mixed coins to PQ outputs links them if they are consolidated (§4).</li>
+</ol>
+<p><strong>Ownership.</strong> Mixed coins sit at fresh P2PKH addresses and are safe until spent, <strong>except</strong> that keys are revealed to the masternode in failed sessions (C3) and in collateral (C4).</p>
+<p><strong>PQ inputs and sizes</strong> are in §2.4. A full session (180/180) is 0.69 MB at ML-DSA-44 and 1.44 MB at SLH-DSA, against <code>MAX_STANDARD_TX_SIZE</code> = 100,000 and a 2 MB block. Only 26 / 18 / 13 ML-DSA pairs (44 / 65 / 87), 16 stateless-SHRINCS pairs or 12 SLH-DSA pairs fit in a standard transaction. Stateful SHRINCS (144 pairs) works only in a wallet that is the single holder of its seed (lane 4).</p>
+<p><strong>By March?</strong> <strong>No.</strong> CoinJoin is P2PKH-only in five places:</p>
+<ul>
+<li>outputs of <code>dstx</code> (<code>coinjoin.cpp:116</code>);</li>
+<li>entry outputs and inputs (<code>:345</code>, <code>:396</code>);</li>
+<li>promotion and demotion (<code>:698</code>, <code>:747</code>);</li>
+<li>collateral (<code>:472</code>).</li>
+</ul>
+<p>It also needs a PQ denomination scheme in the wallet and in the mobile clients that mix, a size rule for sessions, and a fee answer for 4× to 40× zero-fee block use (C2). That is large work on top of lane 4, which itself leaves CoinJoin on legacy outputs (its DIP, lines 1895-1899).</p>
+<p><strong>Honest statement:</strong> <em>&quot;CoinJoin will not support post-quantum coins by 15 March 2027. Mixed balances stay in ordinary addresses whose public keys are hidden until spent. To protect them, move them to post-quantum addresses one denomination per transaction, at intervals, because merging mixed coins undoes the mixing. Past mixing gains no cryptographic privacy loss from a broken curve, except to anyone who recorded the encrypted network traffic. After an ECDSA retirement (lane 4) mixing stops.&quot;</em></p>
+<h3>Claim 6 (84:25 to 84:50): the 100 duff/B floor against governance and CoinJoin collaterals</h3>
+<ul>
+<li><strong>Governance collateral:</strong> the fee is negligible against the 1 DASH burn at any scheme (§2.5: ≤ 0.008 DASH even with an SLH-DSA input). The only blocker is the P2PKH-or-unspendable output rule (<code>collateral.cpp:25</code>), not the fee.</li>
+<li><strong>CoinJoin collateral:</strong> sizes make PLAN.md §2.5's problem worse. With PQ inputs a 10,000-duff collateral pays 1.25 to 14 duff/B, so it fails a 100 duff/B floor by 7 to 80 times. &quot;Raise the collateral&quot; stops scaling, and the collateral must be <strong>exempt</strong> (it is checked by the masternode with <code>ATMPIfSaneFee</code> test-accept, <code>coinjoin.cpp:499</code>). Moot until CoinJoin accepts PQ inputs.</li>
+<li><strong>Mixing transactions:</strong> zero-fee through the <code>dstx</code> fee delta. Unaffected by the floor, but PQ inputs make each mix 4 to 40 times more free block space.</li>
+</ul>
+<hr />
+<h2>4. Things nobody has listed</h2>
+<ol>
+<li><strong>Governance votes expose owner keys.</strong> The RPC makes the owner key the voting key when <code>votingAddress</code> is empty (<code>rpc/evo.cpp:235-240</code>). Every vote is a recoverable signature (<code>messagesigner.cpp:91-104</code>), so every such masternode that has voted has published its owner public key. That is takeover by ProUpRegTx (A1). Worth adding to the exposure census (<code>dash-crypto-emergency-plan.md</code> 1.1): count masternodes with <code>keyIDVoting == keyIDOwner</code> that have voted.</li>
+<li><strong>Voting keys are effectively all public.</strong> A voting key is exposed by its first vote, and votes sit on every node and on explorers. Treasury theft needs only voting keys (about 10 % of weight plus enough to outvote opponents), not operator keys (G1).</li>
+<li><strong>Migrating the voting key wipes every vote.</strong> <code>governance.cpp:1233</code> removes a masternode's votes when its voting key changes. Time the cutover <strong>right after a superblock</strong>, with a full cycle to re-vote, or keep the old key valid in parallel until a cutover height.</li>
+<li><strong>Orphan-vote memory amplification</strong>: 1,000,000 entries × lattice votes = 2.7 to 4.9 GB from one key holder (G7). Needs a byte or per-masternode cap before larger votes are accepted. Pre-existing at about 0.35 GB.</li>
+<li><strong>Governance validity is block validity at the tip.</strong> Vote-format changes must activate by height/deployment. Nodes that accept different votes compute different triggers and disagree on superblocks (<code>validation.cpp:2556-2592</code>).</li>
+<li><strong>P2PKH-only rules outside scripts</strong>: governance collateral outputs (<code>collateral.cpp:25</code>), CoinJoin collateral outputs (<code>coinjoin.cpp:472</code>), mixing inputs and outputs (<code>:116,345,396,698,747</code>). A wallet that sends PQ change silently invalidates a proposal.</li>
+<li><strong>CoinJoin reveals public keys of coins that stay unspent</strong>: at <code>dss</code> in a failed session (C3), and in the collateral shown to every masternode tried (C4). A quantum-capable masternode operator, or a recorder of the traffic, collects keys of unspent mixed coins.</li>
+<li><strong>Migrating mixed coins deanonymises them</strong> if the wallet consolidates. The lane 4 migration UX must sweep denominated coins one per transaction, spread over time.</li>
+<li><strong>A <code>dstx</code> buys free block space</strong> (0.1 DASH fee delta). A broken operator key lets an attacker mine zero-fee mixing-shaped transactions; with PQ inputs each is 4 to 40 times larger (C2).</li>
+<li><strong>The mainnet spork key is public and its messages still circulate.</strong> Core ignores them (<code>spork.cpp:184-192</code>), but old nodes and third-party clients may not [not verified]. Stop relaying them on mainnet (S1).</li>
+<li><strong>The vote signature format is Bitcoin message signing on mainnet</strong> (<code>vote.cpp:174-184</code>, <code>wallet.cpp:2615-2636</code>; &quot;Harden Spork6&quot; applies to testnet only). Every external voting tool depends on it, and its replacement needs a published spec.</li>
+<li><strong>Platform contested-resource voting</strong> uses identities derived from the masternode voting key hash (<code>platform-impact.md</code> M2). It changes when the voting key changes.</li>
+</ol>
+<hr />
+<h2>5. What cannot be made quantum safe by 15 March 2027, and the honest fallback</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Why not</th>
+<th>Fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CoinJoin with PQ coins</td>
+<td>P2PKH-only in five places; sizes; mobile mixers; fees</td>
+<td>Say so (claim 5). Keep mixing on legacy coins; migrate one coin per transaction; mixing stops at an ECDSA retirement (lane 4)</td>
+</tr>
+<tr>
+<td>Privacy of past mixing against a traffic recorder</td>
+<td>Recorded BIP324 traffic is already in someone's hands</td>
+<td>Accept and say so; hybrid ML-KEM transport for the future (A4)</td>
+</tr>
+<tr>
+<td>Votes from masternodes that do not register a PQ voting key by the cutover</td>
+<td>Owners act on their own schedule</td>
+<td>They lose their vote, but are still counted in the 10 % threshold denominator; superblocks still work while enough have moved. If too few move, the treasury pauses (lane 4's &quot;no superblock&quot; rule is the extreme form)</td>
+</tr>
+<tr>
+<td>Third-party voting tools and hardware wallets</td>
+<td>No ML-DSA in firmware [not verified]</td>
+<td>Core-wallet voting first; publish the vote signature spec</td>
+</tr>
+<tr>
+<td>Spork-reading third-party clients</td>
+<td>Outside Core</td>
+<td>Drop mainnet spork relay; ask client teams to ignore sporks</td>
+</tr>
+</tbody>
+</table></div>
+<p>What <strong>can</strong> be done by March: PQ voting keys (with A1's ProTx), lattice-signed triggers, trigger votes, dsq and dstx, the orphan cap, and mainnet spork relay off.</p>
+<hr />
+<h2>6. What the lanes cover in this area</h2>
+<ul>
+<li><strong>Lane 1</strong> (<code>dip-bls-larger-curve.md</code> 530-533, 1281, 1981-1993, 2153-2163, 2317-2344): operator-signed governance objects and votes, <code>dsq</code> and <code>dstx</code> checked with the BLS24-509 key where registered. It leaves the voting key (ECDSA), sporks, CoinJoin client signatures and transport, and leaves these objects on an elliptic curve. Recommendation: go directly to the lattice key (claim 4).</li>
+<li><strong>Lane 4</strong> (<code>dip-pq-outputs-tripwire.md</code> 1095-1096, 1679-1782, 1847-1848, 1882-1899, 2071-2074): PQ proposal payees; no superblock after a retirement; CoinJoin stays legacy and stops after it; sporks &quot;not in scope&quot;. It leaves the voting key, operator-signed governance, sporks and CoinJoin.</li>
+<li><strong>Lanes 2 and 3</strong>: nothing in this area.</li>
+</ul>
+<hr />
+<h2>7. Open questions for Pasta</h2>
+<ol>
+<li><strong>Voting key level: ML-DSA-44?</strong> Recommend <strong>yes</strong> (claim 2: about 107 MB per cycle less than 65 at full participation).</li>
+<li><strong>Owner key: ML-DSA-87 or SLH-DSA-128s, with a hash in the list?</strong> Recommend <strong>SLH-DSA-128s</strong>: hash-only assumption, 32-byte key, rare signatures (claim 3). Choose ML-DSA-87 if one signature family for all masternode keys matters more.</li>
+<li><strong>Full PQ voting key in the list state, digest in the SML?</strong> Recommend <strong>yes</strong> (claim 1). This is A1's <code>mnlistdiff</code> call.</li>
+<li><strong>Operator-signed governance and CoinJoin: skip BLS24-509 and go straight to lattice?</strong> Recommend <strong>yes</strong> (claim 4).</li>
+<li><strong>Voting cutover timing.</strong> Recommend accepting PQ votes from v25.0 activation and refusing ECDSA votes from the first superblock after 15 March, with the old key valid in parallel until then, so no owner loses votes to <code>governance.cpp:1233</code>.</li>
+<li><strong>Mainnet sporks: stop relaying and drop the address in v25.0?</strong> Recommend <strong>yes</strong>. It continues the spork-dependency removal already under way.</li>
+<li><strong>CoinJoin by March: accept &quot;legacy only&quot; and publish the statement in claim 5?</strong> Recommend <strong>yes</strong>, plus a wallet rule that migrates denominated coins one per transaction.</li>
+<li><strong>Treasury protection if fewer than about 60 % of masternodes register PQ voting keys by the cutover.</strong> Pause superblocks or proceed? Recommend <strong>proceed</strong>: the threshold denominator protects against minority capture, and lane 4's freeze is the emergency brake.</li>
+</ol>
+<hr />
+<h2>8. Summary</h2>
+<ol>
+<li>Governance has exactly three signers: the voting key (ECDSA) signs proposal funding votes; the operator key (BLS) signs triggers, trigger votes and every other signal; proposals are unsigned, bound only by the 1 DASH burn (<code>object.cpp:457</code>, <code>signing.cpp:163,294</code>, <code>object.cpp:719-733</code>).</li>
+<li>Every voting key that has voted is public (recoverable signatures), and voting keys alone suffice to steal the treasury: pass your own proposal and honest triggers pay it.</li>
+<li>Where voting key = owner key (the RPC default for an empty <code>votingAddress</code>, <code>rpc/evo.cpp:239</code>), every vote also published the owner key: takeover via ProUpRegTx.</li>
+<li>&quot;Just swap the key&quot; is partly true. It is medium Core work: 96-byte vote and object caps, size-based key dispatch, message-magic signing, wallet key type, activation by height (votes decide superblock validity), and a voting-key change deletes all of a masternode's votes (<code>governance.cpp:1233</code>).</li>
+<li>Costs at ML-DSA-44 / 65 / 87: 2,507 / 3,396 / 4,714 B per vote, 7.5 / 10.2 / 14.1 MB per proposal at 3,000 voters, about 301 / 408 / 566 MB of sync per cycle at 40 proposals. Store the full key in the list and only a digest for light clients.</li>
+<li>Recommended levels: voting ML-DSA-44; owner SLH-DSA-128s (or ML-DSA-87) with only a hash in the list, at about 7.2 to 7.9 KB per rare owner transaction. &quot;Hash-based is one-time&quot; is wrong: SLH-DSA is stateless and many-time.</li>
+<li>The orphan-vote cache (1 M entries) grows from about 0.35 GB to 2.7 to 4.9 GB with lattice votes, reachable by one key holder; cap it in bytes in v25.0.</li>
+<li>Sporks are inert on mainnet in Core (<code>spork.cpp:184-192</code>), but the mainnet spork key is public and messages still relay; stop relaying them in v25.0.</li>
+<li>CoinJoin has no elliptic-curve privacy to break. The masternode sees each participant's linkage, so the risks are recorded BIP324 traffic, hijacked masternode identities and keys leaked in failed sessions and collaterals. dsq and dstx should move to the operator's lattice key.</li>
+<li>CoinJoin cannot take PQ coins by March: P2PKH-only in five places, and only 26 / 18 / 13 ML-DSA pairs fit under 100 KB. Say so, mix legacy coins, migrate one denomination per transaction, and exempt collaterals if the 100 duff/B floor lands.</li>
+</ol>
+
+</main></body></html>

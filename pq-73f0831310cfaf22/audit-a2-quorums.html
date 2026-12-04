@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Audit A2: quorums, DKG, ChainLocks, InstantSend, EHF</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+nav{font-size:14px;margin-bottom:18px}
+a{color:var(--acc)}
+h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
+h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.4em 0 .4em}
+code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;font-size:14px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
+.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
+ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+</style>
+</head><body><main>
+<nav><a href="./">All documents</a></nav>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<h1>Audit A2: quorums, DKG, signing, ChainLocks, InstantSend, EHF signals, asset unlocks</h1>
+<p>Reading audit of Dash Core develop at <code>342df2f4418</code> (worktree <code>t3-568abde5-13389f6ec7c18d24</code>), 4 December 2026. Nothing was built or run. Every <code>file:line</code> is in that tree unless it names a document under ``.</p>
+<p>Markers: <strong>[read]</strong> traced by reading the code at the cited lines; <strong>[inferred]</strong> follows from code I read but I did not trace every step or run it; <strong>[doc]</strong> taken from a lane DIP or <code>platform-impact.md</code>; <strong>[not checked]</strong> outside this tree or not verified.</p>
+<h2>0. Facts everything below uses</h2>
+<p>Mainnet quorum types and roles (<code>src/kernel/chainparams.cpp:295-303</code>, parameters in <code>src/llmq/params.h</code>, enabled set in <code>src/validation.cpp:6911-6935</code>). Mainnet makes 576 blocks a day (<code>nPowTargetSpacing</code> 2.5 min, <code>src/kernel/chainparams.cpp:213</code>).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Role on mainnet</th>
+<th>Size / minSize / threshold</th>
+<th>New quorum every</th>
+<th>Active signing quorums (<code>signingActiveQuorumCount</code>)</th>
+<th>Commitments per day</th>
+<th>Params</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LLMQ_400_60</code> (2)</td>
+<td>ChainLocks</td>
+<td>400 / 300 / 240</td>
+<td>288 blocks (12 h)</td>
+<td>4 (48 h each)</td>
+<td>2</td>
+<td><code>params.h:411-424</code></td>
+</tr>
+<tr>
+<td><code>LLMQ_400_85</code> (3)</td>
+<td><strong>EHF signals</strong> (<code>llmqTypeMnhf</code>)</td>
+<td>400 / 350 / 340</td>
+<td>576 blocks (24 h)</td>
+<td>4 (96 h each)</td>
+<td>1</td>
+<td><code>params.h:439-452</code>, <code>chainparams.cpp:303</code></td>
+</tr>
+<tr>
+<td><code>LLMQ_100_67</code> (4)</td>
+<td>Platform (Tenderdash, asset unlocks, <code>platformban</code>)</td>
+<td>100 / 80 / 67</td>
+<td>24 blocks (1 h)</td>
+<td>24 (24 h each)</td>
+<td>24</td>
+<td><code>params.h:467-480</code></td>
+</tr>
+<tr>
+<td><code>LLMQ_60_75</code> (5)</td>
+<td>InstantSend (DIP-24 rotation)</td>
+<td>60 / 50 / 45</td>
+<td>a set of 32 every 288 blocks (12 h)</td>
+<td>32 (one cycle, 12 h)</td>
+<td>64</td>
+<td><code>params.h:385-397</code></td>
+</tr>
+<tr>
+<td><code>LLMQ_50_60</code> (1)</td>
+<td>none; disabled on mainnet once DIP-24 quorums exist</td>
+<td>50 / 40 / 30</td>
+<td>-</td>
+<td>-</td>
+<td>0</td>
+<td><code>validation.cpp:6914-6916</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Commitments per rotated cycle = <code>signingActiveQuorumCount</code> (<code>src/llmq/blockprocessor.cpp:641</code>). Commitment size (<code>src/llmq/commitment.h:107-120</code>): version 2, type 1, quorum hash 32, quorum index 2 (rotated only), two bitsets (compact size + ceil(n/8) each), public key 48, vvec hash 32, <code>quorumSig</code> 96, <code>membersSig</code> 96. That gives <strong>413 B</strong> for 400 members, <strong>335 B</strong> for 100, <strong>327 B</strong> for 60 (rotated). Per day: 2·413 + 413 + 24·335 + 64·327 = <strong>30.2 kB</strong> of commitments.</p>
+<p>Limits that matter (all [read]):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+<th>Where</th>
+<th>Kind</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MAX_TX_EXTRA_PAYLOAD</code></td>
+<td>10,000 B</td>
+<td><code>src/consensus/consensus.h:22</code>, enforced <code>src/consensus/tx_check.cpp:33</code></td>
+<td>consensus</td>
+</tr>
+<tr>
+<td><code>MaxBlockSize()</code></td>
+<td>2,000,000 B</td>
+<td><code>src/consensus/consensus.h:11-15</code></td>
+<td>consensus</td>
+</tr>
+<tr>
+<td><code>MAX_PROTOCOL_MESSAGE_LENGTH</code></td>
+<td>3 MiB</td>
+<td><code>src/net.h:83</code></td>
+<td>P2P</td>
+</tr>
+<tr>
+<td><code>MAX_STANDARD_TX_SIZE</code></td>
+<td>100,000 B</td>
+<td><code>src/policy/policy.h:27</code></td>
+<td>policy</td>
+</tr>
+<tr>
+<td><code>MAX_MSGS_TOTAL_BATCHED_SIGS</code></td>
+<td>400 shares per <code>qbsigs</code></td>
+<td><code>src/llmq/signing_shares.h:48</code></td>
+<td>P2P</td>
+</tr>
+</tbody>
+</table></div>
+<h2>1. What the lanes cover in this area, and what they leave</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>Lane 1 BLS24-509 [doc]</th>
+<th>Lane 2 P-384 VRF [doc]</th>
+<th>Lane 3 certificates [doc]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Quorum key / threshold signature</td>
+<td>moved to BLS24-509 for all four roles (new types 117-119, 140-142)</td>
+<td>moved to a P-384 threshold VRF; locks become certificates (5.1 kB IS lock, 27.2 kB ChainLock)</td>
+<td>ChainLocks only; no DKG, a lock is 75 ML-DSA-65 or XMSS signatures</td>
+</tr>
+<tr>
+<td>Operator key used in the DKG</td>
+<td>second operator key on BLS24-509 (<code>ProUpBls24Tx</code>, type 17); signs DKG messages, receives the encrypted shares, signs into <code>membersSig</code></td>
+<td>P-384 operator key (<code>ProUpP384Tx</code>, type 18), ECDSA-P-384 signatures, shares encrypted to it</td>
+<td>attestation key (type 13) per masternode; no DKG for ChainLocks</td>
+</tr>
+<tr>
+<td>Who authorises the new key</td>
+<td>BLS12-381 operator key or secp256k1 owner key until the switch; the new key itself after</td>
+<td>BLS operator key (first key only, until the exclusive stage), the P-384 key itself, or the secp256k1 owner key(s)</td>
+<td>operator BLS key until the freeze; the attestation key itself after</td>
+</tr>
+<tr>
+<td>InstantSend</td>
+<td>islock v2, 166 B</td>
+<td>certificates, 5.1 kB</td>
+<td><strong>unchanged, stays on BLS12-381</strong></td>
+</tr>
+<tr>
+<td>EHF signals</td>
+<td>v2 on BLS24-509</td>
+<td>v2 certificate</td>
+<td><strong>stays on BLS12-381</strong></td>
+</tr>
+<tr>
+<td>Asset unlocks</td>
+<td>payload v3, scheme id + proof</td>
+<td>payload v3, certificate</td>
+<td>specified only, not built; stays on BLS12-381</td>
+</tr>
+<tr>
+<td>Platform</td>
+<td>role can move later; Tenderdash must take G2 keys of the new curve</td>
+<td>certificate per commit</td>
+<td>stays on BLS12-381; P-c target needs 160-220 kB commits</td>
+</tr>
+<tr>
+<td>DIP-29 beacon</td>
+<td>kept</td>
+<td>kept</td>
+<td><strong>lost</strong>: selection falls back to the work block hash</td>
+</tr>
+<tr>
+<td>Post-quantum</td>
+<td>no (margin only)</td>
+<td>no (margin only)</td>
+<td>yes, ChainLocks only</td>
+</tr>
+</tbody>
+</table></div>
+<p>What none of the three covers, and is the subject of most of this file:</p>
+<ol>
+<li>Acceptance of signatures from <strong>any historical quorum</strong>: EHF signals, InstantSend locks and <code>platformban</code> have no age bound today (section 4, claim 2). This decides whether &quot;not long-living&quot; is true at all.</li>
+<li>The <strong>EHF role on mainnet is <code>LLMQ_400_85</code></strong>, not the ChainLock type. Lane 1's DIP says <code>llmq_400_85</code> &quot;has no role on mainnet today&quot; (<code>dips/dip-bls-larger-curve.md</code>, section &quot;Quorum types and scheme selection&quot;) and maps &quot;ChainLocks, EHF&quot; to <code>llmq_400_60</code>; <code>src/kernel/chainparams.cpp:303</code> sets <code>llmqTypeMnhf = LLMQ_400_85</code>. Lane 1 also does not support 400-member BLS24 shapes, so its design has no mainnet home for the EHF role yet.</li>
+<li><strong>Who can collect the encrypted shares</strong>: any peer, via <code>QWATCH</code> (section 3, row R2).</li>
+<li><strong>Light-client limits</strong> if operator keys or <code>membersSig</code> become lattice-sized: <code>mnlistdiff</code> would exceed 3 MiB (section 4, claim 1).</li>
+<li><strong>EHF as an emergency trigger</strong> (claim 3), and the <strong>InstantSend fallback</strong> (claim 5).</li>
+</ol>
+<h2>2. Every DKG and signing message: signed by, encrypted to, verified by (claim 1, part 1)</h2>
+<p>The operator key below is <code>pdmnState-&gt;pubKeyOperator</code>: a BLS12-381 G1 key registered in <code>ProRegTx</code>/<code>ProUpRegTx</code>, held on the operator's server (<code>m_operator_sk</code>, <code>src/active/masternode.cpp:280-293</code>), long-lived (it lasts until the owner changes the operator) and public on chain from registration.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>P2P command / tx type</th>
+<th>Signed by</th>
+<th>Encrypted to</th>
+<th>Verified by</th>
+<th>Code [read]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Contribution</td>
+<td><code>qcontrib</code></td>
+<td>operator key, over SHA256d of the message without the signature</td>
+<td>Each member's share: ECIES on BLS12-381 to that member's <strong>on-chain operator key</strong>. One ephemeral G1 key per message for all recipients; AES-256-CBC; key = first 32 bytes of the DH point; IV = SHA256d chain from a random seed; no MAC. The verification vector (threshold × 48 B) is in clear.</td>
+<td>quorum members: signature (batched) against the sender's operator key; vvec validity; each member decrypts its own share and checks it against the vvec</td>
+<td>built <code>src/active/dkgsession.cpp:146-180</code>; encryption <code>src/bls/bls_ies.cpp:58-87</code>; verified <code>src/llmq/net_dkg.cpp:217-295,327</code>, <code>src/llmq/dkgsession.cpp:198,240,468</code></td>
+</tr>
+<tr>
+<td>Complaint</td>
+<td><code>qcomplaint</code></td>
+<td>operator key</td>
+<td>-</td>
+<td>members</td>
+<td><code>src/active/dkgsession.cpp:437</code>; <code>net_dkg.cpp:327</code></td>
+</tr>
+<tr>
+<td>Justification</td>
+<td><code>qjustify</code></td>
+<td>operator key</td>
+<td><strong>none: the disputed shares are revealed in plaintext</strong> (<code>CBLSSecretKey key</code>)</td>
+<td>members, against the vvec</td>
+<td><code>src/llmq/dkgmessages.h:109-141</code>; <code>src/active/dkgsession.cpp:516-527</code></td>
+</tr>
+<tr>
+<td>Premature commitment</td>
+<td><code>qpcommit</code></td>
+<td><code>sig</code>: operator key. <code>quorumSig</code>: the member's <strong>share of the quorum key</strong> (<code>skShare</code>)</td>
+<td>-</td>
+<td>members: <code>sig</code> against the operator key, <code>quorumSig</code> against the member's public key share derived from the vvecs</td>
+<td><code>src/active/dkgsession.cpp:691-692</code>; <code>src/llmq/dkgsession.cpp:618</code></td>
+</tr>
+<tr>
+<td>Final commitment</td>
+<td><code>qfcommit</code>, then tx type 6 in a block</td>
+<td><code>membersSig</code>: <code>AggregateSecure</code> of ≥ <code>minSize</code> operator signatures (hash-derived weights, <code>src/bls/bls.cpp:494-513</code>). <code>quorumSig</code>: threshold signature recovered from the members' <code>quorumSig</code> shares</td>
+<td>-</td>
+<td>every full node at block connect; SPV clients that check commitments [inferred, see claim 6]</td>
+<td>built <code>src/active/dkgsession.cpp:779-813</code>; verified <code>src/llmq/commitment.cpp:70-103,152-156</code></td>
+</tr>
+<tr>
+<td>Sig-session announcement, share inventory</td>
+<td><code>qsigsesann</code>, <code>qsigsinv</code>, <code>qgetsigs</code></td>
+<td>none</td>
+<td>-</td>
+<td>-</td>
+<td><code>src/llmq/signing_shares.h:103-143</code></td>
+</tr>
+<tr>
+<td>Signature share</td>
+<td><code>qsigshare</code>, <code>qbsigs</code></td>
+<td>member's quorum-key share</td>
+<td>-</td>
+<td>recovery members, against the public key share</td>
+<td><code>src/llmq/signing_shares.h:50-98,157-166</code></td>
+</tr>
+<tr>
+<td>Recovered signature</td>
+<td><code>qsigrec</code></td>
+<td>quorum key (threshold)</td>
+<td>-</td>
+<td>any node, <strong>only from active quorums</strong> (<code>IsQuorumActive</code>)</td>
+<td><code>src/llmq/signing.h:79-106</code>; <code>src/llmq/signing.cpp:466,480,598-616,757-</code></td>
+</tr>
+<tr>
+<td>ChainLock</td>
+<td><code>clsig</code>; also the coinbase <code>bestCLSignature</code></td>
+<td>quorum key of a <code>LLMQ_400_60</code> quorum active at the locked height</td>
+<td>-</td>
+<td>every node, SPV clients, Drive (locally or via <code>verifychainlock</code>)</td>
+<td><code>src/chainlock/clsig.cpp:246-265</code>; <code>src/evo/specialtxman.cpp:205-284</code></td>
+</tr>
+<tr>
+<td>InstantSend lock</td>
+<td><code>isdlock</code></td>
+<td>quorum key of the <code>LLMQ_60_75</code> quorum chosen by <code>cycleHash</code> and the request id</td>
+<td>-</td>
+<td>every node, SPV clients, Drive (asset lock proofs)</td>
+<td><code>src/instantsend/lock.h:34-48</code>; <code>src/instantsend/net_instantsend.cpp:132-175</code></td>
+</tr>
+<tr>
+<td>EHF signal</td>
+<td>tx type 7 <code>MNHF_SIGNAL</code></td>
+<td>quorum key of a <code>LLMQ_400_85</code> quorum</td>
+<td>-</td>
+<td>every full node</td>
+<td><code>src/evo/mnhftx.h:41-53</code>; <code>src/evo/mnhftx.cpp:131-158</code></td>
+</tr>
+<tr>
+<td>Asset unlock</td>
+<td>tx type 9</td>
+<td>quorum key of a <code>LLMQ_100_67</code> quorum among the 25 newest</td>
+<td>-</td>
+<td>every full node</td>
+<td><code>src/evo/assetlocktx.cpp:110-157,226-235</code></td>
+</tr>
+<tr>
+<td>Platform ban</td>
+<td><code>platformban</code></td>
+<td>quorum key of a <code>LLMQ_100_67</code> quorum</td>
+<td>-</td>
+<td>every node</td>
+<td><code>src/net_processing.cpp:3926-3965</code></td>
+</tr>
+<tr>
+<td>Platform votes and commits</td>
+<td>not P2P in Core: <code>quorum platformsign</code> returns a share to Tenderdash</td>
+<td>member's share of the <code>LLMQ_100_67</code> key</td>
+<td>-</td>
+<td>Tenderdash nodes, Platform SDKs [doc]</td>
+<td><code>src/rpc/quorums.cpp:518-581,633-651</code></td>
+</tr>
+<tr>
+<td>Quorum data</td>
+<td><code>qgetdata</code> / <code>qdata</code></td>
+<td>none: vvec (checked against <code>quorumVvecHash</code>) and the ECIES-encrypted contributions of one member</td>
+<td>(as in <code>qcontrib</code>)</td>
+<td>requester</td>
+<td><code>src/llmq/net_quorum.cpp:79-200,286-294</code></td>
+</tr>
+<tr>
+<td>Masternode authentication</td>
+<td><code>mnauth</code> (A1's area)</td>
+<td>operator key</td>
+<td>-</td>
+<td>peers; gates every DKG message (<code>net_dkg.cpp:534-540</code>) and <code>qgetdata</code></td>
+<td>-</td>
+</tr>
+</tbody>
+</table></div>
+<p>So the DKG has three key roles, not two:</p>
+<ul>
+<li><strong>The operator key signs every DKG message and is the only thing that binds a quorum public key to the members.</strong> <code>quorumSig</code> proves only that a threshold of shares matches <code>quorumPublicKey</code>, and the commitment chooses <code>quorumPublicKey</code> itself. A commitment is accepted because ≥ <code>minSize</code> operator keys signed it (<code>membersSig</code>). Whoever can forge the operator signatures of <code>minSize</code> members can mint a commitment with a quorum key of their own choosing, for any type, and have it mined in the mining window [inferred from <code>commitment.cpp:80-103,152-156</code>].</li>
+<li><strong>The operator key is the encryption key of the shares</strong> (ECIES, above), and decrypts them again in quorum data recovery (<code>qgetdata</code> with <code>ENCRYPTED_CONTRIBUTIONS</code>, decrypted with <code>m_operator_sk</code>, <code>active/masternode.cpp:280-288</code>).</li>
+<li><strong>The quorum-key share</strong> signs the <code>qpcommit</code> share and every later signature share.</li>
+</ul>
+<h2>3. The table: every use in this area</h2>
+<p>Columns as the common brief asks. &quot;Days per key&quot; is attacker (a), &quot;minutes per key&quot; (b), &quot;record now, break later&quot; (c). Bytes per day are at mainnet's quorum schedule in section 0.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Where (produced / verified / carrier)</th>
+<th>Primitive and key</th>
+<th>Exposure today</th>
+<th>What a DL-capable attacker gains</th>
+<th>Change needed</th>
+<th>Cost of the change</th>
+<th>Consensus / policy / local</th>
+<th>Dependencies</th>
+<th>When, effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1</td>
+<td>DKG message signatures: <code>active/dkgsession.cpp:180,437,527,691</code> / <code>net_dkg.cpp:254-295,327</code> / <code>qcontrib</code>, <code>qcomplaint</code>, <code>qjustify</code>, <code>qpcommit</code></td>
+<td>BLS12-381 basic-scheme signature; on-chain operator key; operator's server</td>
+<td>public on chain since registration (<code>ProRegTx</code>/<code>ProUpRegTx</code>); used every DKG the node is in</td>
+<td>(a) and (b): sign DKG messages as any member; with R6, choose quorum keys. (c): nothing secret</td>
+<td>Sign with a key whose break also breaks the quorum key anyway (lane 1: BLS24-509 operator key), registered under post-quantum authority (v25.0 lattice operator key). A lattice signature here is possible (+3.2 kB per message) but buys nothing while the quorum key is pairing-based</td>
+<td>+0 (BLS24, 64 B sig) or +3.2 kB per message (ML-DSA-65); per 400-member DKG ≈ 4 × 400 messages</td>
+<td>consensus for <code>qpcommit</code>→<code>membersSig</code>; P2P for the rest</td>
+<td>the key registration (A1); lane 1</td>
+<td>v25.0 registers the key; v25.1 uses it. Medium (lane 1 has it)</td>
+</tr>
+<tr>
+<td>R2</td>
+<td>Share encryption: <code>bls_ies.cpp:58-109</code>, <code>active/dkgsession.cpp:153-173</code> / decrypt <code>dkgsession.cpp:240</code>, <code>active/masternode.cpp:280-288</code> / <code>qcontrib</code>, stored by every member (<code>dkgsessionmgr.cpp:149-203</code>), served by <code>qdata</code></td>
+<td>ECIES on BLS12-381 G1: ephemeral key per message × recipient's on-chain operator key; AES-256-CBC, no KDF, no MAC</td>
+<td><strong>Ciphertexts are public to anyone</strong>: any peer that sends <code>qwatch</code> to a masternode gets every DKG message relayed to it (<code>net_dkg.cpp:353-356</code>, <code>qwatch</code> set unauthenticated at <code>:513-519</code>) and may <code>qgetdata</code> the stored encrypted contributions of any member of any quorum the masternode keeps (<code>net_quorum.cpp:79-81,286-294</code>)</td>
+<td>(a)/(b): one DL of a contribution's ephemeral key, or of the recipient's operator key, gives that share. (c): record all contributions now; a later operator-key break yields that operator's share of every recorded quorum. <strong>But one DL of the quorum public key (48 B, on chain) gives the whole quorum secret</strong>, so (c) gives nothing beyond a later DL of the quorum key, as long as shares are encrypted under a scheme no weaker than the quorum key</td>
+<td>Encrypt to a key of the quorum's own scheme: BLS24-509 operator key when quorums are BLS24-509 (lane 1 does). <strong>ML-KEM is not needed</strong> while the threshold scheme is pairing-based (claim 1). What must not happen: BLS24-509 quorum shares encrypted to BLS12-381 operator keys</td>
+<td>BLS24 ECIES: <code>qcontrib</code> for 400 members ≈ 88 kB (vvec 240 × 256 B + 400 × 65 B blobs), 35 MB per DKG to each member, against 25 kB / 10 MB today. ML-KEM-768 per recipient: ≈ 526 kB per <code>qcontrib</code>, ≈ 210 MB per 400-member DKG, plus a 1,184 B encapsulation key per masternode on chain</td>
+<td>P2P/local (who may read), consensus (which key)</td>
+<td>lane 1; operator key registration (A1)</td>
+<td>v25.1 with lane 1. Restricting <code>qwatch</code>/<code>qgetdata</code> to verified masternodes: small, any release</td>
+</tr>
+<tr>
+<td>R3</td>
+<td>Plaintext shares in <code>qjustify</code>: <code>dkgmessages.h:109-141</code></td>
+<td>none (scalar in clear)</td>
+<td>public to members and <code>qwatch</code> peers, for disputed pairs only</td>
+<td>reveals a share the sender dealt to a complainer; needs a threshold of them to matter. Classical design property, not a quantum one</td>
+<td>none</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>R4</td>
+<td>Verification vectors: <code>qcontrib</code> (<code>dkgmessages.h:26</code>), quorum vvec in <code>qdata</code>; hash <code>quorumVvecHash</code> = SHA256d in the commitment (<code>active/dkgsession.cpp:668</code>)</td>
+<td>BLS12-381 G1 points; SHA-256</td>
+<td>public from the contribution phase. <strong>The quorum public key is the sum of the valid members' <code>vvec[0]</code> and is computable by anyone watching before the commitment is mined</strong>; signing starts only after mining plus 8 blocks (<code>SelectQuorumForSigning</code> offset)</td>
+<td>(b): DL of the quorum key and of every public key share before the quorum signs anything, for every type including 1-hour Platform quorums. SHA-256 here needs only collision resistance at 256 bits: fine</td>
+<td>none of its own (follows the quorum scheme)</td>
+<td>-</td>
+<td>-</td>
+<td>lane 1/2</td>
+<td>-</td>
+</tr>
+<tr>
+<td>R5</td>
+<td><code>qpcommit.quorumSig</code>: share of the quorum key, <code>active/dkgsession.cpp:692</code> / <code>dkgsession.cpp:618</code></td>
+<td>BLS12-381, member's quorum-key share</td>
+<td>public share key from vvec</td>
+<td>as R7</td>
+<td>follows the quorum scheme</td>
+<td>-</td>
+<td>P2P</td>
+<td>lane 1</td>
+<td>v25.1</td>
+</tr>
+<tr>
+<td>R6</td>
+<td>Final commitment <code>membersSig</code>: <code>active/dkgsession.cpp:802</code> / <code>commitment.cpp:80-89,156</code> / tx type 6, <code>mnlistdiff</code>, <code>qrinfo</code></td>
+<td>BLS12-381 secure aggregate of ≥ <code>minSize</code> operator signatures</td>
+<td>public on chain; keys public since registration</td>
+<td>(a)/(b): with <code>minSize</code> operator keys (300 for ChainLocks, 50 for InstantSend), mint a commitment with a chosen quorum key, and choose <code>validMembers</code> to PoSe-penalise honest members. Needs a mined block in the window</td>
+<td><strong>Keep it an aggregate on BLS24-509</strong> (lane 1) while quorums are pairing-based. A list of lattice signatures costs 14.7-34.4 MB a day of chain and breaks <code>mnlistdiff</code> (claim 1) and buys nothing while the quorum key is BLS</td>
+<td>see claim 1</td>
+<td>consensus</td>
+<td>lane 1; operator key registration</td>
+<td>v25.1. Medium</td>
+</tr>
+<tr>
+<td>R7</td>
+<td>Final commitment <code>quorumPublicKey</code> + <code>quorumSig</code>, committed by <code>merkleRootQuorums</code> (SHA-256 Merkle root in the coinbase, <code>evo/cbtx.cpp:85-167</code>)</td>
+<td>BLS12-381 threshold key</td>
+<td>public from the DKG (R4)</td>
+<td>the quorum secret by one DL: every object in R9-R16 for that quorum</td>
+<td>move the scheme (lane 1, 2) or replace the object (lane 3)</td>
+<td>-</td>
+<td>consensus</td>
+<td>lanes</td>
+<td>v25.1</td>
+</tr>
+<tr>
+<td>R8</td>
+<td>Signature shares <code>qsigshare</code>/<code>qbsigs</code>: <code>signing_shares.h:50-166</code></td>
+<td>BLS12-381, member's quorum-key share</td>
+<td>share keys derivable from the public vvec</td>
+<td>forge one member's share; useless without a threshold, and the quorum key is cheaper</td>
+<td>follows the quorum scheme</td>
+<td>BLS24: shares 64 B, <code>qbsigs</code> 400 × 66 B fits</td>
+<td>P2P</td>
+<td>lane 1</td>
+<td>v25.1</td>
+</tr>
+<tr>
+<td>R9</td>
+<td>Recovered signatures <code>qsigrec</code> (incl. InstantSend input locks, request id SHA256d(&quot;inlock&quot;, outpoint), <code>instantsend/lock.cpp:44</code>)</td>
+<td>quorum key</td>
+<td>public</td>
+<td>forge recovered signatures of <strong>active</strong> quorums only (<code>signing.cpp:757-</code>)</td>
+<td>follows the quorum scheme</td>
+<td>-</td>
+<td>P2P</td>
+<td>lane 1</td>
+<td>v25.1</td>
+</tr>
+<tr>
+<td>R10</td>
+<td>ChainLock <code>clsig</code> (132 B: height, block hash, signature): <code>chainlock/signing.cpp</code>, <code>clsig.cpp:246-265</code> / handler <code>chainlock/handler.cpp:279-310</code></td>
+<td><code>LLMQ_400_60</code> quorum key, request id SHA256d(&quot;clsig&quot;, height)</td>
+<td>public; a quorum key signs for 48 h</td>
+<td>(a) only if a key falls within 48 h; (b) yes: lock an attacker-mined block and force every node onto it (<code>EnforceBestChainLock</code>), overriding islocks (<code>validation.cpp:2950-2965</code>); pin nodes to a fork</td>
+<td>lane 3 certificates (PQ) or lane 1 (margin)</td>
+<td>today 76 kB/day relay; lane 3 ≈ 200 MB/day relay per node [doc]</td>
+<td>consensus-adjacent</td>
+<td>lane 3 or 1</td>
+<td>v25.1 (lane 1) / lane 3 when its liveness clock is solved</td>
+</tr>
+<tr>
+<td>R11</td>
+<td>Coinbase <code>bestCLSignature</code> (96 B) and the DIP-29 selection modifier: <code>evo/cbtx.h:46-69</code>, rules <code>evo/specialtxman.cpp:205-284</code>, modifier <code>llmq/utils.cpp:90-96,119-136</code></td>
+<td><code>LLMQ_400_60</code> quorum key; the modifier is SHA256d(type, height, CL signature)</td>
+<td>public in every block</td>
+<td>a holder of the CL quorum key knows the modifier of every future work block in advance and, as a miner, can grind its block's CL choice and hash to bias member selection of every quorum type: DIP-29 falls back to pre-DIP-29 grinding [inferred]. Forged coinbase CLs are consensus-valid</td>
+<td>follows the CL scheme; lane 3 nulls the field and falls back to block hashes</td>
+<td>55 kB/day today</td>
+<td>consensus</td>
+<td>lane 1 or 3</td>
+<td>v25.1</td>
+</tr>
+<tr>
+<td>R12</td>
+<td>InstantSend lock <code>isdlock</code> (198 B for one input): <code>instantsend/signing.cpp:353</code>, <code>net_instantsend.cpp:97-175,295-323</code></td>
+<td><code>LLMQ_60_75</code> quorum key</td>
+<td>public; a quorum signs for 12 h. <strong>A lock naming any past cycle is accepted</strong> (no age bound in <code>net_instantsend.cpp:97-175,295-323</code>)</td>
+<td>(a) <strong>yes, today</strong>: break any one historical InstantSend quorum key at leisure, then lock any current transaction under that old cycle. A block spending against the lock is invalid until ChainLocked (<code>validation.cpp:2950-2965</code>): double spends against merchants and exchanges that trust locks, and blocks that honest miners cannot get accepted. (b) same with current quorums</td>
+<td>(1) bound the cycle a lock may name to the current and previous one, like <code>IsQuorumActive</code> does for <code>qsigrec</code>. (2) Lane 1 islock v2 (margin). (3) Off switch on a non-BLS trigger. A post-quantum lock is not possible by March (claim 5)</td>
+<td>(1) a few lines; (2) 166 B per lock; (3) small</td>
+<td>(1) P2P acceptance with a consensus effect (blocks conflicting with a lock); see the split warning in claim 2</td>
+<td>lane 1; lane 4 tripwire</td>
+<td>(1) v25.0, small; (3) v25.0/25.1, small-medium</td>
+</tr>
+<tr>
+<td>R13</td>
+<td>EHF signal (tx type 7): <code>llmq/ehf_signals.cpp:42-97</code> / <code>evo/mnhftx.cpp:131-158</code></td>
+<td><code>LLMQ_400_85</code> quorum key; request id SHA256d(&quot;mnhf&quot;, bit) (<code>mnhftx.cpp:32-35</code>)</td>
+<td>public. <strong>Any mined <code>LLMQ_400_85</code> quorum is accepted</strong>: <code>GetQuorum</code> checks only that the commitment was mined (<code>quorumsman.cpp:571-626</code>), no recency</td>
+<td>(a) yes: break any <code>LLMQ_400_85</code> key mined since v20 and sign a signal for any EHF deployment inside its time window. Effect: the masternode veto is gone; miners still need 60-80 % over 4032-block windows (<code>versionbits.cpp:95-128</code>, <code>chainparams.cpp:225-241</code>). (b) same</td>
+<td>(1) consensus rule: the signing quorum must be among the active <code>LLMQ_400_85</code> quorums at the block, from a height; (2) lane 1/2 v2 signals; (3) do not use EHF as an emergency trigger (claim 3)</td>
+<td>(1) small</td>
+<td>consensus (height-gated)</td>
+<td>-</td>
+<td>(1) v25.0, small</td>
+</tr>
+<tr>
+<td>R14</td>
+<td>Asset unlock <code>quorumSig</code> (tx type 9): <code>evo/assetlocktx.cpp:110-157</code> (msg hash over the full payload without the signature, <code>:226-235</code>); limits <code>evo/creditpool.h:147-171</code>, <code>creditpool.cpp:232-264</code></td>
+<td><code>LLMQ_100_67</code> quorum key among the 25 newest</td>
+<td>public; a key is usable about 25 h</td>
+<td>(b): withdraw from the credit pool to any script, up to max(20 % of the pool, 2000 DASH) per 576 blocks (v24 rule). (a) only if a key falls within ~25 h</td>
+<td>lane 1/2 payload v3; lane 3 batch certificate (spec only); or pause unlocks on a trigger</td>
+<td>lane 3 batch: up to 220 kB per Core block with withdrawals [doc]</td>
+<td>consensus</td>
+<td>Platform (Drive builds the payload)</td>
+<td>v25.1</td>
+</tr>
+<tr>
+<td>R15</td>
+<td><code>platformban</code>: <code>net_processing.cpp:3926-3965</code>; effect <code>active/dkgsession.cpp:369-372</code></td>
+<td><code>LLMQ_100_67</code> quorum key; <strong>any mined Platform quorum</strong> (<code>GetQuorum</code>, no recency); requested height within 576 blocks</td>
+<td>public</td>
+<td>(a) yes, with any old Platform key: mark every evonode &quot;Platform PoSe banned&quot;; DKG members then treat it as a bad connection, complain, and the commitment PoSe-penalises it</td>
+<td>require an active Platform quorum (P2P rule)</td>
+<td>small</td>
+<td>P2P</td>
+<td>Platform (signs bans)</td>
+<td>v25.0, small</td>
+</tr>
+<tr>
+<td>R16</td>
+<td>Platform signing via <code>quorum platformsign</code>: <code>rpc/quorums.cpp:518-581,633-651</code>; Tenderdash commits, vote extensions, withdrawals [doc: <code>platform-impact.md</code> T1-T16, W1-W4, S1]</td>
+<td>share of the <code>LLMQ_100_67</code> key; recovered 96 B signature in every Platform commit and proof</td>
+<td>public</td>
+<td>(b): forge Platform commits and every GroveDB proof that SDKs and light clients accept (one 96-byte signature authenticates any answer); with the shares (DL of each public share) also Tenderdash votes. (a): Platform keeps two months of keys (<code>params.h:480</code>); proofs of old heights can be forged with an old key [inferred]</td>
+<td>lane 1 with Tenderdash on BLS24 G2 keys; no post-quantum option exists that keeps one-signature proofs</td>
+<td>Tenderdash, Drive, SDKs, dashd-go: large [doc]</td>
+<td>Platform protocol</td>
+<td>Platform</td>
+<td>after v25.1 at the earliest; large, outside Core</td>
+</tr>
+<tr>
+<td>R17</td>
+<td>Quorum connections and DKG admission gated by <code>mnauth</code> (<code>net_dkg.cpp:534-540</code>, <code>net_quorum.cpp:80,205</code>)</td>
+<td>operator key (A1)</td>
+<td>public</td>
+<td>impersonate a masternode connection; DKG and sig-share contents are still checked separately</td>
+<td>A1's row</td>
+<td>-</td>
+<td>P2P</td>
+<td>A1</td>
+<td>v25.0</td>
+</tr>
+<tr>
+<td>R18</td>
+<td>Light-client data: <code>mnlistdiff</code> (<code>evo/smldiff.h:49-83</code>), <code>qrinfo</code>; SML entry carries <code>pubKeyOperator</code> (48 B) and <code>keyIDVoting</code> (20 B) (<code>evo/simplifiedmns.h:29-44,84-91</code>); <code>quorumsCLSigs</code> map keyed by 96-B ChainLock signatures</td>
+<td>operator keys, quorum keys, CL signatures</td>
+<td>public</td>
+<td>clients that verify commitments trust operator keys; clients derive rotated members from the CL-signature modifier</td>
+<td>every format that carries a BLS object changes size; lattice keys must enter the SML as key ids (claim 1)</td>
+<td>a full <code>mnlistdiff</code> today: 64 commitments, 21.8 kB; with lattice <code>membersSig</code> lists 20-25 MB (&gt; 3 MiB)</td>
+<td>P2P format</td>
+<td>mobile SPV, dash-spv, Platform SDKs</td>
+<td>v25.1 (with the quorum switch). Medium in Core, large in clients</td>
+</tr>
+<tr>
+<td>R19</td>
+<td>DIP-175 quorum proof chains: <code>getquorumproofchain</code>, <code>verifyquorumproofchain</code> (<code>rpc/quorums.cpp:1460,1605</code>), <code>llmq/quorumproofs.cpp</code></td>
+<td>chain of BLS ChainLocks over headers and commitments</td>
+<td>public</td>
+<td>forge a proof chain to any quorum key (Platform's &quot;verified&quot; SDK mode rests on it [doc: S4])</td>
+<td>lane 1 does not port it [doc]; lane 3 has no counterpart</td>
+<td>-</td>
+<td>RPC/P2P format</td>
+<td>Platform SDK</td>
+<td>v25.1 or later; medium</td>
+</tr>
+<tr>
+<td>R20</td>
+<td>RPC and ZMQ surfaces: <code>verifychainlock</code> (<code>rpc/quorums.cpp:1216-1272</code>), <code>verifyislock</code> (<code>:1274-1349</code>), <code>submitchainlock</code>, <code>getbestchainlock</code>, <code>quorum verify/sign/info/listextended</code>; ZMQ <code>rawtxlocksig</code>, <code>rawchainlocksig</code></td>
+<td>as R10/R12/R7</td>
+<td>public</td>
+<td>as the objects</td>
+<td>format versioning (claim 6)</td>
+<td>-</td>
+<td>interface</td>
+<td>exchanges, Platform</td>
+<td>v25.1</td>
+</tr>
+<tr>
+<td>R21</td>
+<td>Kill switches <code>SPORK_2_INSTANTSEND_ENABLED</code>, <code>SPORK_19_CHAINLOCKS_ENABLED</code>, <code>SPORK_17_QUORUM_DKG_ENABLED</code>, <code>SPORK_23_QUORUM_POSE</code> (<code>instantsend/instantsend.cpp:542</code>, <code>chainlock/chainlock.cpp:33-35</code>, <code>llmq/utils.cpp:603</code>)</td>
+<td><strong>secp256k1</strong> spork key (A3/A4's area)</td>
+<td>spork signatures are public</td>
+<td>a secp256k1 forger can switch InstantSend, ChainLocks, DKGs on or off at will</td>
+<td>the emergency switches must not be sporks: a consensus rule (height or tripwire)</td>
+<td>small</td>
+<td>consensus</td>
+<td>lane 4 tripwire</td>
+<td>v25.0</td>
+</tr>
+<tr>
+<td>R22</td>
+<td>Hashes: sign hash SHA256d(type, quorum hash, id, msg) (<code>llmq/signhash.cpp:17-20</code>); request ids (&quot;clsig&quot;, &quot;islock&quot;, &quot;inlock&quot;, &quot;mnhf&quot;, &quot;plwdtx&quot;, &quot;PlatformPoSeBan&quot;); member score SHA-256 (<code>utils.cpp:74-87</code>); signing-quorum choice (<code>quorumsman.cpp:837-878</code>); <code>quorumVvecHash</code>; <code>merkleRootQuorums</code></td>
+<td>SHA-256 / SHA256d, 256-bit</td>
+<td>-</td>
+<td>nothing: preimage and 256-bit collision resistance suffice. <strong>No 160-bit hash is relied on for collision resistance in this area</strong> (grep of <code>src/llmq</code>, <code>src/chainlock</code>, <code>src/instantsend</code>, <code>src/bls</code> and the EHF/asset-unlock/cbtx/SML files; the only 160-bit values are the SML's <code>keyIDVoting</code> and <code>platformNodeID</code>, A1/A4's rows)</td>
+<td>none</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+</tr>
+</tbody>
+</table></div>
+<h2>4. Claims from the call</h2>
+<h3>Claim 1. &quot;There's the aggregation and then the threshold&quot; (21:21-23:10, 36:47-41:20)</h3>
+<p><strong>Partly true.</strong> There are two kinds of key, as the call says, but the operator key is not only an aggregation step: it signs every DKG message, receives every encrypted share, and its aggregate <code>membersSig</code> is the only thing that binds a quorum public key to the quorum (section 2). The message-by-message answer is the table in section 2.</p>
+<p>The plan is a lattice operator key plus BLS (later BLS24-509) for the quorum key. What each DKG function then needs:</p>
+<ul>
+<li>
+<p><strong>What signs DKG messages.</strong> Either key works. A BLS24-509 operator key keeps <code>qcontrib</code>/<code>qcomplaint</code>/<code>qjustify</code>/<code>qpcommit</code> signatures at 64 B. A lattice signature adds about 3.2 kB to each, which is small next to a 400-member <code>qcontrib</code> (≈ 88 kB on BLS24-509). Either way it buys nothing a forger of the quorum's curve cannot already do with one discrete log of the quorum key.</p>
+</li>
+<li>
+<p><strong>What replaces <code>membersSig</code>.</strong> A list of individual lattice signatures does not fit:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>members (full)</th>
+<th><code>minSize</code></th>
+<th>ML-DSA-44</th>
+<th>ML-DSA-65</th>
+<th>ML-DSA-87</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LLMQ_400_60</code>, one commitment</td>
+<td>400</td>
+<td>300</td>
+<td>0.97 / 0.73 MB</td>
+<td>1.32 / 0.99 MB</td>
+<td>1.85 / 1.39 MB</td>
+</tr>
+<tr>
+<td><code>LLMQ_400_85</code>, one commitment</td>
+<td>400</td>
+<td>350</td>
+<td>0.97 / 0.85 MB</td>
+<td>1.32 / 1.16 MB</td>
+<td>1.85 / 1.62 MB</td>
+</tr>
+<tr>
+<td><code>LLMQ_100_67</code>, one commitment</td>
+<td>100</td>
+<td>80</td>
+<td>242 / 194 kB</td>
+<td>331 / 265 kB</td>
+<td>463 / 370 kB</td>
+</tr>
+<tr>
+<td><code>LLMQ_60_75</code>, one commitment</td>
+<td>60</td>
+<td>50</td>
+<td>145 / 121 kB</td>
+<td>199 / 165 kB</td>
+<td>278 / 231 kB</td>
+</tr>
+<tr>
+<td><strong>Per day</strong> (2 + 1 + 24 + 64 commitments; 7,440 members, 6,070 at <code>minSize</code>)</td>
+<td></td>
+<td></td>
+<td>18.0 / 14.7 MB</td>
+<td>24.6 / 20.1 MB</td>
+<td>34.4 / 28.1 MB</td>
+</tr>
+<tr>
+<td>Per year (full signers)</td>
+<td></td>
+<td></td>
+<td>6.6 GB</td>
+<td>9.0 GB</td>
+<td>12.6 GB</td>
+</tr>
+</tbody>
+</table></div>
+<p>Against today's 30.2 kB a day. Every row is over <code>MAX_TX_EXTRA_PAYLOAD</code> (10,000 B, consensus), so the commitment transaction would need a new payload limit or a separate structure. A 400-member commitment takes half to all of a 2 MB block; the <code>LLMQ_400_60</code> window (blocks 20-28 of each 288, <code>params.h</code>) and the <code>LLMQ_400_85</code> window (20-48 of 576) overlap, so twice a day two of them compete for the same eight blocks. A full <code>mnlistdiff</code> carries the 64 active commitments (<code>evo/smldiff.cpp:33-61</code>): 20-25 MB with ML-DSA-65 lists, against <code>MAX_PROTOCOL_MESSAGE_LENGTH</code> 3 MiB, and <code>qrinfo</code> carries several such diffs. The SML would also need the lattice keys to verify them: 3,000 × 1,952 B = 5.9 MB, also over 3 MiB, so the SML must carry key ids (as lane 3 does), not keys.</p>
+<p><strong>What should replace it:</strong> nothing post-quantum yet. Keep <code>membersSig</code> an aggregate of the BLS24-509 operator keys (lane 1's design), and make the <strong>registration of that BLS24-509 key</strong> require the v25.0 lattice operator key (or lattice owner key). That closes the hole lane 1 states in its abstract (a BLS24-509 key registered under BLS12-381 or secp256k1 authority) at no size cost. A lattice <code>membersSig</code> only makes sense when the quorum key itself leaves pairings, and that design (lane 3) has no commitment at all.</p>
+</li>
+<li>
+<p><strong>What encrypts the secret shares.</strong> Today the recipient's BLS12-381 operator key (ECIES). In the plan it must be a key whose break is no easier than the quorum key's, and the BLS24-509 operator key is exactly that. <strong>A fourth key (ML-KEM) is not needed</strong> while the threshold scheme is BLS24-509: an attacker who breaks BLS24-509 later takes one discrete log of the public quorum key and has everything the recorded shares would give him (row R2). ML-KEM becomes necessary only with a post-quantum threshold scheme that has secret shares, and none is deployable. Its cost if wanted anyway: an encapsulation key per masternode (1,184 B for ML-KEM-768, 3.5 MB for 3,000 masternodes) and about 1.1 kB of ciphertext per recipient per contribution, ≈ 526 kB per <code>qcontrib</code> and ≈ 210 MB per 400-member DKG, roughly 20 times today's 10 MB.</p>
+</li>
+<li>
+<p><strong>What the lattice operator key is for, then.</strong> Masternode management (<code>ProUpServTx</code>, <code>ProUpRevTx</code>), <code>mnauth</code>, the operator's governance votes and CoinJoin messages (A1/A3's areas), the authority over the BLS24-509 key, and, if it is ML-DSA-65, a key that lane 3's certificates could reuse as attestation key later without a second registration.</p>
+</li>
+</ul>
+<p>Net: under the call's plan the quorum system is as strong as BLS24-509 and no stronger, whatever the operator key is. The lattice operator key protects who controls a masternode, not what a quorum signs.</p>
+<h3>Claim 2. &quot;It's not long-living, so it's probably fine&quot; (23:05-23:16)</h3>
+<p><strong>False as the code stands; can be made mostly true with small changes.</strong></p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Type (role)</th>
+<th>Quorum key signs new objects for</th>
+<th>How long its signatures are still accepted</th>
+<th>What one forged signature gives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LLMQ_400_60</code> (ChainLocks)</td>
+<td>4 × 288 blocks = 1,152 blocks, 48 h</td>
+<td>a new <code>clsig</code> must be above the node's best ChainLock, signed by the quorum of its height (<code>clsig.cpp:249-265</code>); coinbase ChainLocks cannot go backwards (<code>specialtxman.cpp:243-246</code>). Long-range use against syncing nodes: lane 1's section &quot;Long range&quot; [doc], not traced here</td>
+<td>lock an attacker-mined block; nodes reorg onto it and override InstantSend locks; with the DIP-29 modifier, predict and grind member selection (R10, R11)</td>
+</tr>
+<tr>
+<td><code>LLMQ_400_85</code> (EHF)</td>
+<td>4 × 576 blocks = 2,304 blocks, 96 h</td>
+<td><strong>forever</strong>: any mined <code>LLMQ_400_85</code> quorum (<code>mnhftx.cpp:148-158</code>, <code>quorumsman.cpp:571-626</code>)</td>
+<td>start the miner vote of any EHF deployment inside its time window (claim 3)</td>
+</tr>
+<tr>
+<td><code>LLMQ_100_67</code> (Platform)</td>
+<td>24 × 24 blocks, 24 h</td>
+<td>asset unlocks: the 25 newest (<code>assetlocktx.cpp:121-129</code>); <code>platformban</code>: <strong>any mined Platform quorum</strong> (<code>net_processing.cpp:3939-3952</code>); Platform proofs: Platform keeps 2 months of keys (<code>params.h:480</code>)</td>
+<td>an asset unlock (up to max(20 %, 2000 DASH) of the credit pool per day), a Platform block commit or state proof (identities, balances, documents), a <code>platformban</code> that gets evonodes PoSe-penalised</td>
+</tr>
+<tr>
+<td><code>LLMQ_60_75</code> (InstantSend)</td>
+<td>one cycle, 288 blocks, 12 h (recovered sigs: active set + 1, <code>signing.cpp:757-</code>)</td>
+<td>islocks: <strong>any past cycle</strong>: <code>cycleHash</code> only has to be a block at a multiple of 288 (<code>net_instantsend.cpp:97-109</code>), and the quorum of that cycle is selected from it (<code>:132-175</code>). I found no upper bound on its age [read; not run]</td>
+<td>a lock on any transaction: double spend against whoever trusts it, and honest blocks refused until a ChainLock (<code>validation.cpp:2950-2965</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>So against attacker (a), with days per key:</p>
+<ul>
+<li>InstantSend falls <strong>today</strong>: he breaks any one InstantSend quorum key from the last years at leisure and locks current transactions under that cycle.</li>
+<li>EHF falls today with any old <code>LLMQ_400_85</code> key.</li>
+<li><code>platformban</code> falls with any old Platform key.</li>
+<li>Asset unlocks and ChainLocks hold only while he needs more than about 25 h and 48 h per key.</li>
+</ul>
+<p>Attacker (b), with minutes per key, breaks every quorum key before it signs anything. The public key is computable from the public verification vectors during the DKG, and signing starts eight blocks after the commitment is mined (row R4). Short life helps nothing against him.</p>
+<p><strong>Record now, break later.</strong> Contributions, verification vectors, quorum keys and commitments are public. Encrypted shares are public to anyone who sends <code>qwatch</code> (row R2). An attacker who later breaks an operator key recovers that operator's share of every quorum he recorded, and from those shares nothing he could not get with one discrete log of each quorum's public key. Nothing in this area depends on secrecy beyond signing authority, so (c) matters only through the unbounded acceptance above. Once acceptance is bounded, an old quorum key is worthless: it could forge only objects for heights that are already ChainLocked and buried.</p>
+<p>What makes the claim true:</p>
+<ol>
+<li>Bound islock acceptance to the current and previous cycle.</li>
+<li>Require an active quorum for EHF signals (consensus, from a height) and for <code>platformban</code>.</li>
+</ol>
+<p>One warning from the lanes' history (DECISION.md, &quot;InstantSend at a boundary was wrong … seven times&quot;): a lock acceptance rule that depends on the receiver's tip can split nodes around a cycle boundary. The bound must keep the same one-cycle grace as <code>IsQuorumActive</code>. It should be reviewed for exactly that before it ships; ChainLocks resolve a split, but only while ChainLocks themselves are sound.</p>
+<h3>Claim 3. Activations by EHF, including a pre-built switch to a lattice fallback (31:26-32:44, 33:41-34:04)</h3>
+<p><strong>The mechanism is real; as an emergency switch it is the wrong tool.</strong> Traced:</p>
+<ul>
+<li>The signal is a special transaction (type 7) whose payload is <code>versionBit</code>, <code>quorumHash</code> and a BLS12-381 signature (<code>mnhftx.h:41-53</code>). It is signed by the <code>llmqTypeMnhf</code> quorum: <strong><code>LLMQ_400_85</code> on mainnet</strong> (<code>chainparams.cpp:303</code>), <code>LLMQ_50_60</code> on testnet (<code>:508</code>).</li>
+<li>Honest masternodes sign automatically. On every new tip, each deployment with <code>useEHF</code> that the node's release knows, that has no signal yet and that is inside its start/timeout window gets a signing session (<code>ehf_signals.cpp:42-61,66-97</code>).</li>
+<li>A mined signal only moves the deployment from DEFINED to STARTED at the next period boundary. Miners must then signal at 80 %, falling to 60 %, of a 4032-block window, and LOCKED_IN lasts another window (<code>versionbits.cpp:51,71,95-128</code>; mainnet windows at <code>chainparams.cpp:225-241</code>). From a mined signal to ACTIVE takes <strong>two to three windows, 8,064-12,096 blocks, 14 to 21 days</strong>, if miners signal at once.</li>
+</ul>
+<p>What a forged signal can do: it removes the masternodes' veto for one deployment that the release already defines and whose time window is open (<code>chainparams.cpp:121-141</code>). It cannot invent a deployment and cannot activate one without miners. Today that is v24 and <code>evo_shares</code> (bits 13 and 14, windows from 9 November 2026). Because of claim 2, any old <code>LLMQ_400_85</code> key suffices.</p>
+<p>Whether a stalled quorum system can still produce one:</p>
+<ul>
+<li>Honest signing needs an active <code>LLMQ_400_85</code> quorum (<code>SelectQuorumForSigning</code>, <code>ehf_signals.cpp:86</code>; shares only for active quorums, <code>signing.cpp:757-</code>). If DKGs stop (BLS broken and <code>SPORK_17</code> turned off, or DKGs failing), the last quorums can sign for at most four days. After that <strong>no honest EHF signal can be made</strong>.</li>
+<li>If BLS12-381 is broken, anyone can make the signal. So an EHF &quot;fallback in case BLS is broken&quot; is triggered by whoever breaks BLS, and is unavailable exactly when quorums stop forming.</li>
+<li>A &quot;pre-built&quot; EHF deployment cannot be held in reserve: masternodes sign it as soon as its start time passes. Holding it back needs a far start time, which takes a new release to change. Then it is a release-triggered switch with a two-to-three-week tail.</li>
+</ul>
+<p>Triggers that do not depend on BLS:</p>
+<ol>
+<li><strong>A height set by a release</strong> (flag day), as lane 1 and lane 3 do with <code>-…activationheight</code>-style parameters.</li>
+<li><strong>Miner-only version bits</strong> (<code>useEHF = false</code>): needs a release to set the window; at least two windows.</li>
+<li><strong>A tripwire.</strong> Lane 4's tripwire is a secp256k1 key nobody holds, which detects secp256k1, not BLS12-381. A <strong>BLS12-381 tripwire</strong> would be a consensus rule that accepts a special transaction revealing the discrete log of a nothing-up-my-sleeve G1 point (hash-to-curve of a fixed string). Anyone who can take BLS12-381 discrete logs can produce it, and it is cheap to verify. Its inclusion flips the emergency rules: InstantSend off, asset unlocks paused, quorum roles moved. A bounty attached to it should be paid by commit-and-reveal, because the revealed scalar can be copied from the mempool; the switch fires either way. Nothing like this exists in any lane [inferred design, not built].</li>
+<li><strong>A conflict proof</strong>: two valid ChainLocks for different blocks at one height, or two recovered signatures for one request id with different messages. That proves a forgery or a threshold of colluding members. It is a weaker trigger, since it needs the attacker to show his hand.</li>
+</ol>
+<p>Recommendation: keep EHF for planned upgrades the ecosystem schedules (v25.1's switch to BLS24-509 is one), and arm emergency rules by (3), with (1) as the fallback.</p>
+<h3>Claim 4. &quot;You need uniqueness … or we need to change out all of our random beacon stuff&quot; (21:24-21:47)</h3>
+<p><strong>True.</strong> Every place a threshold signature or quorum hash feeds selection or randomness:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Use</th>
+<th>What feeds it</th>
+<th>Needs uniqueness?</th>
+<th>Code</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Member selection of every quorum type since v20 (DIP-29)</td>
+<td>SHA256d(type, work-block height, <strong>ChainLock signature in the work block's coinbase</strong>), work block 8 below the cycle base</td>
+<td>yes: if a signer could choose among valid signatures, the aggregator or miner would choose the modifier</td>
+<td><code>utils.cpp:90-96,119-136,651-661</code>; <code>snapshot.h:41</code></td>
+</tr>
+<tr>
+<td>Member score per masternode</td>
+<td>SHA256(SHA256(proTxHash, confirmedHash), modifier)</td>
+<td>through the modifier</td>
+<td><code>utils.cpp:74-87</code></td>
+</tr>
+<tr>
+<td>DIP-24 rotation (which quarter of InstantSend members is new)</td>
+<td>same modifier, plus the snapshot skip lists</td>
+<td>same</td>
+<td><code>utils.cpp:327-485,498-565</code></td>
+</tr>
+<tr>
+<td>Fallback before v20 or without a coinbase ChainLock</td>
+<td>SHA256d(type, block hash): miner-influenced</td>
+<td>no</td>
+<td><code>utils.cpp:95,131-135,657</code></td>
+</tr>
+<tr>
+<td>Which quorum signs a request</td>
+<td>SHA256d(quorum hash, request id) ordering, or the high bits of the request id for rotated types</td>
+<td>no: public data</td>
+<td><code>quorumsman.cpp:837-878</code></td>
+</tr>
+<tr>
+<td>Recovery member order</td>
+<td>hash of quorum and request id</td>
+<td>no</td>
+<td><code>signing_shares.cpp:795-810</code></td>
+</tr>
+<tr>
+<td><code>quorum platformsign</code></td>
+<td>caller names the quorum or it is selected as above; the recovered signature is the Platform commit</td>
+<td>yes, for Tenderdash: any threshold of shares must give the same commit signature [doc: T6]</td>
+<td><code>rpc/quorums.cpp:518-581</code></td>
+</tr>
+<tr>
+<td>Platform random beacon (unmerged Tenderdash branch: the recovered prevote signature)</td>
+<td>the 96 B threshold signature</td>
+<td>yes [doc: 1.11]</td>
+<td>outside Core</td>
+</tr>
+<tr>
+<td>Platform proposer selection / validator-set rotation</td>
+<td>Drive's choice among Core's active Platform quorums</td>
+<td><strong>not traced</strong> (outside this tree; <code>platform-impact.md</code> D2 does not say how the next quorum is chosen)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>Watch connections (<code>-watchquorums</code>)</td>
+<td>local random seed</td>
+<td>no</td>
+<td><code>utils.cpp:957-967</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Where uniqueness is lost (lane 3, or any certificate of individual signatures), the beacon has to fall back to block hashes and becomes miner-grindable again. Lane 3 measures what that buys an attacker [doc: &quot;Randomness&quot;]. A holder of the ChainLock quorum key does not break uniqueness, but he knows the future modifier and, as a miner, can grind the work block (row R11).</p>
+<h3>Claim 5. Can InstantSend be quantum safe by 15 March 2027?</h3>
+<p><strong>No, not per lock. The honest options are to keep a BLS lock and accept or bound the risk, or to switch InstantSend off on a trigger.</strong></p>
+<p>A certificate per lock (bitmap plus <code>t</code> individual signatures, over the lock's 198-byte body):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Shape (n / t)</th>
+<th>ML-DSA-44</th>
+<th>ML-DSA-65</th>
+<th>ML-DSA-87</th>
+<th>SLH-DSA-128s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20 / 15</td>
+<td>36.5 kB</td>
+<td>49.8 kB</td>
+<td>69.6 kB</td>
+<td>118 kB</td>
+</tr>
+<tr>
+<td>60 / 45 (today's shape)</td>
+<td>109 kB</td>
+<td>149 kB</td>
+<td>208 kB</td>
+<td>354 kB</td>
+</tr>
+<tr>
+<td>100 / 75 (lane 3's ChainLock shape)</td>
+<td>182 kB</td>
+<td>248 kB</td>
+<td>347 kB</td>
+<td>589 kB</td>
+</tr>
+</tbody>
+</table></div>
+<p>Today a lock is 198 B. Mainnet's daily lock volume is <strong>not measured here</strong>: I found no figure in the plan's files and did not query a mainnet node. Per node, at today's shape with ML-DSA-65, counting the certificate only (the individual attestations relayed to build it roughly double it):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Locks per day</th>
+<th>certificate relay per node per day</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10,000</td>
+<td>1.5 GB</td>
+</tr>
+<tr>
+<td>50,000</td>
+<td>7.4 GB</td>
+</tr>
+<tr>
+<td>100,000</td>
+<td>14.9 GB</td>
+</tr>
+</tbody>
+</table></div>
+<p>Verification is not the problem: 45 × 0.066 ms ≈ 3 ms per lock, 150 s of CPU a day at 50,000 locks. Bandwidth and abuse are the problem. A 200-byte transaction would cause about 150 kB of mandatory relay to every node, a 750× amplifier for spam floods like 3 December's.</p>
+<p>Smaller quorums do not rescue it. At 20 / 15, an adversary holding 20 % of masternodes stalls a given quorum with 6 seats with probability about 0.2 (binomial, my arithmetic), against about 0.13 for 16 of 60 today. Asset lock proofs would carry the certificate inside a Platform state transition (<code>platform-impact.md</code> A1), whose size limit I did not check.</p>
+<p>Lane 3's batching sketch (one certificate per interval over a Merkle root of locked txids) cuts the per-transaction cost [doc]. It needs a new lock format, signer state for conflicts, wallet and Platform proof formats, and is unbuilt; it cannot be designed, reviewed and deployed by March.</p>
+<p>Honest options:</p>
+<ol>
+<li><strong>Keep BLS locks (BLS24-509 from v25.1) and bound acceptance</strong> (claim 2): margin, not quantum safety. With quantum-safe ChainLocks (lane 3), a forged lock can deceive a recipient only until the next ChainLock (one or two blocks) and stall honest blocks only until then.</li>
+<li><strong>Switch InstantSend off on a non-BLS, non-spork trigger</strong> (claim 3: BLS tripwire, lane 4's tripwire, or a height). Merchants and exchanges wait for a ChainLock (about 2.5 to 5 minutes). Platform uses chain asset lock proofs, which carry no signature (<code>platform-impact.md</code> A4) but need ChainLocks to advance Platform's core height. The existing spork switch is secp256k1-signed (row R21), so it is not a quantum-safe off switch.</li>
+<li><strong>Post-quantum per-lock certificates</strong>: not by March.</li>
+</ol>
+<p>Recommendation: (1) now, with (2) armed in v25.0 and documented to merchants as the behaviour on a trigger.</p>
+<h3>Claim 6. &quot;Core can release big BLS and activate it once the ecosystem is ready&quot; (32:53-34:04)</h3>
+<p><strong>True for Core's side; everything below must ship first, and none of it is in Core.</strong> Outside Core, quorum signatures are verified by:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Consumer</th>
+<th>Interface and format that changes</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tenderdash</td>
+<td><code>quorum platformsign</code> share size (96 B checked), <code>quorum info</code> (48 B keys), <code>quorum verify</code>, commit format (<code>threshold_block_signature</code> 96 B, <code>MaxVoteBytesBLS12381</code>), validator public key type <code>bls12381</code> in protobuf, state-sync authentication, its light client</td>
+<td>[doc] <code>platform-impact.md</code> T1-T16</td>
+</tr>
+<tr>
+<td>Drive</td>
+<td><code>getbestchainlock</code>/<code>verifychainlock</code>/<code>submitchainlock</code> (96 B), local ChainLock and islock verification (re-implements Core's quorum selection and sign hash), <code>quorum listextended</code>/<code>info</code>, asset unlock payload and request id, coinbase payload offset of <code>creditPoolBalance</code> after the 96 B <code>bestCLSignature</code> (<code>evo/cbtx.h:46-69</code>), quorum type numbers via rust-dashcore's enum</td>
+<td>[doc] D1-D5, W1-W6, A1-A2</td>
+</tr>
+<tr>
+<td>Platform SDKs and wallets (Rust, Swift, Kotlin via FFI, WASM)</td>
+<td><code>get_quorum_public_key -&gt; [u8; 48]</code> trust interface, <code>[u8; 96]</code> proof signature, DIP-175 proof chains (<code>getquorumproofchain</code>), SPV mode via dash-spv</td>
+<td>[doc] S1-S7</td>
+</tr>
+<tr>
+<td>DAPI</td>
+<td>ZMQ <code>rawtxlocksig</code>, <code>rawchainlocksig</code> (decodes the islock layout), streams of locks and <code>mnlistdiff</code></td>
+<td>[doc] P1-P4</td>
+</tr>
+<tr>
+<td>dashd-go (Tenderdash's Core client)</td>
+<td>fixed list of LLMQ types; type 111 is taken there</td>
+<td>[doc] 1.11</td>
+</tr>
+<tr>
+<td>dashmate</td>
+<td>quorum type numbers per network, RPC whitelists, generation and registration of any new operator key</td>
+<td>[doc] O1-O4</td>
+</tr>
+<tr>
+<td>Mobile SPV wallets (DashSync iOS, dashj Android), rust-dashcore <code>dash-spv</code></td>
+<td><code>mnlistdiff</code> and <code>qrinfo</code> (commitments with BLS keys and both signatures, SML entries with 48 B <code>pubKeyOperator</code>, <code>quorumsCLSigs</code> keyed by 96 B signatures), <code>clsig</code> (132 B), <code>isdlock</code> (198 B for one input), the rotation member computation from the ChainLock-signature modifier</td>
+<td><code>evo/smldiff.h:49-83</code>, <code>evo/simplifiedmns.h:29-91</code>; whether each wallet verifies <code>membersSig</code> [not checked]. The SML carries <code>pubKeyOperator</code> so that a client can; lane 1's DIP states clients do not, which I could not check here</td>
+</tr>
+<tr>
+<td>Exchanges, merchants, payment processors, explorers</td>
+<td><code>verifyislock</code>, <code>verifychainlock</code> (signature hex parsed by scheme, <code>rpc/quorums.cpp:1253-1264,1335-1339</code>), <code>getrawtransaction</code> <code>instantlock</code>/<code>chainlock</code> fields, ZMQ topics, explorers that parse the coinbase payload</td>
+<td><code>rpc/quorums.cpp:1216-1349</code>; consumer list [not checked]</td>
+</tr>
+<tr>
+<td>Hardware wallets</td>
+<td>none verify quorum signatures [inferred]</td>
+<td>-</td>
+</tr>
+</tbody>
+</table></div>
+<p>&quot;Clients might not need to change because they care about the quorum signature&quot; (34:19) is false. Every client that parses a commitment, a lock or a ChainLock must parse the new sizes before the first BLS24-509 commitment is mined, even to ignore it (lane 1, &quot;Light clients&quot; [doc]). A client that verifies must also carry a BLS24-509 pairing implementation, and none exists for iOS, Android or JavaScript today [doc].</p>
+<h2>5. Things nobody has listed</h2>
+<ol>
+<li><strong>InstantSend locks are accepted from any past cycle</strong> (no age bound found, <code>net_instantsend.cpp:97-175,295-323</code>). This makes InstantSend forgeable today by an attacker who needs days per key, using old public quorum keys. Neither the call nor any lane mentions it. Fix: bound to current and previous cycle. Small, v25.0, or earlier as a policy-only point release, with the split review noted in claim 2.</li>
+<li><strong>EHF signals are accepted from any mined <code>LLMQ_400_85</code> quorum, forever</strong> (<code>mnhftx.cpp:148-158</code>, <code>quorumsman.cpp:571-626</code>). Fix: active quorums only, from a height. Consensus, small, v25.0.</li>
+<li><strong><code>platformban</code> is accepted from any mined Platform quorum</strong> (<code>net_processing.cpp:3939-3952</code>), and a ban makes honest DKGs penalise the evonode (<code>active/dkgsession.cpp:369-372</code>). Fix: active quorums only. Small.</li>
+<li><strong>Lane 1 maps the EHF role to the ChainLock type and says <code>llmq_400_85</code> has no mainnet role</strong>; mainnet's <code>llmqTypeMnhf</code> is <code>LLMQ_400_85</code> (<code>chainparams.cpp:303</code>), which lane 1 cannot run (no 400-member BLS24 shapes). The EHF role's mainnet shape on BLS24-509 is undecided.</li>
+<li><strong>Encrypted shares and all DKG messages are available to any unauthenticated peer</strong> through <code>qwatch</code> (<code>net_dkg.cpp:353-356,513-519</code>; <code>net_quorum.cpp:79-81,286-294</code>). Record-now costs an attacker nothing. Harmless while the shares are encrypted under the quorum key's own scheme (claim 1), but it should be closed to verified masternodes anyway. Small.</li>
+<li><strong>The quorum public key is public before the quorum signs</strong> (sum of public <code>vvec[0]</code>s; signing waits for mining plus 8 blocks), so even one-hour Platform quorums give a minutes-per-key attacker a head start of tens of blocks.</li>
+<li><strong><code>membersSig</code> is the root of trust of every quorum key</strong>: forging <code>minSize</code> operator signatures (300 for ChainLocks, 50 for InstantSend) mints a commitment with an attacker-chosen quorum key, and chooses <code>validMembers</code> to PoSe-penalise honest members. The v25.0 lattice operator key protects none of this until the BLS12-381 operator key loses all authority over DKGs and over the BLS24-509 key registration.</li>
+<li><strong>A lattice <code>membersSig</code> or lattice keys in the SML exceed P2P limits</strong>: a full <code>mnlistdiff</code> would be 20-25 MB (limit 3 MiB), an SML with ML-DSA-65 keys 5.9 MB, and the commitment transaction would exceed <code>MAX_TX_EXTRA_PAYLOAD</code> by 12 to 185 times. If any key goes into the SML it must be a key id.</li>
+<li><strong>The emergency switches for InstantSend, ChainLocks and DKGs are sporks, signed with secp256k1</strong> (row R21). A quantum attacker can flip them both ways. Emergency behaviour needs consensus switches.</li>
+<li><strong>The DIP-29 beacon is predictable to a holder of the ChainLock quorum key</strong>, and a miner who holds it can grind member selection of every type (row R11).</li>
+<li><strong>Credit pool exposure is bounded and computable</strong>: a forger of a Platform quorum key withdraws at most max(20 % of the pool, 2000 DASH) per 576 blocks (<code>creditpool.h:156-171</code>), about 20 % a day, compounding.</li>
+<li><strong>Operator keys also decrypt their historical shares</strong> for quorum data recovery (<code>qgetdata</code> <code>ENCRYPTED_CONTRIBUTIONS</code>, <code>active/masternode.cpp:280-288</code>). Rotating or retiring an operator key removes that path for future quorums only.</li>
+<li>Minor, classical, noted for completeness: <code>bls_ies</code> uses the raw first 32 bytes of the DH point as AES key, with CBC and no MAC (<code>bls_ies.cpp:76-86</code>). Integrity comes from the operator signature over the whole contribution. No quantum relevance.</li>
+</ol>
+<h2>6. What cannot be made quantum safe by 15 March 2027, and the honest fallback</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Why not</th>
+<th>Honest fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>InstantSend</td>
+<td>per-lock certificates are 109-208 kB at today's shape; batching is unbuilt (claim 5)</td>
+<td>BLS24-509 locks with bounded acceptance until a trigger; on the trigger, InstantSend off by consensus; ChainLock finality only</td>
+</tr>
+<tr>
+<td>ChainLocks</td>
+<td>only lane 3 is post-quantum; its attester set only shrinks after the freeze and misses locks after about six months [doc: DECISION.md]</td>
+<td>lane 3 if its exit is built; otherwise BLS24-509, and ChainLocks off by consensus on the trigger (PoW finality, deeper confirmations)</td>
+</tr>
+<tr>
+<td>Asset unlocks (Platform withdrawals)</td>
+<td>need a quorum signature; lane 3's batch certificate is specified only</td>
+<td>BLS24-509 (margin); on the trigger, unlocks paused by consensus (the credit pool freezes; Platform withdrawals stop)</td>
+</tr>
+<tr>
+<td>Platform consensus and proofs</td>
+<td>Tenderdash is built on one threshold signature per commit; no post-quantum threshold scheme</td>
+<td>accept the risk on BLS24-509 and say so publicly; pausing unlocks bounds the money at risk to Platform-internal credits</td>
+</tr>
+<tr>
+<td>EHF signals</td>
+<td>quorum-signed by design</td>
+<td>do not use EHF for emergencies (claim 3); BLS tripwire or a height</td>
+</tr>
+<tr>
+<td>DIP-29 beacon</td>
+<td>needs a unique threshold signature; none is post-quantum</td>
+<td>block-hash modifier (pre-DIP-29 grinding)</td>
+</tr>
+<tr>
+<td>DIP-175 proof chains, SPV quorum verification</td>
+<td>rest on BLS ChainLocks and commitments</td>
+<td>trusted context providers or full nodes until a post-quantum ChainLock format exists for clients</td>
+</tr>
+<tr>
+<td>The DKG itself</td>
+<td>no post-quantum DKG with threshold signing is deployable</td>
+<td>none; certificates (lane 3) avoid the DKG</td>
+</tr>
+</tbody>
+</table></div>
+<h2>7. Open questions for Pasta</h2>
+<ol>
+<li><strong>Which lattice scheme for the v25.0 operator key?</strong> Recommendation: ML-DSA-65, committed in the SML as a key id, so that lane 3 can reuse it as the attestation key and the SML stays under 3 MiB.</li>
+<li><strong>What authorises the BLS24-509 operator key?</strong> Recommendation: from v25.0, only the lattice operator key (or the lattice owner key), never BLS12-381 or secp256k1. This closes the hole lane 1 names in its abstract at no size cost.</li>
+<li><strong><code>membersSig</code> and share encryption on BLS24-509, or lattice and ML-KEM?</strong> Recommendation: BLS24-509 for both while quorums are pairing-based. Lattice lists cost 15-34 MB of chain a day and break <code>mnlistdiff</code>. ML-KEM adds a fourth key and about 20 times the DKG traffic, and buys nothing until the threshold scheme is post-quantum.</li>
+<li><strong>Bound signature age now?</strong> Recommendation: yes. InstantSend and <code>platformban</code> as P2P rules, in the next release that can carry them, after a review for boundary splits. EHF as a consensus rule from a v25.0 height.</li>
+<li><strong>Emergency trigger: EHF, height, or tripwire?</strong> Recommendation: a BLS12-381 nothing-up-my-sleeve tripwire next to lane 4's secp256k1 tripwire, with a release-set height as backup. Not EHF, not sporks.</li>
+<li><strong>InstantSend on a trigger: off, or accept forgery risk?</strong> Recommendation: off by consensus on the trigger. Tell exchanges in advance that ChainLock finality is the fallback.</li>
+<li><strong>Mainnet shapes on BLS24-509 for the 400-member ChainLock and EHF roles</strong>, which lane 1 does not support: smaller shapes, a longer block interval for DKG phases, or ChainLocks via lane 3? Needs a decision before v25.1's parameters exist.</li>
+<li><strong>Asset unlocks on a trigger: pause or continue on BLS24-509?</strong> Recommendation: pause, since it is the one place where a forged quorum signature moves Core funds directly.</li>
+</ol>
+<h2>8. Ten-line summary</h2>
+<ol>
+<li>The operator key is not &quot;just aggregation&quot;: it signs every DKG message, receives every encrypted share, and its aggregate <code>membersSig</code> is what binds a quorum key to the quorum. Forging 300 (ChainLocks) or 50 (InstantSend) operator signatures mints a quorum with the attacker's key.</li>
+<li>With a lattice operator key and a BLS24-509 quorum key, the quorum system is exactly as strong as BLS24-509. Keep <code>membersSig</code> and share encryption on a BLS24-509 operator key whose registration needs the lattice key. No ML-KEM fourth key is needed.</li>
+<li>A lattice <code>membersSig</code> list would be 15-34 MB of chain a day, exceed <code>MAX_TX_EXTRA_PAYLOAD</code> by up to 185 times, and make a full <code>mnlistdiff</code> 20-25 MB against a 3 MiB limit.</li>
+<li>&quot;Not long-living&quot; is false today: InstantSend locks are accepted from any past cycle, EHF signals from any mined <code>LLMQ_400_85</code> quorum, and <code>platformban</code> from any mined Platform quorum. Old public keys broken at leisure suffice. Bounding these is a few lines each.</li>
+<li>Quorum public keys are computable from public verification vectors before the quorum signs. A minutes-per-key attacker breaks every quorum, including one-hour Platform quorums, before it is used.</li>
+<li>Mainnet EHF signals come from <code>LLMQ_400_85</code> (<code>chainparams.cpp:303</code>). Lane 1 maps EHF to the ChainLock type and cannot run 400-member shapes, so the EHF role on BLS24-509 is undecided.</li>
+<li>EHF cannot serve as an emergency switch: masternodes sign it automatically once its window opens, a BLS forger can make it, a stalled quorum system cannot after four days, and activation takes 14 to 21 days of miner windows. Use a BLS12-381 tripwire or a height.</li>
+<li>The existing InstantSend, ChainLock and DKG kill switches are secp256k1 sporks, and anyone who forges that key can flip them.</li>
+<li>Per-lock post-quantum InstantSend is 109-208 kB per lock at today's shape, gigabytes a day per node. It cannot ship by March. The honest plan is BLS24-509 locks with bounded acceptance, and InstantSend off by consensus on a trigger.</li>
+<li>Encrypted shares and all DKG traffic are available to any unauthenticated <code>qwatch</code> peer. That is harmless only while shares are encrypted under the quorum's own curve, and should still be restricted.</li>
+</ol>
+
+</main></body></html>

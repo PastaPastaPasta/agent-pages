@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Audit A1: masternode keys, collateral, mnauth</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+nav{font-size:14px;margin-bottom:18px}
+a{color:var(--acc)}
+h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
+h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.4em 0 .4em}
+code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;font-size:14px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
+.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
+ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+</style>
+</head><body><main>
+<nav><a href="./">All documents</a></nav>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<h1>Audit A1: masternode registration, keys, collateral, the masternode list, MNAUTH</h1>
+<p>Source: Dash Core develop <code>342df2f4418</code>, read-only at
+<code>&lt;lane worktree&gt;</code>. All <code>file:line</code> references are to
+that tree. Evidence marks: <strong>[R]</strong> I traced it by reading the code cited. <strong>[I]</strong> I inferred it
+(from a DIP, a lane document, <code>platform-impact.md</code>, or protocol knowledge outside this tree), and it
+was not traced here. Nothing was built or run.</p>
+<p>Constants used below:</p>
+<ul>
+<li><code>MAX_TX_EXTRA_PAYLOAD = 10000</code> bytes, the limit on a special transaction's payload
+(<code>src/consensus/consensus.h:22</code>, enforced at <code>src/consensus/tx_check.cpp:33</code>) [R].</li>
+<li><code>MAX_PROTOCOL_MESSAGE_LENGTH = 3 * 1024 * 1024</code> = 3,145,728 bytes (<code>src/net.h:83</code>) [R].</li>
+<li>Masternode list disk snapshot every <code>DISK_SNAPSHOT_PERIOD = 576</code> blocks (once a day,
+<code>src/evo/deterministicmns.h:824</code>, written at <code>src/evo/deterministicmns.cpp:842-844</code>) [R]. In normal
+operation I found no code that deletes old snapshots. The only erase is below an AssumeUTXO
+base (<code>deterministicmns.cpp:763-768</code>) [R], so I take them to be kept forever [I].</li>
+<li><code>nMasternodeMinimumConfirmations = 15</code> on mainnet (<code>src/kernel/chainparams.cpp:189</code>) [R].</li>
+<li>Mainnet scale: 3,000 masternodes.</li>
+</ul>
+<h2>0. The short version</h2>
+<ol>
+<li><strong>The collateral key is the root authority over a masternode, not the owner key.</strong> An
+external-collateral ProRegTx is authorised by a signature of the collateral key alone. If it
+names the collateral of an existing masternode, it <strong>replaces</strong> that masternode: the old entry,
+with every key it holds, is removed (<code>src/evo/specialtxman.cpp:465-477</code>), and the &quot;address
+already used&quot; check makes an exception for this case (<code>:1381-1387</code>) [R]. A post-quantum owner key
+or a destination lock stored in the masternode's state is therefore void against anyone who
+can sign with the collateral key, unless v25 forbids replacing a masternode that has one. Nobody
+has listed this.</li>
+<li><strong>The external-collateral proof publishes the collateral public key.</strong> The proof is a 65-byte
+compact recoverable ECDSA message signature, kept in the mined ProRegTx and checked by
+recovering the public key (<code>specialtxman.cpp:1223-1231</code>, <code>src/messagesigner.cpp:39-46, 91-104</code>)
+[R]. The claim &quot;you never sign with the output that has the thousand dash&quot; is false for every
+external registration, which is the hardware-wallet path.</li>
+<li><strong><code>keyIDOwner</code> can never change today.</strong> No transaction writes it after registration
+(<code>CProUpRegTx</code> has no owner field, <code>src/evo/providertx.h:323-341</code>, and <code>ApplyTxToList</code> never
+assigns it, <code>specialtxman.cpp:597-661</code>) [R]. &quot;A new ProTx version&quot; for owner keys is a new
+mutation path, not a version bump.</li>
+<li><strong>The voting key defaults to the owner key.</strong> <code>protx register*</code> with an empty <code>votingAddress</code>
+sets voting = owner (<code>src/evo/providertx_service.cpp:544</code>, <code>src/rpc/evo.cpp:235-239</code>). Before
+DIP3 enforcement it had to be the same (<code>specialtxman.cpp:1430-1434</code>) [R]. For those
+masternodes the first governance vote publishes the <strong>owner</strong> public key.</li>
+<li><strong>Destination lock:</strong> no heuristic is needed. A collateral lookup by outpoint already runs for
+every input of every block (<code>specialtxman.cpp:816-838</code>). The shared-masternode collateral
+covenant is a working precedent for &quot;only this transaction may spend this coin&quot;
+(<code>validation.cpp:983-991, 2858-2866</code>; <code>specialtxman.cpp:820-824, 1963-1979</code>) [R]. A lock that
+the ECDSA owner key can change protects nothing once that key is exposed, and setting the lock
+exposes it.</li>
+<li><strong>PoSe cannot remove masternodes that have not upgraded.</strong> It punishes only quorum members
+(<code>specialtxman.cpp:364-378</code>). Lane 1 makes masternodes without a BLS24-509 key non-members, so
+PoSe never scores them. A ban is also undone by a ProUpServTx signed with the BLS operator key
+(<code>:570-580</code>) [R]. Use a consensus rule at a deadline height.</li>
+<li><strong>Light clients:</strong> full ML-DSA operator keys in the simplified list entry push a <code>mnlistdiff</code>
+from genesis over 3 MiB at about 2,150 (ML-DSA-44), 1,490 (65) and 1,150 (87) masternodes. Key
+ids (lane 3's pattern) keep it at 0.6 to 0.8 MB. Light clients need none of the owner or voting
+keys.</li>
+</ol>
+<h2>1. Inventory: every key, signature, key agreement and short hash in this area</h2>
+<p>The table is split in two halves joined by the row id: <strong>1a</strong> covers columns 1 to 4 of the brief,
+<strong>1b</strong> columns 5 to 9. &quot;(a)&quot; is an attacker with days per key, &quot;(b)&quot; one with minutes per key, and
+&quot;(c)&quot; record now, break later.</p>
+<h3>1a. Where, what, exposure, gain</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Where (produced → verified; carrier)</th>
+<th>Primitive, key, holder</th>
+<th>Exposure today</th>
+<th>What a discrete-log attacker gains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td><strong>External collateral ownership proof.</strong> Wallet signs <code>MakeSignString()</code> with the collateral key, <code>providertx_service.cpp:605-620</code>; string built at <code>providertx.cpp:416-436</code>; verified at <code>specialtxman.cpp:1442-1447</code> → <code>CheckStringSig</code> <code>:1223-1231</code> → <code>CMessageSigner::VerifyMessage</code> <code>messagesigner.cpp:39-46</code> → <code>RecoverCompact</code> <code>:91-104</code>. Carried in ProRegTx (type 1) <code>vchSig</code> (<code>providertx.h:173</code>, serialized <code>:231-233</code>) [R]</td>
+<td>secp256k1 ECDSA, 65-byte compact <strong>recoverable</strong> &quot;Dash Signed Message&quot;. Collateral key: long-lived, holds 1,000 / 4,000 DASH, usually on a hardware wallet (message signing exists &quot;for HW wallet support&quot;, <code>providertx.h:244-246</code>) [R]/[I]</td>
+<td><strong>Public from the ProRegTx's broadcast</strong>: anyone recovers the public key from (message hash, <code>vchSig</code>). This holds for every external registration and every re-registration of the same collateral [R]</td>
+<td>(a) and (b): the collateral private key. <strong>Steal the collateral</strong>: spend it to the attacker, unless a consensus lock stops it. Also <strong>take over the masternode</strong> without spending: a new ProRegTx naming the same collateral replaces the entry with the attacker's owner, operator and payout (see C4).</td>
+</tr>
+<tr>
+<td>C2</td>
+<td><strong>Internal collateral.</strong> The ProRegTx creates the collateral output itself (<code>providertx_service.cpp:525-531, 562-580</code>); verifier requires an empty <code>vchSig</code> (<code>specialtxman.cpp:1448-1452</code>) [R]</td>
+<td>No signature. Collateral key: P2PKH/P2SH/P2PK (<code>ExtractLegacyDestination</code> accepts P2PK, <code>addresstype.cpp:67-74</code>; P2SH allowed for internal, <code>specialtxman.cpp:1363</code>) [R]</td>
+<td>Hash only, <strong>until the collateral is spent</strong>, provided the address was never used before. Exceptions: a P2PK collateral is public at creation [R]. A payout equal to the collateral address was allowed before ExtAddr (the payout/collateral reuse check runs only from ExtAddr: <code>providertx.cpp:175</code>, <code>specialtxman.cpp:1646-1649</code>) [R], and spending rewards from that address exposes the key</td>
+<td>(a) nothing while unexposed. (b) at the spend: the key is in the mempool for ~2.5 min, so the attacker can race a conflicting spend (Dash refuses conflicts first-seen, so the race is for propagation or for a miner) [I]. If exposed by reuse: as C1.</td>
+</tr>
+<tr>
+<td>C3</td>
+<td><strong>Spending any collateral.</strong> Ordinary script signature. The list removes the masternode in <code>FinishListForBlock</code> (<code>specialtxman.cpp:816-838</code>); the mempool drops dependent ProTxs (<code>txmempool.cpp:1095-1113</code>) [R]</td>
+<td>ECDSA in scriptSig</td>
+<td>Key public in the spending tx (the end of the masternode)</td>
+<td>As C2(b). Lane 4 covers the spend itself.</td>
+</tr>
+<tr>
+<td>C4</td>
+<td><strong>Re-registration (replacement) of a masternode by its collateral.</strong> <code>CheckProRegTx</code> lets a ProRegTx name any unspent outpoint of the right value (<code>specialtxman.cpp:1332-1349</code>), allows duplicate network addresses &quot;for the same collateral&quot; (<code>:1381-1387</code>), and <code>ApplyTxToList</code> removes the old entry (<code>:465-477</code>) [R]</td>
+<td>Authorised by C1's signature only</td>
+<td>As C1</td>
+<td>(a) and (b), for every external-collateral masternode: <strong>replace the masternode</strong> with one that has the attacker's owner, voting and operator keys and payout, and collect the owner rewards without moving a coin (with C1's key he can also spend the collateral outright). <strong>Bypasses any owner key and any state-held lock</strong> (§3.2, §3.3).</td>
+</tr>
+<tr>
+<td>S1</td>
+<td><strong>Shared masternode join signatures.</strong> Each share owner signs <code>MakeSharedRegConsentHash</code> (<code>providertx.cpp:377-414</code>); verified per share at <code>specialtxman.cpp:1453-1464</code> with <code>VerifyHashCanonical</code> (<code>messagesigner.cpp:58-89</code>); carried in ProRegTx <code>vchJoinSigs</code> [R]</td>
+<td>ECDSA compact recoverable. Share owner keys (<code>CCollateralShare::keyIDOwner</code>, <code>providertx.h:63</code>), immutable for the life of the masternode [R]</td>
+<td><strong>Every share owner key is public at registration</strong> (recoverable from the join signature) [R]</td>
+<td>(a) and (b): act as any share owner in S2 to S4.</td>
+</tr>
+<tr>
+<td>S2</td>
+<td><strong>ProUpShareTx</strong> (type 9; the share's reward script). Verified at <code>specialtxman.cpp:1755-1762</code> [R]</td>
+<td>Share owner key, ECDSA compact</td>
+<td>Public since S1</td>
+<td>Redirect that share's owner rewards to the attacker.</td>
+</tr>
+<tr>
+<td>S3</td>
+<td><strong>ProUpSharedRegTx</strong> (operator, voting key; needs every share's signature). Verified at <code>specialtxman.cpp:1811-1819</code> [R]</td>
+<td>All share owner keys</td>
+<td>Public since S1</td>
+<td>With all keys broken: appoint his own operator and voting key.</td>
+</tr>
+<tr>
+<td>S4</td>
+<td><strong>ProDisTx</strong> (dissolution). Verified at <code>specialtxman.cpp:1917-1932</code>. Outputs must be the immutable refund scripts (<code>:1872-1894</code>), fee ≤ <code>MAX_FEE</code> 0.01 DASH (<code>providertx.h:448</code>, <code>:1906-1912</code>). The collateral is a consensus-guarded anyone-can-spend template (<code>sharedcollateral.h:10-22</code>, <code>specialtxman.cpp:1963-1979</code>) [R]</td>
+<td>Share owner key(s), ECDSA compact</td>
+<td>Public since S1</td>
+<td>Dissolve the masternode; in the early period, move up to <code>nEarlyPenalty</code> of the actor's share to the other shares. <strong>Principal goes only to the refund scripts</strong>, so it is safe as long as those scripts' keys are unexposed. This is a destination lock that already exists (§3.2).</td>
+</tr>
+<tr>
+<td>O1</td>
+<td><strong>Owner key signs ProUpRegTx</strong> (type 3: operator key, voting key, payout). Wallet: <code>providertx_service.cpp:1064-1079</code> (owner key must be in the wallet; fee from the payout address by default); <code>SignSpecialTxPayload</code> → <code>SignCompact</code> (<code>wallet/scriptpubkeyman.cpp:2730-2743</code>). Verified: <code>specialtxman.cpp:1670</code> → <code>CheckHashSig</code> <code>:1214-1221</code> → <code>CHashSigner::VerifyHash</code> (recovery, <code>messagesigner.cpp:91-104</code>) [R]</td>
+<td>ECDSA compact recoverable. <code>keyIDOwner</code> (hash160) in ProRegTx and state (<code>providertx.h:157</code>, <code>dmnstate.h:58</code>). Held by the owner: Core wallet, DMT or mobile wallet (DIP-9 <code>m/9'/coin'/3'/2'/i</code>) [R for the wallet check; I for the tools]</td>
+<td>Hash only until the <strong>first ProUpRegTx</strong>; public from then on. Also public when owner = voting (V1) or when the key signs on Platform (O2). The owner key <strong>never signs at registration</strong> [R]</td>
+<td>(a) and (b): redirect all owner rewards (payouts), appoint his own operator (who then joins quorums as that masternode, see P1 to P4), change the voting key (governance). The attacker <strong>cannot</strong> spend the collateral or change <code>keyIDOwner</code>. Against an owner whose key is exposed, an exposed collateral key is the stronger lever (C4).</td>
+</tr>
+<tr>
+<td>O2</td>
+<td><strong>Owner key on Platform.</strong> Platform derives the masternode owner identity's OWNER key (<code>ECDSA_HASH160</code>) from <code>keyIDOwner</code>, and its TRANSFER key from the payout address (<code>platform-impact.md</code> M1, M2) [I]</td>
+<td>ECDSA, same key as O1</td>
+<td>Public at the first Platform transition the key signs (credit withdrawals of Evo masternodes) [I]</td>
+<td>Platform: withdraw that identity's credits. Core: as O1, because it is the same key.</td>
+</tr>
+<tr>
+<td>V1</td>
+<td><strong>Voting key signs governance votes</strong> (A3 owns the details). Verified with <code>CHashSigner::VerifyHash</code> (recovery) or <code>VerifyMessage</code>, <code>src/governance/vote.cpp:162-183</code>; wallet <code>wallet.cpp:2618-2628</code> [R]</td>
+<td>ECDSA compact recoverable. <code>keyIDVoting</code>, not unique, often shared [R]</td>
+<td>Public from the masternode's first vote, gossiped and stored by every node with governance data [R]. <strong>If voting = owner</strong> (the RPC default, <code>providertx_service.cpp:544</code>; required before DIP3 enforcement, <code>specialtxman.cpp:1430-1434</code>), <strong>the owner key is public from that vote</strong> [R]</td>
+<td>Forge funding votes (A3). If owner = voting: everything in O1 as well.</td>
+</tr>
+<tr>
+<td>V2</td>
+<td><strong>Voting key on Platform</strong> (masternode voter identity, <code>VOTING</code> key = <code>keyIDVoting</code>, contested-name votes) [I]</td>
+<td>ECDSA</td>
+<td>Public at first Platform vote [I]</td>
+<td>Platform contested-resource votes.</td>
+</tr>
+<tr>
+<td>P1</td>
+<td><strong>Operator key signs ProUpServTx</strong> (type 2: network addresses, operator payout, <code>platformNodeID</code>; also <strong>revives a PoSe-banned masternode</strong>, <code>specialtxman.cpp:570-580</code>). Verified at <code>:1568</code> → <code>CheckHashSig</code> <code>:1233-1241</code> [R]</td>
+<td>BLS12-381 (basic, or legacy before v19 encoding; one curve), 96-byte signature. <code>pubKeyOperator</code> (48 B) on chain in ProRegTx/ProUpRegTx, in state and in the simplified list. Secret on the operator's server (<code>-masternodeblsprivkey</code>) [R]</td>
+<td><strong>Public on chain from registration</strong> [R]</td>
+<td>(a) per targeted masternode, (b) all of them: change its address (take the service over and run the masternode himself), redirect the operator reward, set <code>platformNodeID</code>, revive banned masternodes.</td>
+</tr>
+<tr>
+<td>P2</td>
+<td><strong>Operator key signs ProUpRevTx</strong> (type 4). Verified at <code>specialtxman.cpp:1703</code>. Effect: operator fields reset, masternode banned (<code>:662-693</code>) [R]</td>
+<td>BLS12-381</td>
+<td>Public</td>
+<td>Revoke (ban) any masternode. The owner must appoint a new operator via ProUpRegTx, which lane 1 forbids after its switch (see §3.4).</td>
+</tr>
+<tr>
+<td>P3</td>
+<td><strong>Operator key registered without proof of possession.</strong> &quot;A ProRegTx never proves ownership of the operator key&quot; (<code>specialtxman.cpp:1414-1416</code>); the same holds for ProUpRegTx and ProUpSharedRegTx [R]</td>
+<td>BLS12-381 public key</td>
+<td>Public</td>
+<td>Not a discrete-log issue by itself. It enables rogue-key attacks on the members' aggregate signature of commitments (A2; lane 1 adds a PoP for BLS24-509). Any new lattice operator key needs a PoP for uniqueness (§3.4).</td>
+</tr>
+<tr>
+<td>P4</td>
+<td><strong>MNAUTH.</strong> <code>PushMNAUTH</code> signs <code>SerializeHash(operator pubkey, peer's challenge, inbound flag, version)</code> (<code>src/evo/mnauth.cpp:38-47</code>); <code>ProcessMessage</code> verifies against the registered key (<code>:95-104</code>). The challenge is a 256-bit random nonce sent in VERSION (<code>net_processing.cpp:1616-1629</code>). A verified peer counts as &quot;connected&quot; for the DKG connection check (<code>src/active/dkgsession.cpp:322-349</code>), records probe success (<code>mnauth.cpp:106-114</code>), gets <code>QSENDRECSIGS</code> (<code>:167-174</code>), and a second MNAUTH for the same masternode drops one of the connections (<code>:118-154</code>) [R]</td>
+<td>BLS12-381, per-session challenge, operator key</td>
+<td>Public</td>
+<td>(a) and (b): <strong>impersonate a masternode on P2P.</strong> The attacker passes probes for an offline masternode (dodging its PoSe); connects as an honest member first, so the honest member's own connection is dropped (<code>mnauth.cpp:148-152</code>); and so gets that member marked <code>badConnection</code> in the DKG (<code>dkgsession.cpp:346-349</code>): complaint, then PoSe penalty. The code itself says MNAUTH does not stop a relaying man-in-the-middle (<code>mnauth.cpp:32-37</code>).</td>
+</tr>
+<tr>
+<td>P5</td>
+<td><strong>Operator key in the DKG and in share encryption</strong> (<code>active/dkgsession.cpp:180, 437, 527, 691, 867</code>; decryption with the operator secret <code>active/masternode.cpp:280-283</code>) [R]. <strong>A2 owns this</strong></td>
+<td>BLS12-381 signatures; BLS-IES key agreement to the operator key</td>
+<td>Public</td>
+<td>(c) <strong>record now, break later</strong>: the encrypted shares of every past DKG are on the wire; breaking the operator keys later decrypts them [R for the decryption path, I for the consequence]. (a) and (b): sit in quorums as that member.</td>
+</tr>
+<tr>
+<td>P6</td>
+<td><strong>Operator key signs governance triggers and trigger votes, CoinJoin <code>dsq</code>/<code>dstx</code></strong> (<code>governance/signing.cpp:163, 294</code>; <code>coinjoin/server.cpp:470, 749, 1083</code>; verified <code>governance/vote.cpp:190-203</code>, <code>governance/object.cpp:553</code>, <code>coinjoin/coinjoin.cpp:52, 85</code>) [R]. <strong>A3 owns this</strong></td>
+<td>BLS12-381</td>
+<td>Public</td>
+<td>See A3.</td>
+</tr>
+<tr>
+<td>K1</td>
+<td><strong>PoSe through quorum commitments.</strong> <code>HandleQuorumCommitment</code> punishes every member not in <code>validMembers</code> (<code>specialtxman.cpp:364-378</code>); a ban excludes from payments and quorums (<code>deterministicmns.cpp:60-67, 187-191</code>) [R]</td>
+<td>Trusts the commitment's BLS12-381 quorum signature and members' aggregate (A2)</td>
+<td>Quorum and operator keys public</td>
+<td>(b): forge commitments that ban any masternode, and with enough bans collect a growing share of payments (also noted by lane 4).</td>
+</tr>
+<tr>
+<td>K2</td>
+<td><strong>Platform PoSe ban</strong> (<code>PLATFORMBAN</code>): verified with the Platform quorum's BLS12-381 key (<code>net_processing.cpp:3946-3956</code>); a banned Evo masternode is marked <code>badConnection</code> in the next DKG (<code>active/dkgsession.cpp:369-372</code>) [R]</td>
+<td>BLS12-381 quorum key</td>
+<td>Public</td>
+<td>(b): make any Evo masternode fail DKGs, then PoSe.</td>
+</tr>
+<tr>
+<td>Y1</td>
+<td><strong>Owner payout scripts</strong> (P2PKH or P2SH only, <code>providertx.cpp:21-24, 41-43</code>); <strong>operator payout</strong> (<code>specialtxman.cpp:1553-1561</code>) [R]. The RPC funds ProTx fees <strong>from the payout address by default</strong> (<code>rpc/evo.cpp:105-109</code>, <code>providertx_service.cpp:562, 1076</code>) [R]</td>
+<td>ECDSA (P2PKH)</td>
+<td>Public whenever rewards are spent, and at registration if fees were paid from the payout address (the default) [R]</td>
+<td>(a) and (b): steal unspent rewards at that address. Lane 4 covers the script type.</td>
+</tr>
+<tr>
+<td>N1</td>
+<td><strong><code>platformNodeID</code></strong> = hash160 of the evonode's Tenderdash Ed25519 node key (<code>providertx.h:154</code>); Core checks only non-null and uniqueness (<code>providertx.cpp:280-282</code>, <code>specialtxman.cpp:1423-1428, 1545-1551</code>) and <strong>never verifies a signature</strong> [R]</td>
+<td>Ed25519 node key on the evonode's server</td>
+<td>Public in Tenderdash's P2P handshake [I]</td>
+<td>(a) and (b): impersonate the evonode's Tenderdash node identity on Platform P2P. Not consensus: Platform votes are BLS quorum shares (<code>platform-impact.md</code> T1) [I]. (c): Tenderdash sessions use ephemeral X25519 [I], so recorded traffic is readable, and it is low value.</td>
+</tr>
+<tr>
+<td>H1</td>
+<td><strong>160-bit identifiers:</strong> <code>keyIDOwner</code>, <code>keyIDVoting</code>, share <code>keyIDOwner</code>, <code>platformNodeID</code>, P2PKH/P2SH payouts [R]</td>
+<td>RIPEMD160(SHA256)</td>
+<td>n/a</td>
+<td>Nothing in this area relies on <strong>collision</strong> resistance of these: uniqueness rules (<code>HasUniqueProperty</code>) only stop reuse, and a colliding pair helps nobody but its creator. Binding to a victim's id needs a second preimage (2^160 classical, ~2^80 Grover): sufficient. The one known collision case is a <strong>P2SH payout jointly built by mutually distrusting parties</strong> (classical ~2^80); it is unchanged by quantum and out of scope [I].</td>
+</tr>
+<tr>
+<td>H2</td>
+<td><strong>SHA-256 / SHA256d uses:</strong> <code>confirmedHashWithProRegTxHash</code> (<code>dmnstate.h:171-178</code>), <code>merkleRootMNList</code> over entry hashes (<code>simplifiedmns.cpp:44-49</code>), deterministic outbound selection, the inputs hash [R]</td>
+<td>SHA-256</td>
+<td>n/a</td>
+<td>Preimage resistance suffices. <strong>Not a problem.</strong></td>
+</tr>
+<tr>
+<td>L1</td>
+<td><strong>Light-client list (<code>mnlistdiff</code>).</strong> Entry: <code>proRegTxHash</code>, <code>confirmedHash</code>, netInfo, <code>pubKeyOperator</code> (48), <code>keyIDVoting</code> (20), <code>isValid</code>, version, type, Evo <code>platformNodeID</code> (<code>simplifiedmns.h:29-107</code>). The client checks the entries' Merkle root against <code>merkleRootMNList</code> in the coinbase (<code>cbTxMerkleTree</code>, <code>smldiff.h:49-85</code>). Also carries <code>newQuorums</code> and <code>quorumsCLSigs</code> (BLS ChainLock signatures, <code>smldiff.h:62-67</code>) [R]</td>
+<td>No signature on the list itself. Trust = header chain plus ChainLock (BLS, A2)</td>
+<td>Operator keys public</td>
+<td>Forged ChainLock (A2) means a forged list. Nothing new from the list itself. <strong>No owner key and no payout in the hashed entry</strong> (payouts are memory-only, <code>simplifiedmns.h:45-48</code>) [R].</td>
+</tr>
+<tr>
+<td>L2</td>
+<td><strong><code>qrinfo</code>.</strong> Up to six <code>CSimplifiedMNListDiff</code> (tip, H, H−C, H−2C, H−3C, optional H−4C), snapshots and the last commitment per index (<code>src/llmq/snapshot.h:125-185</code>). The efficient path builds the first diff from the client's base and the rest incrementally (<code>llmq/snapshot.cpp:172-257</code>); the legacy path builds each from the last base [R]</td>
+<td>as L1</td>
+<td>as L1</td>
+<td>as L1. Size: §3.6.</td>
+</tr>
+<tr>
+<td>W1</td>
+<td><strong>Wallet key generation.</strong> Owner, voting, payout and fee keys: ordinary wallet secp256k1 keys; operator: <code>bls generate</code> (random, <code>rpc/evo.cpp:2416</code>) or <code>getnewoperatorkey</code>, HD at <code>m/9'/coin'/3'/3'/index</code> (<code>rpc/evo.cpp:2546-2601</code>, <code>wallet/platformkeys.cpp:146</code>); mobile wallets derive voting <code>3'/1'</code>, owner <code>3'/2'</code>, operator <code>3'/3'</code> and platform node <code>3'/4'</code> (Ed25519) [R for Core, I for mobile]</td>
+<td></td>
+<td></td>
+<td>An ML-DSA key can be derived from a 32-byte hardened-HD child secret (FIPS 204 key generation takes a 32-byte seed) [I], so DIP-9 paths extend naturally. There is no non-hardened (xpub) derivation, and none is needed. <strong>Hardware wallets cannot hold ML-DSA keys in this time frame</strong> [I].</td>
+</tr>
+</tbody>
+</table></div>
+<h3>1b. Change, cost, kind of rule, dependencies, timing</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Smallest change that makes it safe (and an interim step)</th>
+<th>Cost</th>
+<th>Consensus / policy / local</th>
+<th>Depends on</th>
+<th>When; work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td>Stop accepting new external-collateral proofs by ECDSA after a deadline: require the collateral to be internal, or a post-quantum collateral (lane 4) proved by its own signature. <strong>Interim:</strong> the destination lock (§3.2) protects already-exposed collaterals.</td>
+<td>Lane 4 output-signature sizes; none for the refusal</td>
+<td>Consensus (fork, height)</td>
+<td>Lane 4 (PQ outputs as collateral, <code>PQMasternodePayoutHeight</code>), owner PQ key (§3.3), lock</td>
+<td>Lock in <strong>v25.0</strong> (owners need months); the refusal can follow at the retirement (lane 4 already refuses it there). Small.</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>None while unexposed. Recommend that wallets never reuse the collateral address and never pay rewards to it. Forbid payout = collateral for old-version updates too (today only from ExtAddr).</td>
+<td>none</td>
+<td>Policy/wallet; the payout rule is consensus</td>
+<td>—</td>
+<td>v25.0 wallet hygiene; small</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>Lane 4 (post-quantum outputs). For existing collaterals the lock moves the coins to a safe destination.</td>
+<td>Lane 4</td>
+<td>Consensus</td>
+<td>Lane 4</td>
+<td>v25.1 or later</td>
+</tr>
+<tr>
+<td>C4</td>
+<td><strong>Refuse a ProRegTx whose collateral belongs to a masternode that has a PQ owner key or a lock</strong> (new reason, e.g. <code>bad-protx-collateral-locked</code>). Otherwise the lock and the PQ key are void.</td>
+<td>one list lookup per ProRegTx (already done at <code>:465</code>)</td>
+<td>Consensus, with the same activation as §3.3</td>
+<td>§3.2, §3.3</td>
+<td><strong>v25.0, mandatory with the lock.</strong> Small.</td>
+</tr>
+<tr>
+<td>S1 to S4</td>
+<td>Add a post-quantum key per share (a new transaction per share signed by its ECDSA key, then by the PQ key), as in §3.3; <code>ProDisTx</code> already locks the destination (refund scripts), so the principal is safe if the refund scripts are fresh. <strong>Interim:</strong> none needed for the principal. Reward redirection (S2) remains until share keys are PQ.</td>
+<td>per share as §3.3; up to 8 shares</td>
+<td>Consensus</td>
+<td>§3.3</td>
+<td>Can wait (v25.1); the principal is already protected. Medium.</td>
+</tr>
+<tr>
+<td>O1</td>
+<td><strong>A one-time bootstrap to a post-quantum owner key</strong> (§3.3); from then on every owner-authorised change is checked against it and the ECDSA owner key is dead <strong>at once</strong>, not at v25.1. Store a 32-byte hash of the PQ key in the state and reveal the key in each owner transaction (owner transactions are rare).</td>
+<td>ProUpRegTx payload +2,420 / 3,309 / 4,627 (sig) +1,312 / 1,952 / 2,592 (key) for ML-DSA-44/65/87, under <code>MAX_TX_EXTRA_PAYLOAD</code> in every case (§3.4 table). State +33 B per masternode. Verification 0.04 to 0.11 ms</td>
+<td>Consensus, new type or version; activates by height or EHF</td>
+<td>Lane 4 for a PQ payout; Platform (new key type for the owner identity, <code>platform-impact.md</code> §3)</td>
+<td><strong>v25.0</strong> (every owner must act). Medium.</td>
+</tr>
+<tr>
+<td>O2</td>
+<td>Platform: owner identity gains a PQ key type; Core keeps reporting the new key id in <code>protx</code> JSON in <strong>new fields</strong> (Platform parses <code>ownerAddress</code> as 20 bytes and fails as a whole otherwise, <code>platform-impact.md</code> M3) [I]</td>
+<td>—</td>
+<td>Platform protocol</td>
+<td>Platform team</td>
+<td>with O1</td>
+</tr>
+<tr>
+<td>V1</td>
+<td>PQ voting key set together with the owner bootstrap (owner-authorised); governance vote format (A3).</td>
+<td>Key in state (votes are frequent and every node verifies them): +1,314 / 1,955 / 2,595 B per masternode</td>
+<td>Consensus (ProTx), P2P (votes)</td>
+<td>A3</td>
+<td><strong>v25.0</strong>. Small on the ProTx side.</td>
+</tr>
+<tr>
+<td>V2</td>
+<td>Platform voter identity key type</td>
+<td>—</td>
+<td>Platform</td>
+<td>Platform</td>
+<td>with V1</td>
+</tr>
+<tr>
+<td>P1, P2</td>
+<td>Operator transactions signed by the post-quantum operator key once one is registered (lane 1 does exactly this for BLS24-509).</td>
+<td>ProUpServTx +3,309 B (ML-DSA-65 sig) instead of 96</td>
+<td>Consensus</td>
+<td>§3.4, lane 1</td>
+<td>Registration in <strong>v25.0</strong>, enforcement at the v25.1 switch. Small once the key exists.</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>Proof of possession for every new operator key (lane 1 has it for BLS24-509; the lattice key needs one to stop key copying, §3.4)</td>
+<td>the PoP signature, once</td>
+<td>Consensus</td>
+<td>—</td>
+<td>v25.0</td>
+</tr>
+<tr>
+<td>P4</td>
+<td>MNAUTH carries a signature by the lattice operator key; the receiver checks the registered one (lane 1 already appends a BLS24-509 signature). Bind to the transport later (A4).</td>
+<td>+2,420 / 3,309 / 4,627 B per authenticated connection, verify ≤ 0.11 ms</td>
+<td>P2P (protocol version), no fork</td>
+<td>§3.4; A4 for channel binding</td>
+<td>v25.1 (with the key); small</td>
+</tr>
+<tr>
+<td>P5, P6</td>
+<td>A2 / A3. Note for A2: (c) applies to every DKG ever recorded.</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>K1</td>
+<td>After a break, PoSe through BLS commitments must stop counting (lane 4 does this at its retirement). Post-quantum PoSe needs post-quantum quorum signatures (lane 3 certificates or lattice).</td>
+<td></td>
+<td>Consensus</td>
+<td>A2, lanes 1 and 3</td>
+<td>with v25.1</td>
+</tr>
+<tr>
+<td>K2</td>
+<td>Same as K1 for Platform bans</td>
+<td></td>
+<td>P2P / DKG policy</td>
+<td>Platform quorum change</td>
+<td>with v25.1</td>
+</tr>
+<tr>
+<td>Y1</td>
+<td>Lane 4: PQ payout scripts, <strong>gated on a Platform release</strong> that reads non-20-byte payouts (lane 4 DIP, &quot;A separate height for masternode scripts&quot;). Interim: stop funding ProTx fees from the payout address by default (the RPC default).</td>
+<td>none</td>
+<td>Wallet/RPC</td>
+<td>Lane 4, Platform</td>
+<td>Fee default: v25.0, small. Script: lane 4.</td>
+</tr>
+<tr>
+<td>N1</td>
+<td>Platform: a PQ Tenderdash node authentication. Core: <code>platformNodeID</code> can stay a 160-bit hash of whatever key Platform chooses; widen it only if Platform wants a 256-bit id</td>
+<td>0 or +12 B per Evo entry</td>
+<td>Platform</td>
+<td>Platform</td>
+<td>can wait</td>
+</tr>
+<tr>
+<td>H1, H2</td>
+<td>none</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>L1, L2</td>
+<td>Put <strong>key ids, not keys</strong>, in the simplified entry for anything a light client must check (only lane 3's attestation key qualifies), and keep owner, voting and BLS24-509 keys out of it.</td>
+<td>§3.6</td>
+<td>P2P version bump + <code>merkleRootMNList</code> change (consensus)</td>
+<td>lane 3</td>
+<td>v25.0 if any id goes in</td>
+</tr>
+<tr>
+<td>W1</td>
+<td><code>getnewoperatorkey</code>-style HD derivation for ML-DSA owner, voting and operator keys (<code>m/9'/coin'/3'/{1,2,3}'</code> with a scheme sub-path) in Core and the mobile wallets; RPCs to sign the bootstrap</td>
+<td>—</td>
+<td>Local</td>
+<td>mobile wallets, DMT, dashmate</td>
+<td>v25.0; medium</td>
+</tr>
+</tbody>
+</table></div>
+<h2>2. Where the lanes already cover this area, and what they leave open</h2>
+<ul>
+<li><strong>Lane 1</strong> (<code>dip-bls-larger-curve.md</code> &quot;Operator keys&quot;): BLS24-509 operator key via <code>ProUpBls24Tx</code>
+(type 17); operator transactions, MNAUTH, governance and CoinJoin signed by it once set; from
+its switch the owner can no longer change the operator (<code>bad-protx-bls24-operator-bound</code>)
+because the owner key is secp256k1. <strong>Open:</strong> owner and voting keys, the collateral, ProRegTx
+replacement (C4: a collateral-key holder replaces the masternode and its BLS24-509 key with
+it), and a deadline (DECISION.md item 3: &quot;neither is built&quot;).</li>
+<li><strong>Lane 3</strong> (<code>dip-chainlock-certificates.md</code>): a per-masternode ML-DSA-65 or XMSS attestation
+key, registered with <code>ProUpAttTx</code> (type 13, payload limit raised to 33,000 for that type), named
+in the list entry by a 41-byte record. <strong>Open:</strong> it states that after its freeze &quot;a registration
+that carries attestation keys under an owner authorisation that is itself post-quantum ...
+belongs to the lane that replaces owner and payout keys&quot;. That lane is §3.3 here.</li>
+<li><strong>Lane 4</strong> (<code>dip-pq-outputs-tripwire.md</code> &quot;Masternodes, special transactions and governance&quot;):
+PQ payout and collateral scripts from <code>PQMasternodePayoutHeight</code>; at its retirement it refuses
+ProUpRegTx, external-collateral ProRegTx, shared-masternode transactions, ProUpServTx and
+ProUpRevTx, and stops PoSe and superblocks. <strong>Open:</strong> it never replaces the owner, voting or
+operator keys, so a retirement freezes the masternode set. With §3.3 in place, owner updates
+signed by a PQ owner key could stay allowed after a retirement.</li>
+</ul>
+<h2>3. Claims from the call</h2>
+<h3>3.1 Claim 1 (02:47 to 03:11): &quot;you never sign with the output that has the thousand dash … the public key isn't public until you spend it&quot;</h3>
+<p><strong>Partly false.</strong> It is true only for an <strong>internal</strong> collateral (created inside the ProRegTx by
+<code>protx register_fund</code>). It is false for every <strong>external</strong> collateral (<code>protx register</code> /
+<code>register_prepare</code> + <code>register_submit</code>, the path used with hardware wallets).</p>
+<p>How an external collateral is proven [R]:</p>
+<ol>
+<li><code>CheckProRegTx</code> reads the coin, requires value = 1,000 or 4,000 DASH and a P2PKH or P2PK
+destination (<code>specialtxman.cpp:1332-1349</code>; P2SH is refused, <code>:1342-1347</code>).</li>
+<li>The ProRegTx carries <code>vchSig</code>, a signature by <strong>the collateral key</strong> over
+<code>MakeSignString()</code> = <code>payout|operatorReward|ownerAddress|votingAddress|SerializeSigHash(payload)</code>
+(<code>providertx.cpp:416-436</code>). The wallet signs it with <code>signMessage</code> and the collateral key
+(<code>providertx_service.cpp:603-620</code>); a hardware wallet does the same through
+<code>register_prepare</code> / <code>register_submit</code> (<code>providertx_service.cpp:912-930</code>).</li>
+<li>The verifier (<code>specialtxman.cpp:1442-1447</code> → <code>:1223-1231</code>) calls
+<code>CMessageSigner::VerifyMessage(keyID, vchSig, string)</code>, which hashes the message and
+<strong>recovers the public key from the 65-byte compact signature</strong> and compares its hash160 with the
+collateral's (<code>messagesigner.cpp:39-46, 91-104</code>).</li>
+</ol>
+<p>So the collateral public key is <strong>recoverable by anyone from the mined ProRegTx</strong> (and from the
+mempool before that), from the moment of registration, for the life of the collateral. A second
+ProRegTx for the same collateral (re-registration, C4) publishes it again.</p>
+<p>Which registration paths expose the collateral key, and which do not:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Collateral key public?</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>External collateral (<code>register</code>, <code>register_prepare</code>/<code>submit</code>, <code>register_evo</code>, <code>register_prepare_evo</code>)</td>
+<td><strong>Yes, at registration</strong></td>
+<td>[R] above</td>
+</tr>
+<tr>
+<td>Re-registration of an existing collateral</td>
+<td>Yes</td>
+<td><code>specialtxman.cpp:465-477</code> [R]</td>
+</tr>
+<tr>
+<td>Internal collateral (<code>register_fund</code>, <code>register_fund_evo</code>) to a fresh P2PKH</td>
+<td><strong>No</strong>, until spent. <code>vchSig</code> must be empty (<code>:1448-1452</code>)</td>
+<td>[R]</td>
+</tr>
+<tr>
+<td>Internal collateral to a P2PK script</td>
+<td>Yes, the script holds the key</td>
+<td><code>addresstype.cpp:67-74</code> [R]</td>
+</tr>
+<tr>
+<td>Any collateral whose address received other coins that were spent</td>
+<td>Yes</td>
+<td>[I] ordinary P2PKH</td>
+</tr>
+<tr>
+<td>Payout address = collateral address (allowed for pre-ExtAddr ProTxs: the check runs only when the version is ≥ ExtAddr, <code>providertx.cpp:175</code>, <code>specialtxman.cpp:1646-1649</code>), once rewards there are spent</td>
+<td>Yes</td>
+<td>[R] for the rule, [I] for the practice</td>
+</tr>
+<tr>
+<td>Shared masternode (template collateral)</td>
+<td>There is no collateral key; the share owner keys are public from the join signatures (S1)</td>
+<td>[R]</td>
+</tr>
+<tr>
+<td>Pre-DIP3 masternodes (protocol ≤ 12.x): the <code>mnb</code> broadcast carried the collateral public key</td>
+<td>Yes, in archived P2P traffic only, if the collateral was never moved since</td>
+<td>[I] not in this tree</td>
+</tr>
+</tbody>
+</table></div>
+<p>That 30 of 3,009 have never exposed the collateral key is consistent with this table: the
+hardware-wallet flow is external and always exposes it. I could not reproduce the measurement
+here.</p>
+<h3>3.2 Claim 2 (05:16 to 09:50, 77:28 to 78:48): the destination lock</h3>
+<p><strong>The smallest consensus rule.</strong></p>
+<ol>
+<li><strong>Where it lives:</strong> a new field in <code>CDeterministicMNState</code> (<code>dmnstate.h:34-134</code>), e.g.
+<code>CScript scriptCollateralLock</code>, empty = no lock, with a new state-diff field bit. It lives exactly
+as long as the masternode entry: the entry is removed when the collateral is spent
+(<code>specialtxman.cpp:816-838</code>), which is when the lock has done its job.</li>
+<li><strong>Who sets and changes it:</strong> the <strong>post-quantum owner key</strong> (§3.3), in a new transaction type
+or as a field of the post-quantum ProUpRegTx. Allowed destinations: P2PKH, P2SH or a lane 4
+post-quantum output; never the collateral's own script, a payout script, or the owner or voting
+key's P2PKH (the same reuse rules as <code>IsPayoutListKeySafe</code>, <code>providertx.cpp:166-184</code>).
+Shared masternodes need no lock: <code>ProDisTx</code> already pays only the fixed refund scripts
+(<code>specialtxman.cpp:1872-1894</code>).</li>
+<li><strong>What validation must look up:</strong>
+<ul>
+<li><strong>Mempool:</strong> in <code>MemPoolAccept::PreChecks</code>, next to the shared-collateral covenant
+(<code>validation.cpp:981-991</code>): for each input, <code>GetMNByCollateral(prevout)</code> on the tip list
+(<code>deterministicmns.h:427</code>; <code>MemPoolAccept</code> already holds <code>m_special_tx</code>, <code>validation.cpp:542, 772</code>). If the masternode has a lock, every output must pay <code>scriptCollateralLock</code>, and the
+fee taken from the collateral must stay under a ceiling (use <code>CProDisTx::MAX_FEE</code>'s 0.01 DASH,
+<code>providertx.h:448</code>, as the model). Otherwise reject (<code>bad-collateral-lock-dest</code>).</li>
+<li><strong>Block:</strong> the same test in <code>FinishListForBlock</code>, which already looks up every input of
+every transaction and already rejects a shared collateral spent by anything but a ProDisTx
+(<code>specialtxman.cpp:816-824</code>). Check against the lock as of the previous block's list
+(<code>prevList</code> is in scope there, <code>:804-807</code>), so the mempool and the block agree. Also in block
+assembly next to <code>CheckSharedCollateralSpends</code> (<code>node/miner.cpp:474-475</code>).</li>
+<li><strong>Eviction:</strong> when a block sets or changes a lock, remove mempool spends of that collateral
+that violate it (the pattern of <code>removeProTxSpentCollateralConflicts</code>,
+<code>txmempool.cpp:1095-1113</code>).</li>
+<li><strong>Replacement:</strong> refuse a ProRegTx that names a locked collateral (C4). Without this, a
+collateral-key holder re-registers, <code>ApplyTxToList</code> deletes the entry and its lock
+(<code>:465-470</code>), and spends freely.</li>
+</ul>
+</li>
+<li><strong>Is a heuristic on 1,000 / 4,000 DASH inputs needed (10:30)? No.</strong> <code>GetMNByCollateral</code> is a
+lookup in a persistent hash map, and Core already does it for every input of every block
+transaction (<code>specialtxman.cpp:818</code>) and for every transaction it removes from the mempool on a
+block (<code>txmempool.cpp:1107</code>). Gating it on the amount saves nothing measurable. It would also be
+a second source of truth: the shared collateral is a template script, and amounts are a
+per-type parameter (<code>GetMnType(...).collat_amount</code>).</li>
+</ol>
+<p><strong>At 78:28: &quot;then we don't even need the post-quantum owner key for the two-factor&quot;. Partly
+right, and wrong as the call described it</strong> (a lock &quot;the owner can change&quot;).</p>
+<ul>
+<li>Setting the lock with an ECDSA-signed ProUpRegTx <strong>publishes the owner public key</strong>
+(<code>specialtxman.cpp:1670</code> → recovery at <code>:1215-1221</code>). From then on, anyone who can break that
+key can sign the next change and point the lock at himself, then spend with the (exposed)
+collateral key. <strong>A lock that the ECDSA owner key can change protects nothing against an
+attacker who can break ECDSA.</strong></li>
+<li>If the owner key is already exposed (any earlier ProUpRegTx, owner = voting plus a vote, a
+Platform signature), an attacker can set the lock <strong>first</strong>, to his own address. Then the
+honest owner can move the collateral only to the attacker. That is a hostage, and with the
+collateral key it is a theft.</li>
+<li>What does work without a PQ owner key: a lock <strong>set once by the ECDSA owner key and
+irrevocable by ECDSA afterwards</strong>, for a masternode whose owner key was not exposed before. It
+holds against (a) once mined. Against (b) it can be front-run in the ~2.5 minutes the setting
+transaction sits in the mempool. That is a usable interim step for v25.0. A changeable lock
+needs the PQ owner key, and so does the &quot;2FA&quot; described at 77:28 (ECDSA collateral signature
+plus lattice owner signature).</li>
+</ul>
+<p><strong>What the destination must be.</strong> A key that has never been revealed. A lane 4 post-quantum output
+is safe at rest and at spend. A <strong>fresh P2PKH on the hardware wallet</strong> (an address never used, not
+the collateral's, not a payout) is safe at rest, and is the only option for hardware wallets
+before lane 4 ships. When the coins are later spent from it, the key is in the mempool, which is
+only a problem against (b). A reused or exposed address makes the lock worthless.</p>
+<p><strong>What happens to the masternode's place in the list when the collateral moves under the lock.</strong>
+Spending the collateral removes the masternode (<code>specialtxman.cpp:816-838</code>). A new registration
+gets a new proTxHash and goes to the back of the payment queue (<code>CompareByLastPaid_GetHeight</code>
+uses <code>nRegisteredHeight</code> until first paid, <code>deterministicmns.cpp:134-144</code>). It is not confirmed,
+and so not eligible for quorums, for 15 blocks (<code>chainparams.cpp:189</code>; <code>BeginListForBlock</code>,
+<code>specialtxman.cpp:404-413</code>). On Platform, the owner identity id is the proTxHash
+(<code>platform-impact.md</code> M1), so the masternode gets a new identity [I]. A &quot;collateral migration&quot;
+transaction that spends the old collateral into a new (PQ) collateral and keeps the entry would
+avoid that. It is not needed for v25.0.</p>
+<p>Side effect to accept: anyone with the collateral key can spend it <strong>to the lock destination</strong>,
+which removes the masternode. That is griefing (loss of position), not theft.</p>
+<h3>3.3 Claim 3 (07:00 to 08:10, 79:17 to 80:26): owner and voting keys become lattice keys</h3>
+<p><strong>Is the owner public key public today for a typical masternode?</strong> The state holds a hash160
+(<code>dmnstate.h:58</code>). The owner key <strong>does not sign at registration</strong>: a ProRegTx is signed by the
+collateral key (external) or not at all (internal) (<code>specialtxman.cpp:1442-1465</code>) [R]. The
+owner key first signs at the masternode's <strong>first ProUpRegTx</strong> (a change of operator, voting key
+or payout; <code>specialtxman.cpp:1670</code>, recoverable signature) [R]. It is also public if voting =
+owner and the masternode has voted (<code>providertx_service.cpp:544</code>, <code>governance/vote.cpp:162-183</code>)
+[R], or if it signed on Platform (O2) [I]. So it is hidden for a masternode that never changed
+operator or payout, has a separate voting key and has not used it on Platform. Every masternode
+that changed hosting provider or payout has published it. I cannot count these from here; the
+count is one pass over the chain (all ProUpRegTxs, plus <code>keyIDOwner == keyIDVoting</code> in <code>protx list</code>), and is worth running before deciding the window.</p>
+<p><strong>There is no existing way to change <code>keyIDOwner</code></strong> (§0 point 3). The bootstrap is a new
+mutation.</p>
+<p><strong>The bootstrap, exactly:</strong></p>
+<ol>
+<li>v25 activates at height <code>A</code>. A new transaction (call it <code>ProUpOwnerTx</code>) is valid from <code>A</code>:
+<code>{nVersion, proTxHash, ownerScheme, ownerPubKey (PQ), votingScheme, votingKeyId or votingPubKey, optional scriptCollateralLock, inputsHash, ecdsaOwnerSig, pqOwnerSig}</code>.</li>
+<li>It is valid only if the masternode has <strong>no</strong> PQ owner key yet, and carries <strong>both</strong>
+signatures over the payload: the current ECDSA owner key (authority, checked as <code>CheckHashSig</code>
+today) and the new PQ key (possession; it names the proTxHash, so it cannot be copied onto
+another masternode).</li>
+<li>From the block that mines it: every owner-authorised change of that masternode (ProUpRegTx,
+lock changes) needs the PQ owner signature, and the <strong>ECDSA owner key is ignored at once</strong>. Do
+not wait for v25.1 (80:00 &quot;on the 25.1 activation we would switch it over&quot;): every masternode
+that has bootstrapped would otherwise stay forgeable by ECDSA until then.</li>
+<li>ProRegTx replacement of such a masternode is refused (C4).</li>
+</ol>
+<p><strong>The window in which an attacker can register his own key first:</strong> from <code>A</code> until the honest
+<code>ProUpOwnerTx</code> is mined, for each masternode, <strong>and only for masternodes whose owner key is
+already public</strong> (otherwise he has only a hash160). First mined wins, permanently. Separately,
+for an <strong>external-collateral masternode, the collateral key is public</strong> (§3.1), and <strong>before</strong> the
+honest bootstrap the attacker can also replace the whole masternode by re-registering its
+collateral (C4) with his own owner key, then bootstrap that. Against (a), the race is lost only by
+owners who wait; against (b), every exposed owner key is lost the day the capability appears.
+Mitigations, in order of cost: ship v25.0 early and get exposed owners to bootstrap first; let the
+honest owner's bootstrap also set an irrevocable lock in the same transaction; or add a contest
+rule (a bootstrap becomes final after N blocks, and a second ECDSA-signed bootstrap for the same
+masternode in that time freezes owner authority until resolved by the collateral). The contest
+rule turns theft into a freeze, but costs a delay for everybody. My recommendation is the first
+two only.</p>
+<p><strong>Hardware wallets:</strong> the PQ owner key cannot live on Trezor or Ledger in this time frame [I], so
+the owner key moves to a software wallet (Core, DMT, mobile). The collateral can stay on the
+hardware wallet, protected by the lock.</p>
+<h3>3.4 Claim 4 (26:32 to 30:35, 35:28 to 36:16): three operator keys</h3>
+<p><strong>Who should add the new keys?</strong> The <strong>operator, with its current BLS12-381 key, until the
+v25.1 switch, and the owner as override</strong>. That is lane 1's rule for BLS24-509 (<code>auth</code> 0 / 1 / 2).
+Reasons:</p>
+<ul>
+<li>The operator knows the new secrets; hosting providers and dashmate run large numbers of
+masternodes and can register for all of them in one rollout. Most owner keys are cold, and many
+owners would have to act twice.</li>
+<li>The operator key is public from registration (P1), so an operator bootstrap can be raced by
+(b) and, per targeted masternode, by (a). An owner bootstrap is no better, because many owner
+keys are public too (§3.3), and an attacker with the owner key can already replace the operator
+outright (O1). The difference: a forged operator bootstrap can be undone by an owner who holds a
+PQ owner key (ProUpRegTx appointing a new operator clears the new keys, as lane 1 does). <strong>That
+requires relaxing lane 1's switch rule <code>bad-protx-bls24-operator-bound</code> for masternodes whose
+owner key is post-quantum</strong>; it exists only because the owner key is secp256k1.</li>
+</ul>
+<p><strong>Lane 1's <code>ProUpBls24Tx</code></strong> (type 17, <code>dip-bls-larger-curve.md</code> &quot;Operator keys&quot;): fields
+<code>nVersion</code> 2, <code>proTxHash</code> 32, <code>auth</code> 1 (0 operator BLS12-381, 1 the BLS24-509 key it replaces, 2
+owner), <code>pubKeyOperatorBls24</code> 256, <code>possession</code> 64 (PoP naming the masternode and network),
+<code>inputsHash</code> 32, <code>vchSig</code> 97, 64 or 65. Payload 484 / 452 / 453 bytes. The key is unique in the
+list, cleared by ProUpRevTx and by an operator change, and kept out of the simplified list.</p>
+<p><strong>Can one transaction carry both new keys? Yes</strong>, if the lattice key is appended with its own
+proof of possession (a signature by the new key over the payload). Payload with BLS12-381
+authorisation:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>ML-DSA-44</th>
+<th>ML-DSA-65</th>
+<th>ML-DSA-87</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ProUpBls24Tx</code> + scheme byte + compact size + lattice key + lattice PoP</td>
+<td>484 + 4 + 1,312 + 2,420 = <strong>4,220</strong></td>
+<td>484 + 4 + 1,952 + 3,309 = <strong>5,749</strong></td>
+<td>484 + 4 + 2,592 + 4,627 = <strong>7,707</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>All are under <code>MAX_TX_EXTRA_PAYLOAD</code> = 10,000. If lane 3's attestation key were a <strong>third, separate</strong>
+key in the same transaction, it would not fit (lane 3's own ProUpAttTx alone is 5,440 bytes and
+has its own 33,000 limit). <strong>Recommendation: the operator's lattice key and lane 3's ML-DSA
+attestation key should be one key.</strong> Both are a per-masternode, operator-held ML-DSA key on
+chain, and lane 3 already has the slot, the PoP, the key-id list entry and the fetch messages.</p>
+<p>The PoP for the lattice key is not about rogue keys (ML-DSA signatures are not aggregated) but
+about <strong>uniqueness</strong>: without it anyone can copy a pending key onto his own masternode and block
+it.</p>
+<p><strong>Sizes of a masternode state entry</strong> (<code>CDeterministicMN</code> + <code>CDeterministicMNState</code>, computed from
+<code>deterministicmns.h:82-90</code> and <code>dmnstate.h:102-134</code>): today about 80 B (proTxHash, internal id,
+collateral, reward, type) + about 270 B of state (seven int32, reason, two 32-byte hashes, two
+hash160, the 48-byte BLS key, one-entry netInfo of about 25 B, one P2PKH payout of 29 B, share
+and penalty fields, <code>platformNodeID</code>) ≈ <strong>350 B</strong>, so ≈ 1.05 MB for 3,000. Adding BLS24-509 (256 B,
+lane 1) and the post-quantum keys (key + 2-3 bytes of compact size):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Keys held in the state</th>
+<th>ML-DSA-44</th>
+<th>ML-DSA-65</th>
+<th>ML-DSA-87</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1: full owner, voting and operator keys</td>
+<td>350 + 3×1,314 + 256 = 4,548 B → <strong>13.6 MB</strong></td>
+<td>350 + 3×1,955 + 256 = 6,471 B → <strong>19.4 MB</strong></td>
+<td>350 + 3×2,595 + 256 = 8,391 B → <strong>25.2 MB</strong></td>
+</tr>
+<tr>
+<td>S2: full voting and operator keys, owner as a 33-byte id (recommended)</td>
+<td>3,267 B → <strong>9.8 MB</strong></td>
+<td>4,549 B → <strong>13.6 MB</strong></td>
+<td>5,829 B → <strong>17.5 MB</strong></td>
+</tr>
+<tr>
+<td>S3: all three as 33-byte ids, keys revealed in each transaction</td>
+<td>705 B → <strong>2.1 MB</strong></td>
+<td>same</td>
+<td>same</td>
+</tr>
+</tbody>
+</table></div>
+<p>Mixed levels as floated in the call (owner 87, voting 44, operator 65), S1: 350 + 2,595 + 1,314 +
+1,955 + 256 = 6,470 B → 19.4 MB. A full list is written to disk every 576 blocks, so S2 at
+ML-DSA-65 adds about 13.6 MB a day, about 5 GB a year, against about 0.4 GB a year today [I: no
+pruning of snapshots found]. Every node needs the operator key whole (it verifies MNAUTH, lane 3
+attestations and operator transactions) and the voting key whole (it verifies every vote, A3).
+The owner key signs rarely, so a hash plus the key in the transaction is cheaper. The UTXO-snapshot
+evo section carries the same list and grows the same way.</p>
+<h3>3.5 Claim 5 (79:25 to 79:40): &quot;proof of service start kicking them out&quot;</h3>
+<p><strong>False as a mechanism; the intent needs a consensus rule at a height.</strong></p>
+<ul>
+<li>PoSe punishes only <strong>members of a quorum</strong> whose bit is clear in a final commitment
+(<code>specialtxman.cpp:364-378</code>). With lane 1, a masternode without a BLS24-509 key <strong>is not a member
+of any BLS24-509 quorum</strong>, so it is never scored. Masternodes without the new keys are exactly
+the ones PoSe cannot reach.</li>
+<li>A PoSe ban is undone by a ProUpServTx signed with the <strong>BLS12-381</strong> operator key
+(<code>specialtxman.cpp:570-580</code>), so a non-upgraded operator revives itself.</li>
+<li>PoSe rests on BLS quorum signatures, which the break forges (K1, and lane 4 stops PoSe at its
+retirement for this reason).</li>
+</ul>
+<p><strong>What fits:</strong> a deadline height <code>D</code> (in v25.0, set far enough out). In <code>BeginListForBlock</code>
+(<code>specialtxman.cpp:390-421</code>) at height <code>D</code>, <code>BanIfNotBanned</code> every entry that lacks the required
+keys (PQ owner key, PQ voting key, operator lattice key, BLS24-509 key: whichever are required).
+Add the same requirement to the revival condition at <code>:573-574</code>, and refuse registrations without
+them after <code>D</code>. This is deterministic, needs no signature and no quorum, and uses the ban flag
+that every consumer already respects:</p>
+<ul>
+<li><strong>Payments:</strong> banned masternodes are skipped (<code>GetMNPayee</code> iterates <code>onlyValid</code>,
+<code>deterministicmns.cpp:187-191</code>). On revival they go to the back of the queue
+(<code>nPoSeRevivedHeight</code>, <code>:134-144</code>), which is a fair penalty for being late.</li>
+<li><strong>Quorum selection:</strong> only valid masternodes are selected [R for <code>IsMNValid</code>,
+<code>deterministicmns.cpp:60-67</code>; I for every selection path]. Check the minimum: Platform's
+<code>LLMQ_100_67</code> needs 100 valid Evo masternodes; if fewer than 100 Evo masternodes upgrade by <code>D</code>,
+Platform's quorum cannot form [I].</li>
+<li><strong>Light clients</strong> see <code>isValid = false</code> in the simplified entry, as for any ban.</li>
+<li>It also gives lanes 1 and 2 the fallback their switch lacks (DECISION.md item 3: &quot;a fallback
+height ... with PoSe pressure on masternodes without a key; neither is built&quot;).</li>
+</ul>
+<h3>3.6 Claim 6 (37:55 to 39:10): light clients must download every key</h3>
+<p><strong>True if keys go into the simplified entry; avoidable.</strong> Today's entry is about 150 B (lane 3
+measured 0.45 MB for 3,000). Light clients use the entry for quorum membership (<code>proRegTxHash</code>,
+<code>confirmedHash</code>, <code>isValid</code>) and the operator key [I: quorum checks in light clients not traced
+here]. <strong>They need no owner key</strong> (it is not in the entry today, <code>simplifiedmns.h:29-50</code>), no
+BLS24-509 key (lane 1 keeps it out), and no voting key unless they check governance votes. A
+<code>mnlistdiff</code> from genesis for 3,000 masternodes, without the quorum commitments (unchanged here):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>What goes into each entry</th>
+<th>ML-DSA-44</th>
+<th>ML-DSA-65</th>
+<th>ML-DSA-87</th>
+<th>Over 3 MiB above</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nothing new (only lane 3's ids, two 41-byte slots)</td>
+<td>0.70 MB</td>
+<td>0.70 MB</td>
+<td>0.70 MB</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Operator lattice key as a 33-byte id, voting id 33 instead of 20</td>
+<td>150 + 46 = 196 B → 0.59 MB; with lane 3 = same key: 0.74 MB</td>
+<td>same</td>
+<td>same</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Full operator lattice key</strong></td>
+<td>1,464 B → <strong>4.39 MB</strong></td>
+<td>2,105 B → <strong>6.32 MB</strong></td>
+<td>2,745 B → <strong>8.24 MB</strong></td>
+<td>2,148 / 1,494 / 1,146 masternodes</td>
+</tr>
+<tr>
+<td>Full operator and voting keys</td>
+<td>2,758 B → 8.27 MB</td>
+<td>4,040 B → 12.1 MB</td>
+<td>5,320 B → 16.0 MB</td>
+<td>1,140 / 778 / 591</td>
+</tr>
+</tbody>
+</table></div>
+<p>A <code>qrinfo</code> from genesis on the efficient path is about one full list plus five small diffs (one
+cycle's changed entries each), so it is about the full list: the same verdicts. On the legacy path
+(peers below <code>EFFICIENT_QRINFO_VERSION</code>, each diff from the last client base,
+<code>llmq/snapshot.cpp:141</code>), it is up to six full lists. With full keys that is 26 to 96 MB, far over
+the limit.</p>
+<p><strong>Is lane 3's 41-byte id reusable?</strong> The pattern is (a list entry that names a key by
+<code>SHA256d(scheme || len || key)</code>, <code>getattkeys</code>/<code>attkeys</code> to fetch it, and a client that checks the
+hash). The record itself is <code>scheme || startHeight || keyId || sinceHeight</code>; <code>startHeight</code> exists
+for XMSS, so an ML-DSA slot needs only 33 or 37 bytes. The cheapest answer is not to reuse it but
+to <strong>make the operator lattice key the same key as lane 3's ML-DSA attestation key</strong>: then
+nothing new is in the entry at all. Lane 3's review notes that an old client parses a keyed diff
+silently and wrongly, without a protocol-version bump (DECISION.md, lane 3 round 4); any new
+field needs that bump.</p>
+<h2>4. Things nobody has listed</h2>
+<ol>
+<li><strong>ProRegTx replacement by the collateral key</strong> (C4). It makes the collateral key the master
+key of every external masternode and voids a PQ owner key, a lock and a BLS24-509 key unless
+v25 refuses it for such masternodes. Lane 1 also does not mention it.</li>
+<li><strong>The owner key cannot be rotated at all</strong> (<code>keyIDOwner</code> is written only at registration,
+<code>providertx_service.cpp:543</code>, <code>dmnstate.h:83-98</code>) [R]. Today an owner whose key leaked has to
+re-register. This is why the bootstrap is a new transaction type, not a field.</li>
+<li><strong>Owner = voting by default</strong> (<code>providertx_service.cpp:544</code>), and <strong>mandatory before DIP3
+enforcement</strong> (<code>specialtxman.cpp:1430-1434</code>). Masternodes from that era that never changed
+voting key have published their owner key with their first vote.</li>
+<li><strong>Payout = collateral was allowed before ExtAddr</strong> (<code>providertx.cpp:175</code>;
+<code>specialtxman.cpp:1646-1649</code>). Such masternodes expose the collateral key when spending
+rewards. The update path still permits it for old-version updates.</li>
+<li><strong>Fees from the payout address by default</strong> (<code>rpc/evo.cpp:105-109</code>, <code>providertx_service.cpp:562, 1076</code>): registration itself exposes the payout key.</li>
+<li><strong>Shared masternodes publish every share owner key at registration</strong> (join signatures, S1) and
+cannot change them; but their collateral is <strong>already destination-locked</strong> (S4), which is the
+precedent for §3.2: the template output, <code>CheckSharedCollateralSpends</code> in the mempool and in
+<code>ConnectBlock</code>, and the <code>FinishListForBlock</code> check.</li>
+<li><strong>MNAUTH feeds PoSe.</strong> A forged MNAUTH makes an honest member's connection drop and marks it
+<code>badConnection</code> in the DKG (P4); <code>PLATFORMBAN</code>, verified with the Platform quorum key, does the
+same for Evo masternodes (K2). Both are ways to PoSe-ban honest masternodes without forging a
+commitment.</li>
+<li><strong>Operator keys are encryption keys too</strong> (BLS-IES decryption of DKG shares,
+<code>active/masternode.cpp:280-283</code>): record now, break later applies to every recorded DKG (for A2).</li>
+<li><strong>No proof of possession for BLS12-381 operator keys</strong> (<code>specialtxman.cpp:1414-1416</code>), relevant
+to aggregated member signatures (for A2).</li>
+<li><strong>Platform derives masternode identity keys from owner, voting and payout key hashes</strong>
+(<code>platform-impact.md</code> M1, M2) [I], so signatures on Platform expose them. Platform also parses
+<code>ownerAddress</code>/<code>votingAddress</code> as 20-byte addresses and fails on anything else (M3) [I]: new PQ
+key ids must go into <strong>new</strong> JSON fields of <code>protx info</code>/<code>list</code>/<code>listdiff</code>, never into the
+existing ones.</li>
+<li><strong><code>platformNodeID</code> is never verified by Core</strong> (N1); whatever Platform does about Ed25519 is
+Platform's change, and Core's field may stay a 160-bit hash.</li>
+<li><strong>Daily list snapshots grow with every key in the state</strong> (§3.4), and so does the AssumeUTXO
+evo section.</li>
+<li><strong>Lane 4's retirement freezes owner updates for ever</strong> because the owner key is ECDSA. With
+§3.3 done, owner updates signed by the PQ key can stay valid after a retirement, which removes
+lane 4's &quot;frozen set&quot; cost for masternodes that migrated.</li>
+<li><strong>The mempool and the block must judge a lock by the same list</strong> (previous block). The
+shared-collateral rule had to solve the same ordering question (<code>specialtxman.cpp:1950-1960</code>
+comment).</li>
+</ol>
+<h2>5. What cannot be made quantum safe by 15 March 2027, and the honest fallback</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Why not</th>
+<th>Fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Owner keys on hardware wallets</td>
+<td>No ML-DSA on Trezor or Ledger in this time frame [I]</td>
+<td>PQ owner key in a software wallet; the collateral stays on the hardware wallet behind a lock to a fresh P2PKH there; move it to a PQ output when lane 4 and wallets support it. <strong>Say so to owners.</strong></td>
+</tr>
+<tr>
+<td>Masternodes whose owners do not act by the deadline (lost keys, absent owners; mainnet lost 29% of registrations in a year, DECISION.md)</td>
+<td>No authority exists that can migrate them</td>
+<td>Ban at <code>D</code> (§3.5). Their <strong>exposed</strong> collaterals (all external ones) are stealable after a break: only lane 4's retirement (freezing ECDSA-only spends) protects them, with its costs. <strong>Accept and state the risk.</strong></td>
+</tr>
+<tr>
+<td>Owner keys already exposed and racing a capable attacker during the bootstrap window</td>
+<td>First-mined wins (§3.3)</td>
+<td>Ship early; exposed owners first; one-shot lock in the same transaction. Against a minutes-attacker, nothing saves an exposed owner key.</td>
+</tr>
+<tr>
+<td>Shared masternode share keys</td>
+<td>Not designed yet; up to 8 signatures per transaction</td>
+<td>Principal safe through the refund-script lock; accept that reward redirection (S2) stays possible until v25.1 or later.</td>
+</tr>
+<tr>
+<td>PoSe, MNAUTH and Platform bans on BLS</td>
+<td>Depend on lanes 1 and 3 and A2</td>
+<td>At a break, stop counting BLS commitments against masternodes (lane 4's rule), and accept quorum decay.</td>
+</tr>
+<tr>
+<td>Payout scripts</td>
+<td>Need a Platform release first (lane 4)</td>
+<td>Rewards keep landing on P2PKH; owners should spend them often, from fresh addresses, until lane 4 opens PQ payouts.</td>
+</tr>
+<tr>
+<td>Light clients with full PQ keys</td>
+<td>3 MiB limit</td>
+<td>Do not put keys in the entry; ids only (§3.6).</td>
+</tr>
+</tbody>
+</table></div>
+<h2>6. Open questions for Pasta</h2>
+<ol>
+<li><strong>Refuse ProRegTx replacement of a masternode that has a PQ owner key or a lock?</strong>
+Recommendation: <strong>yes</strong>, from v25.0 activation. Without it §3.2 and §3.3 protect nothing for
+external collaterals.</li>
+<li><strong>Lock authority: PQ owner key only, or also a one-shot ECDSA lock?</strong> Recommendation: both. A
+one-shot, irrevocable ECDSA lock in v25.0 (also settable inside the owner bootstrap); changes
+only with the PQ owner key. Do not let the ECDSA key change a lock, ever.</li>
+<li><strong>When does the ECDSA owner key die for a masternode that has bootstrapped?</strong> Recommendation:
+in the block that mines its bootstrap, not at v25.1.</li>
+<li><strong>ML-DSA levels.</strong> Recommendation: ML-DSA-65 for all three (owner, voting, operator); every
+transaction fits under 10,000 bytes, and 65 is what Platform and lane 3 use. Store the owner key
+as a 33-byte id and reveal it in transactions; store voting and operator keys whole (§3.4 S2:
+13.6 MB per full list at 3,000 masternodes).</li>
+<li><strong>Operator lattice key = lane 3 attestation key?</strong> Recommendation: <strong>yes</strong>. It is one slot, one
+PoP, one list id, and the combined operator transaction fits.</li>
+<li><strong>Who adds the operator keys?</strong> Recommendation: the operator with its BLS12-381 key until the
+v25.1 switch, owner override with the PQ owner key; and relax lane 1's
+<code>bad-protx-bls24-operator-bound</code> for masternodes with a PQ owner key.</li>
+<li><strong>Deadline mechanism.</strong> Recommendation: a consensus ban at height <code>D</code> plus a revival condition
+(§3.5), not PoSe. Decide <code>D</code> and which keys are required; check the Evo masternode count
+against <code>LLMQ_100_67</code>'s 100 first.</li>
+<li><strong>Shared masternodes in v25.0 or later?</strong> Recommendation: later (v25.1); their principal is
+already destination-locked.</li>
+<li><strong>Run the exposure count first:</strong> how many masternodes have ever had a ProUpRegTx, how many
+have owner = voting, how many have payout = collateral. It decides how dangerous the bootstrap
+window is. It is one script over the chain and <code>protx list</code>.</li>
+</ol>
+
+</main></body></html>

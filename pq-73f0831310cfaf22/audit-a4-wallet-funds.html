@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Audit A4: funds, wallet, hardware wallets, transport</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+nav{font-size:14px;margin-bottom:18px}
+a{color:var(--acc)}
+h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
+h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.4em 0 .4em}
+code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;font-size:14px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
+.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
+ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+</style>
+</head><body><main>
+<nav><a href="./">All documents</a></nav>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<h1>Audit A4: funds, scripts, the wallet, hardware wallets, transport, trust anchors and limits</h1>
+<p>Reading audit of Dash Core develop at <code>342df2f4418</code> (worktree <code>t3-568abde5-13389f6ec7c18d24</code>), 4 December 2026.
+No build and no tests were run. Every code statement carries a <code>file:line</code> in that tree.</p>
+<p>Marks used:</p>
+<ul>
+<li><strong>[traced]</strong>: read in the code at the cited lines.</li>
+<li><strong>[inferred]</strong>: follows from the cited code by reasoning; not exercised.</li>
+<li><strong>[not verified here]</strong>: comes from outside this tree (vendor firmware, third-party wallets, standards, my own knowledge). Treat as a lead to check, not as a fact.</li>
+</ul>
+<p>&quot;DL attacker&quot; means someone who can compute secp256k1 (and BLS12-381) discrete logarithms. (a) has days per key, (b) has minutes per key, (c) records now and breaks later.</p>
+<h2>0. Summary of what matters most</h2>
+<ol>
+<li><strong>An encrypted wallet file is not protected against a DL attacker, and lane 4's post-quantum keys inherit that.</strong> A descriptor wallet stores the BIP32 <strong>master public key and chain code in clear</strong>: the descriptor string is <code>pkh(&lt;master xpub&gt;/44h/5h/0h/0/*)</code> (<code>src/wallet/scriptpubkeyman.cpp:2557-2566</code>), serialised with <code>descriptor-&gt;ToString()</code> (<code>src/wallet/walletutil.h:104</code>), and the encrypted-key record is keyed by the plain master pubkey (<code>src/wallet/walletdb.cpp:290-292</code>). With a DL break, master pubkey + chain code gives the master private key, and from it every hardened branch. Lane 4 derives its post-quantum secrets from <code>m/9'/coin'/64'/0'</code> by BIP32 hardened derivation (DIP §&quot;Keys from the seed&quot;), so <strong>a stolen or backed-up wallet file (Dash keeps 10 automatic backups, <code>src/wallet/wallet.h:121</code>) gives a DL attacker the post-quantum keys too.</strong> The fix is small and must happen before any post-quantum address is handed out on mainnet: derive the post-quantum root from the BIP39 seed (which the master key does not reveal), not from the BIP32 tree. [inferred from traced code]</li>
+<li><strong>Claim 1 is only true for one of the two registration paths.</strong> A collateral registered externally (<code>protx register_prepare</code> → hardware wallet <code>signmessage</code> → <code>register_submit</code>, <code>src/rpc/evo.cpp:717-744</code>) puts a 65-byte recoverable compact signature by the collateral key into the ProRegTx (<code>src/evo/specialtxman.cpp:1331-1346</code>, <code>1442-1447</code>, verified by public-key recovery at <code>src/messagesigner.cpp:91-97</code>). <strong>The collateral's public key is on chain from registration.</strong> Only <code>register_fund</code> (collateral created inside the ProRegTx, <code>vchSig</code> must be empty, <code>specialtxman.cpp:1448-1452</code>) keeps it a never-signed key hash. Hardware-wallet tools (DMT) use the external path [not verified here], so most hardware-wallet collaterals are likely exposed today. Measure it (§6).</li>
+<li><strong>Witness section (claim 2):</strong> Core already skips script and special-transaction signature checks below <code>assumevalid</code> (<code>src/validation.cpp:2701-2727</code>, passed on as <code>check_sigs</code> at <code>2822-2823</code> → <code>src/evo/specialtxman.cpp:1020</code>), and pruning deletes whole block files, signatures included (<code>src/init.cpp:654</code>). <strong>Masternodes may not prune</strong> (<code>src/init.cpp:1417</code>). A witness section adds a fee discount, blocks that can be served and stored without signatures, and txid stability; it does not by itself make anyone drop signatures. A 4 MB witness cap (PLAN §4.2) <strong>does not fit the 3 MiB P2P message limit</strong> (<code>src/net.h:83</code>): a full block would be about 6 MB.</li>
+<li><strong>Fees (claim 3):</strong> at 100 duff/B a 1-in-2-out post-quantum payment costs 0.0039 DASH (ML-DSA-44) to 0.0080 DASH (SLH-DSA) against 0.00023 for P2PKH; with a ¼-weight witness 0.0011 to 0.0021. At an assumed USD 50/DASH, which reproduces the call's &quot;one cent&quot;, ML-DSA-44 goes from 19 cents to <strong>5 cents with a witness</strong>, not to one cent. Only first-use SHRINCS with a witness (1.5 cents) or the coin-age rate gets there.</li>
+<li><strong>ML-DSA-44 cannot be added to lane 4 as &quot;just another key type&quot;</strong>: lane 4 limits elements pushed by the leaf script itself to 520 bytes (DIP §&quot;Leaf scripts&quot;), and an ML-DSA-44 key is 1,312 bytes. It needs a new leaf version (a soft fork under lane 4's rule that unknown leaf versions succeed) or a key-from-stack form. Medium work (one to two weeks).</li>
+<li><strong>Masternode payout, pool and superblock addresses are the largest reused-address class.</strong> Payouts recur to one script about weekly per masternode; once an owner spends one, every later payout sits behind a public key. Lane 4 allows post-quantum payouts only from <code>PQMasternodePayoutHeight</code>, which waits on a Platform release. That Platform release is a v25.0 dependency.</li>
+<li><strong><code>MAX_TX_EXTRA_PAYLOAD</code> = 10,000 bytes</strong> (<code>src/consensus/consensus.h:22</code>) is exceeded by a ProTx that carries three ML-DSA keys with proofs of possession (about 16 kB with ML-DSA-65). A1 should size the v25.0 ProTx against it.</li>
+<li><strong>BIP324 is confidentiality only</strong>: one ephemeral key per connection (<code>src/net.cpp:1127</code>), no authentication, the session id is only for manual comparison (<code>src/rpc/net.cpp:306</code>). A DL attacker gains passive decryption of recorded v2 traffic. The one sensitive content is CoinJoin's <code>dsi</code> entries, which pair a client's inputs with its outputs (<code>src/coinjoin/coinjoin.h:190-211</code>). A hybrid ML-KEM exchange adds about 2.3 kB per connection. It does not matter by March.</li>
+<li><strong>DashPay</strong>: the wallet now derives DIP-15 friendship xpubs whose identity-id steps are non-hardened (<code>src/wallet/platformkeys.h:97-100</code>) and exposes ECDH on secp256k1 for contact-request encryption (<code>src/wallet/wallet.cpp:4527-4543</code>). Recorded contact requests decrypt under DL, which gives the contact graph, the payment linkage and every receiving public key. Platform's problem, but it lives in Core's wallet now.
+<em>[One item unrelated to quantum exposure is withheld from this shared copy.]</em></li>
+</ol>
+<h2>1. What lane 4 covers in this area, and what it leaves</h2>
+<p>Read from <code>dips/dip-pq-outputs-tripwire.md</code> and <code>DECISION.md</code>; not re-reviewed.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Lane 4 covers</th>
+<th>Lane 4 leaves open (and where this audit picks it up)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New output <code>OP_2 &lt;32-byte root&gt;</code>, Merkle tree of leaf scripts, typed keys (SHRINCS <code>0x01</code>, ECDSA <code>0x02/0x03</code>, SLH-DSA <code>0x10</code>), new tagged sighash committing to amounts, scripts and payload</td>
+<td>ML-DSA is not a type. Adding it needs more than a type byte, because leaf-script pushes are capped at 520 bytes (§3, claim 4)</td>
+</tr>
+<tr>
+<td>Element ≤ 8,000 B, <code>scriptSig</code> ≤ 100,000 B for its type, relay ≤ 25,000; validation budget</td>
+<td>No witness: spending data in <code>scriptSig</code> at full weight (claim 2 and 3, PLAN §4)</td>
+</tr>
+<tr>
+<td>Tripwire, miner lockdown, retirement of ECDSA-only spends</td>
+<td>Coins never moved: P2PK, bare multisig, lost coins (§4)</td>
+</tr>
+<tr>
+<td>Wallet (descriptor, private keys only), <code>pqgetnewaddress</code>, PSBT finalisation by the wallet only</td>
+<td><strong>Derivation root under BIP32 master whose public key is in the wallet file</strong> (row W6). Legacy wallets, watch-only, external signers, PSBT fields for post-quantum partial signatures, hardware wallets: &quot;not implemented or tested&quot;</td>
+</tr>
+<tr>
+<td>Owner and operator payouts, collateral and proposal payees may be post-quantum (payouts gated by <code>PQMasternodePayoutHeight</code>, waits on Platform)</td>
+<td>The height and the Platform release are not scheduled (row F8)</td>
+</tr>
+<tr>
+<td>Asset lock credit outputs unchanged (P2PKH), asset unlock refused after retirement</td>
+<td>Post-quantum credit outputs need a payload version and Platform signature support (row F11)</td>
+</tr>
+<tr>
+<td>Lists <code>signmessage</code>, BIP324, sporks, CoinJoin as unprotected</td>
+<td>No changes to them (rows W4, T1, CoinJoin in A3)</td>
+</tr>
+<tr>
+<td>Mining: creating legacy outputs stays valid</td>
+<td>Pool software and <code>getblocktemplate</code> consumers must learn the new address format (row F7)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>2. Inventory</h2>
+<p>Common facts used in the rows:</p>
+<ul>
+<li>Legacy signature hash: whole transaction re-serialised per input, other inputs' <code>scriptSig</code> blanked, extra payload included, no input amounts (<code>src/script/interpreter.cpp:1385-1403</code>, <code>1434</code>, <code>1508-1527</code>). [traced]</li>
+<li><code>OP_CHECKSIG</code> verification: <code>src/script/interpreter.cpp:1023</code>, <code>1564-1584</code>. Signing: <code>src/script/sign.cpp:36</code> (<code>CreateSig</code>), solver cases <code>sign.cpp:127-154</code>. [traced]</li>
+<li>InstantSend: a transaction conflicting with a locked one is refused (<code>src/validation.cpp:871</code>, <code>tx-txlock-conflict</code>); a block with one conflicts with the ChainLock rules (<code>validation.cpp:2965</code>). Locks are BLS-signed by quorums (A2), so they shorten the mempool window only while BLS12-381 is not broken.</li>
+<li>Mainnet rate for daily numbers: 0.1307 tx/s at block 2,563,000 (<code>src/kernel/chainparams.cpp:369-374</code>), about <strong>11,290 transactions per day</strong>.</li>
+<li>Sizes per input: P2PKH 148 B; lane 4 measured SHRINCS first use 649, stateless 5,878, SLH-DSA 7,941; ML-DSA computed by me for a lane-4-style single leaf with the key pushed in the leaf: ML-DSA-44 3,789, ML-DSA-65 5,318, ML-DSA-87 7,276 (arithmetic in §3, claim 3).</li>
+</ul>
+<h3>2.1 Funds and scripts</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Use</th>
+<th>Where (produced / verified / carrier)</th>
+<th>Primitive, key, holder</th>
+<th>Exposure today</th>
+<th>What a DL attacker gains</th>
+<th>Change needed</th>
+<th>Cost</th>
+<th>Fork?</th>
+<th>Dependencies</th>
+<th>When, work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td><strong>P2PKH spend</strong> (almost all coins)</td>
+<td>Template <code>src/script/script.cpp:206</code>; signed <code>sign.cpp:131</code>; verified <code>interpreter.cpp:1023</code>; tx input <code>scriptSig</code></td>
+<td>ECDSA secp256k1, user key behind <code>HASH160</code>; user wallet, hardware wallet, exchange</td>
+<td>Key hash until the first spend from that address; then the public key is in the <code>scriptSig</code> for good. Exposed now: every address that has ever been spent from and still holds or receives coins (reuse)</td>
+<td>(a) Every UTXO at an exposed address. (b) Also races fresh spends: needs a key before the InstantSend lock (seconds) or, with forged BLS, before the block. (c) n/a</td>
+<td>Move to a post-quantum output (lane 4). Interim: wallets stop reusing addresses (already the default for change, <code>scriptpubkeyman.cpp:2565</code>)</td>
+<td>Per input 148 → 649 / 3,789 / 5,878 / 7,941 B (SHRINCS first use / ML-DSA-44 / SHRINCS stateless / SLH-DSA). All 11,290 tx/day as 1-in-2-out ML-DSA-44: 43.9 MB/day against about 2.6 MB/day of P2PKH</td>
+<td>Hard fork (lane 4)</td>
+<td>Lane 4; witness decision (claim 2); wallets, mobile, hardware</td>
+<td>v25.0 (users need the window); large, in lane 4</td>
+</tr>
+<tr>
+<td>F2</td>
+<td><strong>P2PK outputs</strong></td>
+<td>Solver <code>src/script/solver.h:21</code>; signed <code>sign.cpp:127</code>; standard to create (<code>src/policy/policy.cpp:57-70</code>)</td>
+<td>ECDSA, public key in the <code>scriptPubKey</code></td>
+<td><strong>Public from creation.</strong> Early coinbases and any P2PK collateral (allowed: <code>ExtractLegacyDestination</code>, comment at <code>specialtxman.cpp:1341</code>)</td>
+<td>(a) Steal at leisure. No mempool race needed</td>
+<td>Cannot be fixed for unmoved coins. Policy: make new P2PK outputs non-standard (small)</td>
+<td>Policy edit</td>
+<td>Policy only</td>
+<td>None</td>
+<td>v25.0 policy; days. The coins: §4</td>
+</tr>
+<tr>
+<td>F3</td>
+<td><strong>Bare multisig</strong></td>
+<td>Solver <code>solver.h:24</code>; standard up to 3 keys (<code>policy.cpp:59-66</code>), permitted by default (<code>src/policy/policy.h:39</code>, <code>DEFAULT_PERMIT_BAREMULTISIG{true}</code>, checked <code>policy.cpp:136-137</code>)</td>
+<td>ECDSA, all public keys in the output</td>
+<td>Public from creation</td>
+<td>(a) Any m of n keys computed → spend</td>
+<td>Default <code>-permitbaremultisig=0</code> (one constant)</td>
+<td>None</td>
+<td>Policy only</td>
+<td>None</td>
+<td>v25.0; days</td>
+</tr>
+<tr>
+<td>F4</td>
+<td><strong>P2SH</strong> (multisig, timelocks, escrow)</td>
+<td><code>script.cpp:217</code>; sigops of redeem script <code>policy.cpp:190-198</code> (<code>MAX_P2SH_SIGOPS</code> 15)</td>
+<td>ECDSA inside a redeem script behind a <strong>160-bit</strong> <code>HASH160</code></td>
+<td>Keys hidden until spend; then the redeem script and keys are public. <strong>160-bit collision resistance is relied on when parties who distrust each other build the script together</strong> (classical collision about 2^80; quantum collision search gives no practical gain [not verified here])</td>
+<td>Same as F1 per key. Collision risk is classical and old</td>
+<td>Post-quantum leaves (lane 4, 256-bit root). No change to P2SH</td>
+<td>—</td>
+<td>—</td>
+<td>Lane 4</td>
+<td>Can wait</td>
+</tr>
+<tr>
+<td>F6</td>
+<td><strong>Legacy signature hash</strong> for every ECDSA input</td>
+<td><code>interpreter.cpp:1508-1527</code></td>
+<td>SHA-256d over the re-serialised tx</td>
+<td>Not a key</td>
+<td>Nothing quantum. Matters for hardware wallets: no amounts are signed, so a device must stream every previous transaction</td>
+<td>Lane 4's new sighash fixes it for its outputs</td>
+<td>—</td>
+<td>—</td>
+<td>Hardware firmware</td>
+<td>With lane 4</td>
+</tr>
+<tr>
+<td>F7</td>
+<td><strong>Coinbase outputs</strong> (miners, pools)</td>
+<td><code>src/node/miner.cpp:316</code>; <code>getblocktemplate</code> payees <code>src/rpc/mining.cpp:1006-1032</code>; maturity <code>consensus.h:24</code> (100 blocks)</td>
+<td>ECDSA P2PKH of the pool</td>
+<td>Pools pay coinbases to one address and spend from it, so the key is public [inferred; not measured]</td>
+<td>(a) Each coinbase can be swept the moment it matures, about 4 h 10 min after it is mined; the pool races an attacker with the key already in hand. (b) Same</td>
+<td>Pools pay coinbases to post-quantum outputs; pool software parses the 52-character address</td>
+<td>Coinbase output 34 → 43 B</td>
+<td>None in Core beyond lane 4</td>
+<td>Lane 4; pool software (stratum, coinbase builders)</td>
+<td>v25.0 announce; days for Core, outside work for pools</td>
+</tr>
+<tr>
+<td>F8</td>
+<td><strong>Masternode payouts</strong> (owner and operator payout scripts)</td>
+<td>Payees in the template <code>src/rpc/mining.cpp:1000-1013</code>; scripts registered in ProRegTx / ProUpRegTx / ProUpServTx (A1)</td>
+<td>ECDSA P2PKH (or P2SH) of the owner</td>
+<td><strong>Reused by design:</strong> about one payout a week per masternode to the same script. One spend from it publishes the key; every later payout is then exposed. Payout = collateral address is still allowed for ProTx versions before ExtAddr (<code>src/evo/providertx.cpp:175-182</code>), which ties the collateral to the same key</td>
+<td>(a) Steal accumulated and future rewards; if payout = collateral, steal the collateral at its next spend or at once if already exposed</td>
+<td>Lane 4's post-quantum payout scripts, which wait for <code>PQMasternodePayoutHeight</code> and a Platform release that parses non-key-hash payouts (DIP §&quot;Masternodes&quot;, §&quot;Platform impact&quot;)</td>
+<td>ProUpRegTx per owner (A1); payout output +9 B × 576 blocks = 5 kB/day</td>
+<td>Hard fork (lane 4) + Platform release</td>
+<td><strong>Platform</strong>; A1 owner key change</td>
+<td><strong>v25.0</strong>: schedule the height and the Platform release; medium (coordination)</td>
+</tr>
+<tr>
+<td>F9</td>
+<td><strong>Superblock payees</strong> (proposal addresses)</td>
+<td><code>src/rpc/mining.cpp:1016-1028</code>; governance (A3)</td>
+<td>ECDSA P2PKH of the proposal owner</td>
+<td>Multi-month proposals pay one address monthly; reuse is normal [inferred]</td>
+<td>(a) Steal unspent treasury payments at exposed addresses</td>
+<td>Lane 4 allows post-quantum proposal payees once active</td>
+<td>—</td>
+<td>Lane 4</td>
+<td>A3</td>
+<td>v25.0 with lane 4</td>
+</tr>
+<tr>
+<td>F10</td>
+<td><strong>Masternode collateral</strong></td>
+<td>ProRegTx: external collateral <code>specialtxman.cpp:1331-1346</code>, signed message check <code>1442-1447</code> via <code>CheckStringSig</code> <code>1224-1230</code>; internal <code>1348-1367</code>, <code>1448-1452</code></td>
+<td>ECDSA P2PKH (or P2PK); owner's cold wallet or hardware wallet</td>
+<td><strong>External registration: public key recoverable from the 65-byte compact <code>vchSig</code> in the ProRegTx, on chain from registration.</strong> Internal (<code>register_fund</code>): never signed until the collateral is spent</td>
+<td>(a) Steal 1,000 / 4,000 DASH per exposed collateral, unless a destination lock (A1) restricts where it may go</td>
+<td>Destination lock (A1). Interim for owners: re-register with <code>register_fund</code> to a fresh address and never sign with it</td>
+<td>A1</td>
+<td>A1</td>
+<td>A1</td>
+<td>v25.0 (A1). See claim 1</td>
+</tr>
+<tr>
+<td>F11</td>
+<td><strong>Asset lock credit outputs</strong> (Platform funding)</td>
+<td>Check <code>src/evo/assetlocktx.cpp:67-82</code> (v1 P2PKH only, v2 also P2SH); wallet builds them <code>src/wallet/spend.cpp:879-908</code>; keys <code>m/9'/coin'/5'/1'/i</code> and <code>/2'/i</code> (<code>src/wallet/platformkeys.cpp:43-62</code>)</td>
+<td>ECDSA one-time key; claim verified <strong>by Platform</strong>, not by Core script</td>
+<td>Key hash until Platform's IdentityCreate / TopUp transition is signed with it, then public</td>
+<td>(b) Front-run a pending identity creation with a competing transition for the same lock (lane 4 DIP §&quot;Platform impact&quot;)</td>
+<td>New asset-lock payload version with a post-quantum credit output, plus Platform verification</td>
+<td>New payload version; small in Core</td>
+<td>Hard fork (payload version)</td>
+<td><strong>Platform</strong></td>
+<td>Can wait in Core until Platform designs it; not by March</td>
+</tr>
+<tr>
+<td>F12</td>
+<td><strong>Asset unlock outputs</strong> (withdrawals)</td>
+<td><code>assetlocktx.cpp:186-217</code>; quorum signature <code>152</code> (A2)</td>
+<td>Outputs: P2PKH/P2SH chosen on Platform</td>
+<td>Withdrawal addresses are often reused [inferred]</td>
+<td>Same as F1 for the received coins; the quorum part is A2</td>
+<td>Allow post-quantum output scripts in the unlock check (lane 4 says small, not done)</td>
+<td>Small</td>
+<td>Hard fork</td>
+<td>Platform; A2</td>
+<td>v25.1 or later</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.2 The wallet</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Use</th>
+<th>Where</th>
+<th>Primitive, key, holder</th>
+<th>Exposure today</th>
+<th>What a DL attacker gains</th>
+<th>Change needed</th>
+<th>Cost</th>
+<th>Fork?</th>
+<th>Dependencies</th>
+<th>When, work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>W1</td>
+<td><strong>BIP44 receive and change chains</strong> (descriptor wallets)</td>
+<td><code>pkh(&lt;master xpub&gt;/44h/&lt;coin&gt;h/0h/{0,1}/*)</code> built at <code>src/wallet/scriptpubkeyman.cpp:2557-2566</code></td>
+<td>BIP32 secp256k1 tree from the BIP39 seed (<code>2545-2552</code>)</td>
+<td>Child keys hidden until spent. Account xpub is exported by <code>listdescriptors</code> (normalised at the last hardened step, <code>src/script/descriptor.cpp:443-460</code>; RPC <code>src/wallet/rpc/backup.cpp:1971</code>)</td>
+<td>Today an xpub reveals every child public key (privacy). <strong>Under DL an account xpub is the account private key</strong>: chain code + public key → private key → every receive and change key, past and future</td>
+<td>No public derivation exists for post-quantum keys; wallets that hand out xpubs (watch-only, servers, accountants) lose that model (lane 4 §&quot;Keys from the seed&quot;)</td>
+<td>—</td>
+<td>Local</td>
+<td>Exchanges and services</td>
+<td>v25.0 guidance</td>
+</tr>
+<tr>
+<td>W2</td>
+<td><strong>CoinJoin chain</strong></td>
+<td><code>pkh(&lt;master xpub&gt;/9h/&lt;coin&gt;h/4h/0h/0/*)</code> (<code>scriptpubkeyman.cpp:2560-2562</code>)</td>
+<td>Same tree</td>
+<td>As W1. Plus: signed inputs go to the mixing masternode in <code>DSSIGNFINALTX</code> before the final tx is broadcast (<code>src/coinjoin/client.cpp:465</code>, <code>626</code>), and the collateral tx is signed and sent in <code>DSACCEPT</code> (<code>client.cpp:2150</code>, <code>1673</code>). A failed session leaves unspent denominations whose public keys that masternode has seen [inferred]</td>
+<td>(a) Those coins. Mixing itself is A3</td>
+<td>Lane 4 does not offer CoinJoin post-quantum coins</td>
+<td>—</td>
+<td>—</td>
+<td>A3</td>
+<td>A3</td>
+</tr>
+<tr>
+<td>W3</td>
+<td><strong>Legacy (BDB) HD chain</strong></td>
+<td><code>src/wallet/hdchain.cpp:157-175</code>, path string <code>219</code></td>
+<td>BIP32 secp256k1</td>
+<td>Keypool and used keys' public keys stored in clear (<code>src/wallet/walletdb.cpp:137-141</code>)</td>
+<td>See W6</td>
+<td>Migrate to descriptors; lane 4 supports descriptor wallets only</td>
+<td>—</td>
+<td>Local</td>
+<td>—</td>
+<td>Can wait</td>
+</tr>
+<tr>
+<td>W4</td>
+<td><strong><code>signmessage</code> / <code>verifymessage</code></strong></td>
+<td>Sign <code>src/util/message.cpp:57-69</code>, verify by recovery <code>26-55</code>; RPCs <code>src/wallet/rpc/signmessage.cpp:14</code>, <code>src/rpc/signmessage.cpp:18</code>, <code>65</code>; magic <code>&quot;DarkCoin Signed Message:\n&quot;</code> (<code>message.cpp:24</code>)</td>
+<td>ECDSA compact recoverable (65 B), address key</td>
+<td><strong>The signature reveals the public key of the address</strong> to whoever receives it. Uses: ownership proofs to exchanges (travel-rule checks of self-hosted wallets [not verified here]), external collateral registration (F10)</td>
+<td>(a) Coins at any address that ever signed a message. (b) Forge ownership proofs for any address with a public key</td>
+<td>Post-quantum message signing needs a post-quantum address (lane 4 address) and a message format for it. Interim: warn in the RPC help and GUI that signing exposes the key</td>
+<td>Small (warning); medium (new format)</td>
+<td>Local / ecosystem</td>
+<td>Lane 4</td>
+<td>Warning v25.0; format can wait</td>
+</tr>
+<tr>
+<td>W5</td>
+<td><strong>PSBT</strong></td>
+<td>Fields <code>src/psbt.h:25</code> (<code>GLOBAL_XPUB</code>), <code>31</code> (<code>PARTIAL_SIG</code>), <code>34</code> (<code>BIP32_DERIVATION</code>)</td>
+<td>Carries public keys, derivation paths, partial signatures</td>
+<td>To every coordinator and co-signer</td>
+<td>(a) Keys of every input in a shared PSBT</td>
+<td>Post-quantum partial-signature and key fields (lane 4: none exist; it signs only when it can finalise)</td>
+<td>Medium</td>
+<td>Local (format)</td>
+<td>Hardware wallets, HWI</td>
+<td>v25.1 or later</td>
+</tr>
+<tr>
+<td>W6</td>
+<td><strong>Wallet encryption and backups</strong></td>
+<td>AES-256-CBC with a SHA-512 KDF (<code>src/wallet/crypter.cpp:82-165</code>); auto-backups <code>-createwalletbackups</code> default 10 (<code>src/wallet/init.cpp:66</code>, <code>wallet.h:121</code>)</td>
+<td>Symmetric: fine against quantum attack (Grover leaves 128 bits)</td>
+<td><strong>But the file stores public keys in clear</strong>: legacy <code>ckey</code> records keyed by pubkey (<code>walletdb.cpp:137-141</code>); descriptor master key record keyed by the master pubkey (<code>walletdb.cpp:290-292</code>); descriptor string with the master xpub (<code>walletutil.h:101-106</code>, built <code>scriptpubkeyman.cpp:2557</code>); derived xpub caches (<code>walletdb.cpp:304-315</code>)</td>
+<td>(a) <strong>Any copy of an encrypted wallet file or backup = every ECDSA key in it</strong>, and for descriptor wallets the master private key, hence <strong>lane 4's post-quantum keys</strong> (derived from <code>m/9'/coin'/64'/0'</code>, DIP §&quot;Keys from the seed&quot;). The passphrase protects nothing against this attacker</td>
+<td><strong>Lane 4: derive the post-quantum root from the BIP39 seed bytes (not recoverable from the master key), or from fresh randomness stored encrypted.</strong> Optionally store the master pubkey encrypted</td>
+<td>Small in lane 4 (days); changes post-quantum addresses, so before any are in use</td>
+<td>Local</td>
+<td>Lane 4</td>
+<td><strong>v25.0, before activation</strong>; days</td>
+</tr>
+<tr>
+<td>W7</td>
+<td><strong>Watch-only</strong></td>
+<td><code>importpubkey</code> <code>backup.cpp:410</code>; <code>importdescriptors</code> <code>1814</code></td>
+<td>Public keys or xpubs on the watching host</td>
+<td>To the watching host only</td>
+<td>(a) Under DL a watched xpub is a spending key (W1)</td>
+<td>Post-quantum watch-only means exporting each address (no xpub)</td>
+<td>—</td>
+<td>Local</td>
+<td>—</td>
+<td>Guidance</td>
+</tr>
+<tr>
+<td>W8</td>
+<td><strong>External signer (HWI)</strong></td>
+<td><code>src/external_signer.cpp:27-96</code>: <code>enumerate</code>, <code>getdescriptors --account</code> (<code>70</code>), <code>displayaddress</code> (<code>65</code>), <code>signtx</code> over PSBT (<code>93-96</code>); descriptors imported <code>src/wallet/wallet.cpp:5061-5090</code></td>
+<td>Hardware wallet holds keys; dashd holds the account xpubs</td>
+<td>Account xpubs on the host</td>
+<td>As W1: host compromise + DL = hardware wallet's funds</td>
+<td>Hardware firmware for a post-quantum scheme, PSBT fields, HWI commands (claim 1)</td>
+<td>Outside Core mostly</td>
+<td>Local</td>
+<td>Hardware vendors, HWI</td>
+<td>Cannot be by March</td>
+</tr>
+<tr>
+<td>W9</td>
+<td><strong>Platform identity keys in the wallet</strong></td>
+<td><code>src/wallet/platformkeys.cpp:20-35</code> (<code>m/9'/coin'/5'/0'/0'/i'/k'</code>); signing <code>wallet.cpp:4513-4524</code> (<code>SignCompact</code>)</td>
+<td>ECDSA, identity authentication keys; registered on Platform</td>
+<td>Public on Platform from registration</td>
+<td>(a)/(b) Take over identities: Platform's cryptography</td>
+<td>Platform</td>
+<td>—</td>
+<td>Platform</td>
+<td><strong>Platform</strong></td>
+<td>Platform's plan</td>
+</tr>
+<tr>
+<td>W10</td>
+<td><strong>DashPay friendship keychains and contact encryption</strong></td>
+<td>Path <code>m/9'/coin'/15'/account'/idA/idB</code>, last two steps <strong>non-hardened</strong> &quot;to allow watch-only derivation from an exported xpub&quot; (<code>platformkeys.h:97-100</code>); ECDH <code>platformkeys.h:111-115</code>, <code>wallet.cpp:4527-4543</code>; account reference MAC <code>wallet.cpp:4545-4560</code>. The caller that encrypts contact requests is not in this tree (interface only, <code>src/wallet/interfaces.cpp:305-308</code>)</td>
+<td>secp256k1 ECDH between identity encryption keys (public on Platform); AES on Platform</td>
+<td>Each contact's xpub is sent to the other party in a contact request encrypted under that ECDH secret, stored on Platform</td>
+<td>(c) <strong>Record now, decrypt later</strong>: every contact request decrypts, giving the contact graph, the xpub for each pair, every DashPay payment's link to identities, and every receiving public key. (a) Then W1 for those xpubs</td>
+<td>ML-KEM-based contact encryption and post-quantum receiving addresses without xpubs: a DIP-15 redesign</td>
+<td>Large</td>
+<td>Platform</td>
+<td><strong>Platform</strong>, mobile wallets</td>
+<td>Cannot be by March; accept and say so</td>
+</tr>
+<tr>
+<td>W11</td>
+<td><strong>Masternode operator BLS keys in the wallet</strong></td>
+<td><code>platformkeys.h:103-106</code> (BLS HD from the 64-byte seed)</td>
+<td>BLS12-381</td>
+<td>A1/A2</td>
+<td>A1/A2</td>
+<td>A1</td>
+<td>—</td>
+<td>—</td>
+<td>A1</td>
+<td>A1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.3 Transport and node identity</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Use</th>
+<th>Where</th>
+<th>Primitive, key, holder</th>
+<th>Exposure today</th>
+<th>What a DL attacker gains</th>
+<th>Change needed</th>
+<th>Cost</th>
+<th>Fork?</th>
+<th>Dependencies</th>
+<th>When, work</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T1</td>
+<td><strong>BIP324 v2 transport</strong></td>
+<td>On by default (<code>src/net.h:141</code>); ephemeral key per connection (<code>src/net.cpp:1127</code>); ElligatorSwift ECDH + HKDF (<code>src/bip324.cpp:25-70</code>), rekey every 224 messages (<code>src/bip324.h:24</code>); used for outbound, manual and masternode connections when both sides advertise <code>NODE_P2P_V2</code> (<code>net.cpp:3330</code>, <code>3608</code>; <code>src/protocol.h:406-407</code>)</td>
+<td>secp256k1 ECDH, ephemeral</td>
+<td>Ephemeral public keys cross the wire in every handshake</td>
+<td><strong>No authentication exists to forge</strong>: an active MITM needs no DL today. (c) Passive decryption of recorded v2 traffic. Most content is public (blocks, transactions). What is not: which IP first sent a transaction, and CoinJoin entries (<code>dsi</code>: inputs, outputs and collateral of one participant, <code>src/coinjoin/coinjoin.h:190-211</code>), sent to the mixing masternode</td>
+<td>Hybrid X25519/secp256k1 + ML-KEM-768 exchange as a new transport version (claim 6)</td>
+<td>+2.3 kB per connection; negligible CPU</td>
+<td>Local/P2P (new service bit)</td>
+<td>None</td>
+<td>Can wait past March</td>
+</tr>
+<tr>
+<td>T2</td>
+<td><strong>Tor v3 onion service</strong></td>
+<td>Key <code>NEW:ED25519-V3</code> (<code>src/torcontrol.cpp:471-476</code>), stored in <code>onion_v3_private_key</code> (<code>660</code>, <code>437</code>); the address is the public key (<code>src/netaddress.cpp:63-70</code>, checksum <code>184-200</code>), relayed in <code>addrv2</code></td>
+<td>Ed25519, long-lived, node operator</td>
+<td>Public (it is the address)</td>
+<td>(a) Impersonate the node's onion address: MITM peers that connect to it. (c) Tor's own circuit crypto is Tor's problem</td>
+<td>Tor project's post-quantum work [not verified here]; nothing in Core</td>
+<td>—</td>
+<td>—</td>
+<td>Tor</td>
+<td>Can wait; outside Core</td>
+</tr>
+<tr>
+<td>T3</td>
+<td><strong>I2P destination</strong></td>
+<td><code>DEST GENERATE SIGNATURE_TYPE=7</code> (<code>src/i2p.cpp:353-356</code>), transient sessions (<code>424</code>)</td>
+<td>Ed25519 signing key; I2P transport crypto</td>
+<td>Destination is public</td>
+<td>As T2</td>
+<td>I2P's own work [not verified here]</td>
+<td>—</td>
+<td>—</td>
+<td>I2P</td>
+<td>Outside Core</td>
+</tr>
+<tr>
+<td>T4</td>
+<td><strong><code>addrv2</code></strong></td>
+<td>Encodes the TORv3 key and I2P hash (<code>netaddress.cpp:30</code>, <code>63-70</code>)</td>
+<td>Carries identities, signs nothing</td>
+<td>—</td>
+<td>Nothing beyond T2/T3</td>
+<td>None</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>T5</td>
+<td>Other key-authenticated messages in <code>net_processing.cpp</code></td>
+<td><code>DSTX</code> checked with the operator BLS key (<code>src/net_processing.cpp:3753</code>); <code>PLATFORMBAN</code> with a quorum key (<code>3886-3956</code>)</td>
+<td>BLS</td>
+<td>—</td>
+<td>A3 (CoinJoin), A2 (quorums)</td>
+<td>A2/A3</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Pointer only. <code>mnauth</code> is A1</td>
+</tr>
+<tr>
+<td>T6</td>
+<td>RPC, ZMQ, HTTP</td>
+<td><code>-rpcauth</code> HMAC-SHA256; no TLS in Core</td>
+<td>Symmetric</td>
+<td>—</td>
+<td>Nothing</td>
+<td>None</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.4 Node trust anchors (outside the protocol)</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Anchor</th>
+<th>Where</th>
+<th>What it rests on</th>
+<th>Under DL</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N1</td>
+<td>Checkpoints</td>
+<td><code>src/kernel/chainparams.cpp:319-360</code> (mainnet, last at 2,563,000)</td>
+<td>Block hashes (X11) in a signed release</td>
+<td>Nothing; hash preimage resistance suffices</td>
+<td>None</td>
+</tr>
+<tr>
+<td>N2</td>
+<td><code>assumevalid</code>, minimum chain work</td>
+<td><code>chainparams.cpp:243-244</code>; skip logic <code>src/validation.cpp:2701-2727</code></td>
+<td>Hash in the release</td>
+<td>Nothing directly; trust moves to the release signature (N5)</td>
+<td>None</td>
+</tr>
+<tr>
+<td>N3</td>
+<td>assumeutxo</td>
+<td>Mainnet table empty (<code>chainparams.cpp:364-366</code>)</td>
+<td>Hash in the release</td>
+<td>As N2</td>
+<td>None</td>
+</tr>
+<tr>
+<td>N4</td>
+<td>DNS seeds, fixed seeds</td>
+<td><code>chainparams.cpp:273</code>, <code>292</code></td>
+<td>Unauthenticated DNS; compiled list</td>
+<td>Nothing new (already unauthenticated)</td>
+<td>None</td>
+</tr>
+<tr>
+<td>N5</td>
+<td><strong>Release signatures</strong>: Guix attestations (<code>contrib/guix/README.md:117</code>, <code>guix-attest</code>), <code>SHA256SUMS.asc</code> checked by <code>contrib/verifybinaries/verify.py:70-78</code>; git commit signing (<code>contrib/verify-commits/trusted-keys</code>); Apple and Windows code signing (<code>contrib/guix/libexec/codesign.sh</code>)</td>
+<td>OpenPGP keys (RSA or ECC), vendor PKI</td>
+<td><strong>Broken</strong>: Shor breaks RSA and ECC alike. A forged release could carry a false <code>assumevalid</code>, checkpoints or spork key</td>
+<td>Add a hash-based signature (SLH-DSA, e.g. OpenSSL 3.5 [not verified here]) over <code>SHA256SUMS</code> from v25.0, with the public key published in several places; keep GPG. Guix substitutes: build with <code>--no-substitutes</code></td>
+<td></td>
+</tr>
+<tr>
+<td>N6</td>
+<td>Spork key</td>
+<td><code>strSporkAddress</code> <code>chainparams.cpp:315</code></td>
+<td>ECDSA key hash; public key recovered from every spork signature</td>
+<td>A3</td>
+<td>A3</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.5 Limits that post-quantum sizes meet</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+<th>Where</th>
+<th>Post-quantum effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MAX_STANDARD_TX_SIZE</code></td>
+<td>100,000 B (reject at ≥)</td>
+<td><code>src/policy/policy.h:27</code>, <code>policy.cpp:86-89</code></td>
+<td>26 ML-DSA-44, 18 ML-DSA-65, 16 stateless SHRINCS, 12 SLH-DSA inputs per standard tx. Consolidation of many legacy coins into post-quantum outputs is unaffected (legacy inputs are small)</td>
+</tr>
+<tr>
+<td>Consensus tx size</td>
+<td>1,000,000 B</td>
+<td><code>src/consensus/tx_check.cpp:31</code></td>
+<td>Unchanged</td>
+</tr>
+<tr>
+<td><code>MAX_STANDARD_SCRIPTSIG_SIZE</code></td>
+<td>1,650 B</td>
+<td><code>policy.h:41</code>, <code>policy.cpp:103</code></td>
+<td>Lane 4 has its own 25,000 for its type</td>
+</tr>
+<tr>
+<td><code>MAX_SCRIPT_ELEMENT_SIZE</code></td>
+<td>520 B</td>
+<td><code>src/script/script.h:26</code>, <code>interpreter.cpp:380</code></td>
+<td>Lane 4: 8,000 for <code>scriptSig</code> elements of its type; <strong>leaf-script pushes stay at 520</strong>, which excludes ML-DSA keys (claim 4)</td>
+</tr>
+<tr>
+<td><code>MAX_SCRIPT_SIZE</code>, ops, stack</td>
+<td>10,000 B; 201; 1,000</td>
+<td><code>script.h:29-38</code></td>
+<td>Lane 4 applies them to leaves; an ML-DSA-87 leaf (2,597 B) fits</td>
+</tr>
+<tr>
+<td><code>MAX_STANDARD_TX_SIGOPS</code>, <code>MAX_P2SH_SIGOPS</code>, bytes per sigop</td>
+<td>4,000; 15; 20</td>
+<td><code>policy.h:31-37</code></td>
+<td>Unchanged</td>
+</tr>
+<tr>
+<td>Block size</td>
+<td>2,000,000 B</td>
+<td><code>consensus.h:11-15</code>; <code>bad-blk-length</code> <code>validation.cpp:4534</code></td>
+<td>248 (SLH-DSA) to 2,684 (SHRINCS first use) 1-in-2-out payments per block, against 8,849 for P2PKH. With a witness the base check must exclude witness bytes and a separate witness cap is needed</td>
+</tr>
+<tr>
+<td><strong><code>MAX_PROTOCOL_MESSAGE_LENGTH</code></strong></td>
+<td><strong>3 MiB</strong></td>
+<td><code>src/net.h:83</code>, enforced <code>src/net.cpp:764-765</code></td>
+<td>A block of 2 MB base + 4 MB witness (PLAN §4.2 placeholder) is a 6 MB <code>block</code> message: <strong>rejected by every peer</strong>. Either cap base + witness at 3 MiB (at most ≈ 1.1 MB of witness when the base is full; ≈ 800 ML-DSA-44 payments per block), or raise the limit with the same activation (also check <code>blocktxn</code>)</td>
+</tr>
+<tr>
+<td><strong><code>MAX_TX_EXTRA_PAYLOAD</code></strong></td>
+<td><strong>10,000 B</strong></td>
+<td><code>consensus.h:22</code>, <code>tx_check.cpp:33-34</code></td>
+<td>A ProTx carrying three ML-DSA-65 public keys (5,856 B) and three proofs of possession (9,927 B) plus today's ≈ 230 B is ≈ 16,000 B; ML-DSA-44 ≈ 11,400 B. Without proofs of possession, three ML-DSA-65 keys + one ML-DSA-65 signature + one BLS24-509 key ≈ 9,650 B, just under. A1 must size against this; raising it is a fork</td>
+</tr>
+<tr>
+<td><code>-maxtxfee</code></td>
+<td>0.1 DASH</td>
+<td><code>src/wallet/wallet.h:183</code></td>
+<td>At 100 duff/B (PR #8303, not on develop: <code>policy.h:49</code> is still 1,000 duff/kB) a maximum standard transaction pays 0.09999900 DASH, right at the cap. Large post-quantum sweeps above the floor rate will hit it</td>
+</tr>
+<tr>
+<td><code>-maxfeerate</code> (raw tx)</td>
+<td>0.1 DASH/kB = 10,000 duff/B</td>
+<td><code>src/node/transaction.h:27</code></td>
+<td>Fine</td>
+</tr>
+<tr>
+<td>Dust</td>
+<td>3,000 duff/kB, spend size 148 assumed</td>
+<td><code>policy.h:47</code>; <code>policy.cpp</code> <code>GetDustThreshold</code></td>
+<td>Lane 4 sets its own (650-byte spend). At 100 duff/B dust thresholds need a second look</td>
+</tr>
+<tr>
+<td>Ancestor / descendant size</td>
+<td>101 kvB</td>
+<td><code>policy.h:53-57</code></td>
+<td>A chain of post-quantum payments hits it after 17 to 26 transactions</td>
+</tr>
+<tr>
+<td>Pruning floor</td>
+<td>288 blocks near tip</td>
+<td><code>src/validation.h:88-89</code>, <code>src/net_processing.cpp:175</code></td>
+<td>Relevant to witness pruning</td>
+</tr>
+</tbody>
+</table></div>
+<h2>3. Claims from the call</h2>
+<h3>Claim 1 (01:07–03:11, 77:43–77:52): collateral &quot;on a hardware wallet&quot; is safe as a key hash whose public key is not public</h3>
+<p><strong>Partly true; false for the registration path hardware-wallet users normally take.</strong></p>
+<p>What the code does [traced]:</p>
+<ul>
+<li><strong>External collateral</strong> (<code>protx register_prepare</code> / <code>register_submit</code>, <code>src/rpc/evo.cpp:717-744</code>, and <code>protx register</code> at <code>666-680</code>): the collateral is an existing UTXO; the ProRegTx must carry <code>vchSig</code>, a signature by the collateral key over <code>MakeSignString()</code> (<code>specialtxman.cpp:1331-1346</code>, <code>1442-1447</code>). It is verified with <code>CMessageSigner::VerifyMessage</code> → <code>CHashSigner::VerifyHash</code>, which <strong>recovers the public key from the compact signature</strong> (<code>src/messagesigner.cpp:91-97</code>). Anyone can recover the collateral's public key from the ProRegTx, from the block it was mined in onward. <code>register_prepare</code> returns a <code>signMessage</code> &quot;that needs to be signed with the collateral key&quot; (<code>evo.cpp:744</code>): the hardware-wallet flow.</li>
+<li><strong>Internal collateral</strong> (<code>protx register_fund</code>, <code>evo.cpp:612-661</code>): the collateral output is created by the ProRegTx itself and may be sent to any address, including a hardware wallet's (<code>collateralAddress</code>, <code>evo.cpp:620-627</code>). <code>vchSig</code> must be empty (<code>specialtxman.cpp:1448-1452</code>). The collateral key has never signed anything.</li>
+<li>The collateral may be P2PK (<code>ExtractLegacyDestination</code>, comment <code>specialtxman.cpp:1341</code>): public from creation.</li>
+<li>For ProTx versions before ExtAddr, the payout may equal the collateral address (<code>providertx.cpp:175-182</code> checks it only for ExtAddr). An owner who spends a reward from it publishes the collateral key.</li>
+</ul>
+<p>Where the hardware wallet's public key or xpub goes [mostly not verified here]:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What leaves the device</th>
+<th>Where it goes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dash Core external signer (HWI)</td>
+<td>Account xpubs via <code>getdescriptors</code> (<code>src/external_signer.cpp:70</code>)</td>
+<td>The dashd wallet file (in clear, W6)</td>
+</tr>
+<tr>
+<td>DMT (Dash Masternode Tool)</td>
+<td>Account xpub / addresses; registers masternodes with external collateral and the device's <code>signmessage</code> [not verified here]</td>
+<td>Host; collateral pubkey on chain via <code>vchSig</code></td>
+</tr>
+<tr>
+<td>Electrum-Dash</td>
+<td>Account xpub in the wallet file on the host; address-derived script hashes to ElectrumX servers [not verified here]</td>
+<td>Host; servers see addresses, not keys</td>
+</tr>
+<tr>
+<td>Trezor Suite / Ledger Live</td>
+<td>Account xpubs to vendor back ends (Blockbook, Ledger explorers) for balance discovery [not verified here; Trezor Suite's Dash support may have been dropped]</td>
+<td>Vendor servers: <strong>a server breach + DL = every account behind those xpubs</strong> (W1)</td>
+</tr>
+</tbody>
+</table></div>
+<p>At the moment of spending [traced + inferred]: a P2PKH spend publishes the public key in the <code>scriptSig</code> when broadcast. A conflicting spend is refused once an InstantSend lock exists (<code>validation.cpp:871</code>), typically within seconds [not measured here], and blocks are bound by ChainLocks. An attacker with <strong>minutes</strong> per key loses that race <strong>only while BLS12-381 quorums are sound</strong>; the same capability forges InstantSend locks and ChainLocks (A2), so the window becomes &quot;until the honest block is ChainLocked by a quorum the attacker cannot forge&quot;, i.e. no protection. An attacker with <strong>days</strong> per key cannot race a spend at all; only already-exposed keys matter to them.</p>
+<p>What a hardware wallet would need to hold post-quantum funds [not verified here unless marked]:</p>
+<ul>
+<li>Firmware with the scheme and lane 4's tagged sighash (lane 4 commits amounts, so streaming previous transactions is no longer needed, F6). ML-DSA-44 signing is about 0.2 ms on a desktop core (common brief); on a Cortex-M4-class MCU it is tens of milliseconds and needs tens of kB of RAM for fast variants [not verified here]. SLH-DSA-128s is 261 ms on a desktop and <strong>tens of seconds</strong> on a device (lane 4 says the same). SHRINCS stateful is unsafe on a device restored from its phrase (lane 4 §&quot;Other wallets&quot;).</li>
+<li>Key generation from the seed by a defined hardened path and HMAC (lane 4's method), and export of each public key or address (1,312 B per ML-DSA-44 key), because none of these schemes has an xpub.</li>
+<li>Display of the 52-character <code>Xq…</code> address; PSBT fields and HWI commands for post-quantum signatures (none exist, W5/W8).</li>
+<li>Public vendor state as I know it: Trezor announced post-quantum-signed firmware and boot (hash-based) for its newest device in 2025; neither Trezor nor Ledger ships post-quantum transaction signing for any chain [not verified here]. <strong>Expect no hardware wallet support for Dash post-quantum outputs by 15 March 2027.</strong></li>
+<li>Even lane 4's <code>hybrid</code> address (ECDSA on the device + post-quantum key on the host) needs firmware: its ECDSA check signs lane 4's new sighash digest, which current firmware will not blind-sign [inferred].</li>
+</ul>
+<p>What is honestly true: a collateral registered with <code>register_fund</code> to a fresh hardware-wallet address, with a payout address that is different and never the collateral, has an unexposed key until it is spent. A destination lock (A1) is what makes the spend window harmless. <strong>Measure</strong> how many mainnet collaterals were registered externally (§6).</p>
+<h3>Claim 2 (81:11–85:20): &quot;we have to have SegWit … in SegWit you don't actually keep the signatures around&quot;</h3>
+<p><strong>Partly.</strong> The size and fee problem is real; &quot;you don't keep the signatures&quot; is not what SegWit does, and Dash Core already skips checking old signatures.</p>
+<p>What Core does with signatures today [traced]:</p>
+<ul>
+<li>Below <code>assumevalid</code> (mainnet: block 2,563,000, <code>chainparams.cpp:244</code>), on the best-header chain with enough work and more than two weeks of equivalent work below the best header, <strong>script checks are skipped</strong> (<code>validation.cpp:2701-2727</code>); the same flag is passed as <code>check_sigs</code> to special-transaction checks (<code>validation.cpp:2822-2823</code> → <code>specialtxman.cpp:1020</code>), so ProTx signatures are skipped too [traced; quorum commitments not checked by me]. Blocks are still downloaded and Merkle roots checked.</li>
+<li>Signatures live only in block files. The UTXO set has none. <code>-prune</code> deletes whole block and undo files (<code>init.cpp:654</code>), keeping 288 blocks near the tip (<code>validation.h:88-89</code>). <strong>A masternode must not prune</strong> (<code>init.cpp:1417</code>).</li>
+<li>Pasta's line at 82:36–83:01 is correct: <code>-assumevalid=0</code> checks everything.</li>
+</ul>
+<p>What a witness section limited to post-quantum outputs (PLAN §4, Option 2) would give:</p>
+<ul>
+<li>Fee: witness bytes at ¼ weight (claim 3).</li>
+<li>Storage: blocks could be stored and served without their witness below <code>assumevalid</code> or a depth, with a service bit for nodes that keep it. Not a saving for an archival node; a saving for masternodes if they are allowed to drop old witnesses, which today's &quot;no pruning on masternodes&quot; rule (<code>init.cpp:1417</code>) would have to allow.</li>
+<li>IBD bandwidth: a node syncing below <code>assumevalid</code> could skip downloading witnesses entirely if the witness Merkle root is committed (CbTx field). This is the real &quot;you don't keep them around&quot;.</li>
+<li>Txid stability for post-quantum spends: InstantSend and ChainLocks bind txids.</li>
+<li>Limits: base + witness must fit <code>MAX_PROTOCOL_MESSAGE_LENGTH</code> (3 MiB, <code>net.h:83</code>); see §2.5.</li>
+</ul>
+<p>What must be decided <strong>before any post-quantum output activates</strong> (PLAN §4.4 is right that it cannot be added later without a second output version):</p>
+<ol>
+<li>Witness or not, at activation.</li>
+<li>Witness byte cap per block, and <code>MAX_PROTOCOL_MESSAGE_LENGTH</code> with it.</li>
+<li>Weight factor (¼ or lower).</li>
+<li>Commitment: CbTx field (mandatory upgrade) or <code>OP_RETURN</code> (soft fork).</li>
+<li>wtxid relay for post-quantum transactions (lane 4's stateful SHRINCS detection needs it).</li>
+<li>Whether masternodes may drop old witnesses, and the service bit for nodes that keep them.</li>
+</ol>
+<h3>Claim 3 (84:25–84:50): fees at 100 duff/B with post-quantum signature sizes</h3>
+<p>A typical payment after migration: 1 input, 2 post-quantum outputs (payment and change, 43 B each), 10 B of transaction overhead. Witness form: base = 10 + 41 + 86 = 137 B, plus witness/4. USD at an <strong>assumed</strong> 50 USD/DASH, chosen because it reproduces the call's &quot;one cent&quot; for P2PKH and &quot;20 cents&quot; for ML-DSA-44.</p>
+<p>ML-DSA input sizes (my arithmetic, lane-4-style leaf <code>&lt;typed key&gt; OP_CHECKSIG</code>): <code>scriptSig</code> = push(sig+1) + push(leaf) + push(control byte). ML-DSA-44: (2,421+3) + (1,317+3) + 2 = 3,746; input = 36 + 3 + 3,746 + 4 = <strong>3,789</strong>. ML-DSA-65: 5,275 → <strong>5,318</strong>. ML-DSA-87: 7,233 → <strong>7,276</strong>. Witness bytes ≈ <code>scriptSig</code> + 6. Other rows use lane 4's measured inputs.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Scheme</th>
+<th>Input (B)</th>
+<th>Tx (B)</th>
+<th>Fee at 100 duff/B</th>
+<th>USD</th>
+<th>Witness vbytes</th>
+<th>Fee with ¼ witness</th>
+<th>USD</th>
+<th>Tx per 2 MB block (no witness / witness, base 2 MB + 4 MB witness)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P2PKH today (2 P2PKH outputs)</td>
+<td>148</td>
+<td>226</td>
+<td>22,600 (0.00023 DASH)</td>
+<td>0.011</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>8,849</td>
+</tr>
+<tr>
+<td>SHRINCS first use</td>
+<td>649</td>
+<td>745</td>
+<td>74,500 (0.00075)</td>
+<td>0.037</td>
+<td>290</td>
+<td>29,000</td>
+<td>0.015</td>
+<td>2,684 / 6,535</td>
+</tr>
+<tr>
+<td>ML-DSA-44</td>
+<td>3,789</td>
+<td>3,885</td>
+<td>388,500 (0.00389)</td>
+<td>0.194</td>
+<td>1,075</td>
+<td>107,500</td>
+<td>0.054</td>
+<td>514 / 1,066</td>
+</tr>
+<tr>
+<td>ML-DSA-65</td>
+<td>5,318</td>
+<td>5,414</td>
+<td>541,400 (0.00541)</td>
+<td>0.271</td>
+<td>1,457</td>
+<td>145,700</td>
+<td>0.073</td>
+<td>369 / 757</td>
+</tr>
+<tr>
+<td>SHRINCS stateless (lane 4 default)</td>
+<td>5,878</td>
+<td>5,974</td>
+<td>597,400 (0.00597)</td>
+<td>0.299</td>
+<td>1,597</td>
+<td>159,700</td>
+<td>0.080</td>
+<td>334 / 684</td>
+</tr>
+<tr>
+<td>ML-DSA-87</td>
+<td>7,276</td>
+<td>7,372</td>
+<td>737,200 (0.00737)</td>
+<td>0.369</td>
+<td>1,947</td>
+<td>194,700</td>
+<td>0.097</td>
+<td>271 / 552</td>
+</tr>
+<tr>
+<td>SLH-DSA-128s</td>
+<td>7,941</td>
+<td>8,037</td>
+<td>803,700 (0.00804)</td>
+<td>0.402</td>
+<td>2,113</td>
+<td>211,300</td>
+<td>0.106</td>
+<td>248 / 506</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each further input adds its input size (or 41 + witness/4) again. At the coin-age rate of 1 duff/B (#8303) every fee is a hundredth of these.</p>
+<p>Reading: QE's &quot;20 cents&quot; is ML-DSA-44 without a witness. <strong>A ¼-weight witness brings ML-DSA-44 to about 5 cents, not 1 cent.</strong> One cent needs first-use SHRINCS with a witness, a lower weight (about 1/16 for ML-DSA-44), or the coin-age discount. The 4 MB witness cap also does not fit the 3 MiB message limit (§2.5); with base + witness ≤ 3 MiB, a block holds about 3,145,728 / (137 + 3,752) ≈ 800 ML-DSA-44 payments, not 1,066.</p>
+<h3>Claim 4 (88:10–96:17): hash-based or lattice for funds</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>ML-DSA-44 (FIPS 204)</th>
+<th>ML-DSA-65</th>
+<th>SLH-DSA-SHA2-128s (FIPS 205)</th>
+<th>SHRINCS stateless</th>
+<th>SHRINCS stateful, first use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Input size (lane-4-style, no witness)</td>
+<td>3,789</td>
+<td>5,318</td>
+<td>7,941</td>
+<td>5,878</td>
+<td>649 (+16 B per later use)</td>
+</tr>
+<tr>
+<td>1-in-2-out payments per 2 MB block</td>
+<td>514</td>
+<td>369</td>
+<td>248</td>
+<td>334</td>
+<td>2,684</td>
+</tr>
+<tr>
+<td>Sign / verify, desktop core</td>
+<td>0.20 / 0.040 ms</td>
+<td>0.26 / 0.066 ms</td>
+<td>261 / 0.25 ms</td>
+<td>79 / 0.073 ms</td>
+<td>6 / 0.012 ms</td>
+</tr>
+<tr>
+<td>Signing on a hardware wallet MCU [not verified here]</td>
+<td>tens of ms, tens of kB RAM</td>
+<td>similar</td>
+<td>tens of seconds</td>
+<td>seconds</td>
+<td>fast, <strong>but unsafe after restore</strong></td>
+</tr>
+<tr>
+<td>State</td>
+<td>none</td>
+<td>none</td>
+<td>none</td>
+<td>none</td>
+<td><strong>yes</strong>: reuse of a state breaks the key</td>
+</tr>
+<tr>
+<td>Assumption</td>
+<td>module lattices (new family for Dash)</td>
+<td>same</td>
+<td>SHA-256 only</td>
+<td>SHA-256 only</td>
+<td>SHA-256 only</td>
+</tr>
+<tr>
+<td>Standard</td>
+<td>FIPS 204 (2024)</td>
+<td>FIPS 204</td>
+<td>FIPS 205 (2024)</td>
+<td>draft BIP, own implementation, no independent review (lane 4)</td>
+<td>same</td>
+</tr>
+<tr>
+<td>Public derivation (xpub)</td>
+<td>no</td>
+<td>no</td>
+<td>no</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Likely first in hardware wallets and exchange libraries [not verified here]</td>
+<td>yes: FIPS 204 is in OpenSSL 3.5, BoringSSL, HSM vendors</td>
+<td>yes</td>
+<td>yes, but slow on devices</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Verification cost of a full block</td>
+<td>lowest per byte</td>
+<td>low</td>
+<td>low</td>
+<td>low</td>
+<td>lowest</td>
+</tr>
+</tbody>
+</table></div>
+<p>What matters for a UTXO chain: size per input (block capacity and fee), statelessness (restores, mobile, hardware, custodians), and what third parties can implement from a standard. On those three, <strong>ML-DSA-44 beats stateless SHRINCS on size (3,789 vs 5,878) and on standardisation; SLH-DSA is the conservative cold-storage choice; stateful SHRINCS is the smallest but only for a single non-cloned hot wallet.</strong> Lane 4's argument for hash-based only (no second assumption family) is sound for a conservative chain; a hybrid leaf of ML-DSA-44 and SLH-DSA is available to anyone who wants both.</p>
+<p>What adding ML-DSA-44 as another typed key in lane 4 would take [inferred from the DIP text]:</p>
+<ol>
+<li><strong>The 520-byte leaf push limit.</strong> Lane 4: &quot;Elements pushed by the leaf script itself stay limited to 520 bytes.&quot; A 1,313-byte typed key cannot be in the leaf. Options: (a) a new leaf version (e.g. <code>0xd2</code>) whose rules allow pushes up to 8,000 B: a soft fork, because unknown leaf versions succeed today (DIP §&quot;Spending&quot;, step 3); (b) a key type whose leaf holds <code>SHA256(key)</code> and takes the key from the <code>scriptSig</code> stack (+33 B per input; the no-copy rule forbids <code>OP_DUP</code> on it, so <code>OP_CHECKSIG</code> must consume the hash and the key itself). (a) is cleaner. The same limit also blocks ML-DSA under lane 4's &quot;unknown type&quot; soft-fork path, so it cannot simply be added later by type byte alone.</li>
+<li>Type byte (say <code>0x20</code>), key 1,313 B, signature 2,420 + 1 hash-type byte; FIPS 204 pure ML-DSA on the 32-byte sighash with empty context, matching lane 4's SLH-DSA convention.</li>
+<li>Budget cost: verification 40 µs at lane 4's 0.5 µs per unit for ECDSA → about 80 units; must be ≥ 50 (lane 4's rule for future types).</li>
+<li>Library: vendor <code>mldsa-native</code> (pq-code-package, same family as lane 4's <code>slhdsa-c</code>) or the code used in <code>bench-mldsa/</code>; ACVP vectors.</li>
+<li>Wallet: <code>address_type</code> 5 in lane 4's HMAC derivation (after fixing the root, W6), fee sizing (fixed size: easy), <code>pqgetnewaddress</code> type <code>mldsa44</code>.</li>
+<li>Relay policy, <code>getpqinfo</code>, tests, DIP text. <strong>Medium: one to two weeks plus review.</strong></li>
+</ol>
+<h3>Claim 5 (86:00–87:25): change the transaction format (&quot;a third of it is just zeros or F's&quot;)</h3>
+<p>Note only. What parses today's format outside Core [not verified here unless marked]: dashj (Android wallet), DashSync / SwiftDashSDK (iOS), rust-dashcore and <code>dash-spv</code> (Platform, DET), dashcore-lib (JS, Platform), Tenderdash/Drive (read asset locks and the CbTx), Insight and other explorers, ElectrumX and Electrum-Dash, hardware wallet firmware (Trezor, Ledger, KeepKey: DIP2 special transactions), DMT, mining pool coinbase builders (DIP4 CbTx from <code>coinbase_payload</code>, <code>src/rpc/mining.cpp:1032</code>), exchange integrations (NBitcoin- and bitcoinjs-derived libraries). DIP2 (<code>nVersion</code> 3 + <code>nType</code> + payload) is the precedent: every one of them had to change. Lane 4 already changes the sighash and adds an output type; a witness trailer adds a serialisation change for one tx version. A wholesale format change would multiply that across every party above, for a saving that the witness discount already captures for signatures.</p>
+<h3>Claim 6: BIP324 — authentication or confidentiality only? Hybrid ML-KEM?</h3>
+<p><strong>Confidentiality only.</strong> [traced] Each connection makes a fresh key (<code>src/net.cpp:1127</code>, <code>GenerateRandomKey()</code>), derives ciphers, garbage terminators and a session id from the ECDH secret (<code>src/bip324.cpp:34-70</code>), and wipes the secret. Nothing checks the peer's key against an identity; the session id is shown in <code>getpeerinfo</code> for manual comparison (<code>src/rpc/net.cpp:189</code>, <code>306</code>). Masternode connections authenticate separately with <code>mnauth</code> (A1). So a DL attacker gains nothing an active MITM does not already have; the gain is <strong>passive decryption of recorded v2 traffic</strong> (rekeying every 224 messages, <code>bip324.h:24</code>, derives from the same secret). v1 connections are plaintext anyway.</p>
+<p>What recorded traffic reveals: the first relayer of each transaction (origin IP), and CoinJoin entries sent to a mixing masternode (<code>dsi</code>, which links one participant's inputs to its outputs, <code>coinjoin.h:190-211</code>) and its signatures (<code>client.cpp:626</code>). The masternode sees the same linkage today, so the loss is against a network observer, not against the mixing server.</p>
+<p>Hybrid ML-KEM-768 cost [inferred]: initiator sends 1,184 B (encapsulation key) more, responder 1,088 B (ciphertext) more, about 2.3 kB per connection; under 0.1 ms CPU. It needs a new transport version and service bit, because BIP324's first 64 bytes are the ElligatorSwift key and the responder needs the initiator's ML-KEM key before it can answer. <strong>Not needed by March</strong>; worth doing after v25.1 for CoinJoin privacy against recording observers.</p>
+<h2>4. Things nobody has listed</h2>
+<ol>
+<li><strong>Wallet files and backups under DL</strong> (W6). Encryption protects private keys from someone without the passphrase, but the public keys and the descriptor master xpub are in clear, so a DL attacker needs only a copy of the file. Every encrypted <code>wallet.dat</code> that ever leaked (cloud sync, old backups, stolen laptops, the 10 automatic backups) becomes a hot wallet. Lane 4's post-quantum keys are derived below that master. <strong>Fix in lane 4 before activation.</strong></li>
+<li><strong>External-collateral ProRegTx signatures</strong> expose collateral public keys from registration (claim 1, F10).</li>
+<li><strong>Pre-ExtAddr payout = collateral</strong> is still allowed (<code>providertx.cpp:175-182</code>): rewards spent from the collateral address publish the collateral key.</li>
+<li><strong>DashPay contact encryption and friendship xpubs in Core's wallet</strong> (W10): record-now-decrypt-later of the contact graph and payment linkage.</li>
+<li><strong><code>signmessage</code> as an ownership proof</strong> (W4): every exchange or service that asks a user to sign a message has the public key of that address. Travel-rule checks make this common [not verified here].</li>
+<li><strong>CoinJoin partial signatures and collateral transactions</strong> reach the mixing masternode before broadcast; failed sessions leave coins whose keys that masternode has seen (W2).</li>
+<li><strong><code>MAX_PROTOCOL_MESSAGE_LENGTH</code> (3 MiB)</strong> is below PLAN §4's placeholder block of 2 MB base + 4 MB witness.</li>
+<li><strong><code>MAX_TX_EXTRA_PAYLOAD</code> (10,000 B)</strong> is below a ProTx with three lattice keys and proofs of possession.</li>
+<li><strong><code>-maxtxfee</code> 0.1 DASH</strong> equals the fee of a maximum standard transaction at 100 duff/B.</li>
+<li><strong>Bare multisig is standard by default</strong> (F3): new outputs with public keys on chain from creation; a one-constant policy change.</li>
+<li><strong>Account xpubs at vendor back ends</strong> (Trezor Suite, Ledger Live) are full account keys under DL [not verified here].
+<em>[One item unrelated to quantum exposure is withheld from this shared copy.]</em></li>
+<li><strong>Release signing</strong> (N5): if GPG release keys are forged, <code>assumevalid</code> and checkpoints in a fake release mislead new nodes. A hash-based signature over <code>SHA256SUMS</code> is cheap.</li>
+<li><strong>Coinbase maturity</strong> (F7) turns an exposed pool key into a scheduled theft every block, 100 blocks after each.</li>
+</ol>
+<p>Where a 160-bit hash is relied on for collision resistance: P2SH (F4) when parties who distrust each other build the script; asset lock v2 P2SH credit outputs (F11) if Platform ever builds multi-party ones. Masternode key IDs and P2PKH need only preimage resistance. SHA-256d txids, Merkle roots, X11 block hashes, checkpoints and <code>assumevalid</code> need only preimage resistance: not problems.</p>
+<h2>5. What cannot be made quantum safe by 15 March 2027, and the honest fallback</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Why not</th>
+<th>Honest fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Coins never moved (lost coins, P2PK early coinbases, bare multisig)</td>
+<td>Only their owners can move them</td>
+<td>Lane 4's tripwire and retirement freezes them; say so publicly</td>
+</tr>
+<tr>
+<td>Funds on hardware wallets</td>
+<td>No vendor firmware for post-quantum Dash outputs [not verified here]</td>
+<td>Keep them in never-spent P2PKH addresses; collateral via <code>register_fund</code> or a destination lock; move when firmware ships</td>
+</tr>
+<tr>
+<td>Mobile wallets (dashj, DashSync)</td>
+<td>Not changed by lane 4; xpub-based SPV design</td>
+<td>Ship stateless-only post-quantum receive and send when ready; until then users move funds through Dash Core</td>
+</tr>
+<tr>
+<td>Exchanges and services that derive deposit addresses from xpubs</td>
+<td>No public derivation for post-quantum keys</td>
+<td>Pre-generated address batches; publish guidance with v25.0</td>
+</tr>
+<tr>
+<td>Wallet files and backups already leaked</td>
+<td>Public keys already out</td>
+<td>Move funds to fresh post-quantum addresses derived from the seed, not the BIP32 master (after the W6 fix)</td>
+</tr>
+<tr>
+<td>DashPay contact graph, recorded P2P and CoinJoin traffic</td>
+<td>Record-now-decrypt-later; already recorded</td>
+<td>Accept and say so</td>
+</tr>
+<tr>
+<td><code>signmessage</code> proofs already given</td>
+<td>Keys already out</td>
+<td>Move those coins first</td>
+</tr>
+<tr>
+<td>Tor / I2P node identities, vendor code signing</td>
+<td>Outside Core</td>
+<td>Accept; add a hash-based signature to releases</td>
+</tr>
+<tr>
+<td>Witness section</td>
+<td>Design and code by mid-December is tight (PLAN §4.3)</td>
+<td>If not ready: lane 4 on testnet only in v25.0, mainnet with the witness in v25.1; do not activate the <code>scriptSig</code> form on mainnet</td>
+</tr>
+</tbody>
+</table></div>
+<h2>6. Measurements to run (none could be run here: no synced node)</h2>
+<ol>
+<li>ProRegTx with external collateral: for every registered masternode, decode the ProRegTx; payload <code>collateralHash</code> non-zero means the collateral key is recoverable from <code>vchSig</code>. Count, and sum collateral.</li>
+<li>Payout scripts that were ever spent from (public key on chain), and payout = collateral cases.</li>
+<li>UTXO value in P2PK, bare multisig, and P2PKH addresses whose public key has appeared in any input (needs a full block scan plus <code>dumptxoutset</code>).
+<em>[One item unrelated to quantum exposure is withheld from this shared copy.]</em></li>
+</ol>
+<h2>7. Open questions for Pasta</h2>
+<ol>
+<li><strong>Lane 4 key root (W6).</strong> Derive post-quantum keys from the BIP39 seed (or new encrypted randomness), not from <code>m/9'/coin'/64'/0'</code>? <em>Recommendation: yes, before any testnet user is asked to create post-quantum addresses; days of work.</em></li>
+<li><strong>ML-DSA-44 in lane 4 for v25.0?</strong> <em>Recommendation: yes, via a new leaf version that allows 8,000-byte pushes, and make it the wallet default for hot wallets (smaller than stateless SHRINCS, standard, stateless, likelier in hardware and exchange libraries), keeping SLH-DSA for cold storage and stateful SHRINCS as opt-in. Medium work.</em></li>
+<li><strong>Witness at activation, and its cap.</strong> <em>Recommendation: Option 2 with lane 4, cap witness so that base + witness fits the P2P limit or raise <code>MAX_PROTOCOL_MESSAGE_LENGTH</code> in the same activation; if it cannot be done by mid-December, keep lane 4 off mainnet until v25.1.</em></li>
+<li><strong>Fee target.</strong> The ¼ weight gives about 5 cents for ML-DSA-44, not 1. <em>Recommendation: accept 5 cents at the floor and rely on the coin-age rate for migration; do not chase 1 cent with a lower weight until block-space numbers are in.</em></li>
+<li><strong>Masternode post-quantum payouts on mainnet.</strong> <em>Recommendation: ask Platform now for a release that parses non-key-hash payouts, and set <code>PQMasternodePayoutHeight</code> in v25.0.</em></li>
+<li><strong>External-collateral exposure.</strong> <em>Recommendation: rely on the destination lock (A1); in parallel, tell owners that re-registering with <code>register_fund</code> to a fresh address with a separate payout removes the exposure.</em></li>
+<li><strong>Policy defaults in v25.0</strong>: <code>-permitbaremultisig=0</code>, P2PK non-standard to create, a warning on <code>signmessage</code>. <em>Recommendation: yes to all three; days.</em></li>
+<li><strong>Release signing.</strong> <em>Recommendation: add an SLH-DSA signature over <code>SHA256SUMS</code> from v25.0.</em></li>
+<li><strong>BIP324 hybrid ML-KEM.</strong> <em>Recommendation: after v25.1.</em></li>
+<li><strong>ProTx payload size</strong> (with A1). <em>Recommendation: decide whether v25.0 ProTx carry proofs of possession; if they do, raise <code>MAX_TX_EXTRA_PAYLOAD</code> for the new ProTx version only.</em></li>
+</ol>
+
+</main></body></html>

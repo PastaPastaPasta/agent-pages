@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Blog post draft</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+nav{font-size:14px;margin-bottom:18px}
+a{color:var(--acc)}
+h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
+h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.4em 0 .4em}
+code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;font-size:14px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
+.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
+ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+</style>
+</head><body><main>
+<nav><a href="./">All documents</a></nav>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<blockquote>
+<p><strong>Note for the reviewer (not part of the post)</strong></p>
+<p>DRAFT 1, 4 December 2026. Not published. QuantumExplorer checks it before it goes anywhere.</p>
+<p>For the reviewer, not part of the post:</p>
+<ul>
+<li>Every date is from ROADMAP.md draft 1 and has no slack. If you would rather not commit to days in public, the table works with &quot;early January&quot;, &quot;February&quot; and &quot;mid-March&quot; only.</li>
+<li>Please check the two Platform paragraphs in particular. They commit Platform to following Core's quorum change and say nothing firm about the shielded pool.</li>
+<li>The post does not say &quot;quantum-proof&quot; or &quot;fully quantum safe&quot;. The section &quot;What this does not do&quot; is there so that nobody can later say we claimed more than we delivered.</li>
+<li>Left out on purpose: the share of masternode collateral keys that are already public, any security-level figure for BLS12-381, and anything about how a break might work.</li>
+</ul>
+</blockquote>
+<h1>Dash is moving to post-quantum cryptography. Here is the plan.</h1>
+<p>On 1 December the NSA published an advisory urging an immediate move to post-quantum cryptography. It names no break. But it lists as unapproved the kinds of elliptic curves that almost every cryptocurrency depends on, including the pairing-based cryptography behind Dash's quorums.</p>
+<p>We do not know what the authors know. We have decided to plan as if the warning is real and the notice is short. This post says what we are changing, in what order, and when.</p>
+<h2>What is at stake</h2>
+<p>Dash uses elliptic curves in two places:</p>
+<ul>
+<li><strong>Signatures on funds and masternode keys.</strong> These are ECDSA, as in Bitcoin.</li>
+<li><strong>Quorum signatures.</strong> These are BLS. They power ChainLocks, InstantSend and Dash Platform.</li>
+</ul>
+<p>A large enough quantum computer breaks both. Hash functions, proof of work and the structure of the chain are not affected in the same way.</p>
+<h2>Our principles</h2>
+<ol>
+<li><strong>Long-lived keys first.</strong> A key that sits on chain for years is the most exposed. Keys that live for hours can follow.</li>
+<li><strong>Nobody's coins are frozen in advance.</strong> We will not lock or restrict old funds unless a break is proven. Moving to new addresses will be voluntary.</li>
+<li><strong>Standard cryptography.</strong> For signatures we are using ML-DSA, the lattice-based scheme standardised by NIST as FIPS 204.</li>
+<li><strong>Put the new keys on chain once.</strong> After that, each further improvement is a software upgrade, not another migration for every masternode owner.</li>
+</ol>
+<h2>The plan</h2>
+<p>There will be no Dash Core 24.1. Its work moves into version 25, which comes in two steps.</p>
+<h3>Dash Core 25.0: post-quantum keys for every masternode</h3>
+<ul>
+<li><strong>New keys.</strong> Every masternode registers post-quantum keys for its owner, voting and operator roles, next to the keys it has today.</li>
+<li><strong>A lock for collateral.</strong> An owner can lock a masternode's collateral so that it only moves with a signature from the new post-quantum owner key. The key that holds the 1,000 or 4,000 DASH can stay on a hardware wallet. On its own it will no longer be enough to move the coins.</li>
+<li><strong>Governance.</strong> Votes move to the new voting keys.</li>
+</ul>
+<h3>Dash Core 25.1: quorums and funds</h3>
+<ul>
+<li><strong>Quorums move to a larger curve.</strong> Quorum keys are short-lived, and compact quorum signatures are what make ChainLocks, InstantSend and Platform's proofs small. As a first step these keys move to a much larger curve.</li>
+<li><strong>A lattice-based fallback ships in the same release.</strong> It lets masternodes sign ChainLocks with their post-quantum keys alone. It will be in the software, switched off, and ready to turn on if the larger curve is ever in doubt.</li>
+<li><strong>Post-quantum addresses for everyone.</strong> A new address type protects coins with post-quantum signatures. We have a hash-based design in testing and are building a lattice-based one beside it before we choose the default.</li>
+<li><strong>An emergency switch.</strong> The software will be able to retire the old signature scheme for spending. That switch is used only on proof of a break.</li>
+<li><strong>Enforcement.</strong> Masternodes that have not registered the new keys leave the masternode list.</li>
+</ul>
+<h3>Dash Platform</h3>
+<p>Platform follows on its own, faster release cycle, coordinated with Core's quorum change. Platform's validator sets come from the same quorums, so they move to the larger curve as well.</p>
+<p>Platform's shielded pool needs cryptography that does not exist in production form anywhere yet. We are following the research closely, in particular the work of the Zcash developers, and will write about it separately.</p>
+<h2>Timeline</h2>
+<p>These are targets. Each depends on review and on testing on testnet, and we will say so if one moves.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>When</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>December 2026</td>
+<td>Specifications published for review. Dash Core 25.0 on testnet</td>
+</tr>
+<tr>
+<td>Early January 2027</td>
+<td>Dash Core 25.0 released. Masternodes, miners and exchanges upgrade</td>
+</tr>
+<tr>
+<td>About 1 February</td>
+<td>25.0 activates. Masternodes register their post-quantum keys</td>
+</tr>
+<tr>
+<td>Early February</td>
+<td>Dash Core 25.1 released</td>
+</tr>
+<tr>
+<td><strong>By 15 March 2027</strong></td>
+<td>25.1 active: quorums on the larger curve, post-quantum addresses available, the lattice fallback in place</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What this does not do</h2>
+<p>We would rather say this now than be asked later.</p>
+<ul>
+<li><strong>The larger curve buys time; it is not post-quantum.</strong> That is why the lattice fallback ships with it, and why the long-term design builds quorums on the post-quantum keys.</li>
+<li><strong>InstantSend has no post-quantum design yet.</strong> If the quorum curve were broken, InstantSend would be paused until it has one. ChainLocks would continue on the fallback.</li>
+<li><strong>Coins stay where their owners leave them.</strong> A coin at an old address is exactly as safe as its signature scheme. Moving it will be your choice, and we will make it cheap.</li>
+<li><strong>CoinJoin keeps working for today's addresses.</strong> Mixing coins that sit at post-quantum addresses will not be ready by March. Post-quantum signatures are too large for mixing transactions as they are built now.</li>
+<li><strong>Hardware wallets do not support post-quantum signatures today.</strong> Until they do, a post-quantum address means a key held in software. The collateral lock exists so that masternode owners do not have to choose between a hardware wallet and protection.</li>
+</ul>
+<h2>What you need to do</h2>
+<ul>
+<li><strong>Masternode owners and operators:</strong> upgrade to 25.0 in January, and register your new keys once it activates. One transaction per masternode does it. Upgrade again to 25.1 in February. We will publish a step-by-step guide, including for collateral held on a hardware wallet, before 25.0 is released.</li>
+<li><strong>Everyone holding Dash:</strong> nothing today. Upgrade your wallet when the new versions come out.</li>
+<li><strong>Miners and pools:</strong> two upgrades, in January and February.</li>
+<li><strong>Exchanges and integrators:</strong> two upgrades. From 25.1 there is a new address type, transactions that use it are several kilobytes, and the quorum signature format changes. Details and test vectors will come with the 25.1 release candidate.</li>
+</ul>
+<p>Specifications, code and test results will be public as each piece is ready for review. If you find a problem in any of it, we want to hear it.</p>
+
+</main></body></html>

@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Roadmap to 15 March 2027</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+nav{font-size:14px;margin-bottom:18px}
+a{color:var(--acc)}
+h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
+h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.4em 0 .4em}
+code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;font-size:14px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
+.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
+ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+</style>
+</head><body><main>
+<nav><a href="./">All documents</a></nav>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<h1>Dash quantum-safety roadmap to 15 March 2027</h1>
+<p><strong>Draft 2, Friday 4 December 2026, about 19:10 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<ul>
+<li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
+<li><strong>In this draft:</strong> four of the five subsystem audits (<code>audit/a1</code> to <code>a4</code>). <strong>Still to come:</strong> the Platform consensus audit (A5) and lane 5's DIP.</li>
+<li><strong>Dates:</strong> all dates are Mondays to Fridays in UTC. 15 March 2027 is a Monday.</li>
+</ul>
+<h2>1. What &quot;quantum safe on 15 March&quot; means</h2>
+<p>Decided by Pasta on 4 December. On 15 March 2027, on mainnet:</p>
+<ol>
+<li><strong>Every long-lived key the chain trusts has a lattice key on chain.</strong> Each masternode has an ML-DSA-87 owner key, an ML-DSA-44 voting key and an ML-DSA-65 operator key. Masternodes without them are out of the list.</li>
+<li><strong>Collateral cannot be taken with the collateral key alone.</strong> An owner can lock it so that only a release signed by the lattice owner key lets it move.</li>
+<li><strong>Anyone can hold coins behind a post-quantum signature.</strong> The output type is active and wallets can use it. The switch that retires ECDSA spending is built and armed, and is fired only on proof of a break.</li>
+<li><strong>Quorums run on a larger curve with a lattice fallback in the binary.</strong> Quorum keys live for hours to days and move to BLS24-509. The fallback (ChainLocks by lattice certificates) ships dormant with a trigger that does not depend on BLS.</li>
+<li><strong>Governance, <code>mnauth</code> and the other masternode-signed messages use the lattice keys</strong> (which of them, and when, is what the audits decide).</li>
+<li><strong>Platform consensus accepts all of the above.</strong> The shielded pool is the named exception: it follows what Zcash does.</li>
+</ol>
+<p>Why this order (Pasta): once lattice keys are on chain, every later step is code, not another migration by every owner. That includes a lattice-based DKG that keeps a short-lived BLS key for compact proofs, or another short-lived key if pairings fail outright.</p>
+<h3>What it does not mean</h3>
+<p>These stay true on 15 March and the blog post must not claim otherwise.</p>
+<ul>
+<li><strong>BLS24-509 is margin, not quantum safety.</strong> It is an elliptic curve. A quantum computer that breaks today's curve breaks it too, with a larger machine. ChainLocks, InstantSend and Platform blocks stay on it until the fallback is switched on.</li>
+<li><strong>Quorum keys are public before they sign anything</strong> (audit A2). A quorum's public key can be computed from public DKG data. An attacker who needs minutes per key breaks every quorum before it is used, including Platform's one-hour quorums. &quot;Short-lived&quot; protects only against an attacker who needs longer than the quorum lives; beyond that, only the size of the curve stands in the way.</li>
+<li><strong>InstantSend has no post-quantum form.</strong> A lattice certificate per lock is 109 to 208 kB at today's quorum shape, which is gigabytes a day per node. If BLS breaks, InstantSend is switched off until a new design exists.</li>
+<li><strong>Mainnet has no kill switch today.</strong> Sporks are constants on mainnet (<code>src/spork.cpp:184</code>). Switching InstantSend off, pausing asset unlocks or turning the fallback on all need consensus triggers that v25.1 has to build.</li>
+<li><strong>Coins that are not moved stay on ECDSA.</strong> Nobody's funds are locked ahead of a proven break.</li>
+<li><strong>CoinJoin cannot mix post-quantum coins by March</strong> (audit A3). It is limited to key-hash addresses in five places, and only 26 ML-DSA-44 input-output pairs fit in a standard 100 kB transaction. Mixing continues for legacy coins.</li>
+<li><strong>Platform's shielded pool</strong> has no post-quantum construction yet.</li>
+</ul>
+<h2>2. The two releases</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>v25.0</th>
+<th>v25.1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Purpose</td>
+<td>Get lattice keys on chain and protect collateral</td>
+<td>Switch quorums, open post-quantum funds, enforce</td>
+</tr>
+<tr>
+<td>Consensus content</td>
+<td>Lane 5: lattice owner, voting and operator keys; collateral lock. Lane 1's key registration only (BLS24-509 operator key). Lane 6: age bounds on quorum signatures and other small hardening</td>
+<td>Lane 1: quorums on BLS24-509. Lane 4: post-quantum outputs, a witness section, the tripwire armed. Lane 3: lattice ChainLock certificates, dormant. Removal of masternodes without new keys</td>
+</tr>
+<tr>
+<td>Also carries</td>
+<td>Everything merged for 24.1 (24.1 is skipped), the fee floor if it is ready</td>
+<td>Fixes from the v25.0 registration period</td>
+</tr>
+<tr>
+<td>Code complete</td>
+<td><strong>Fri 18 Dec 2026</strong></td>
+<td><strong>Mon 25 Jan 2027</strong></td>
+</tr>
+<tr>
+<td>rc.1 on testnet</td>
+<td>Mon 21 Dec</td>
+<td>Wed 27 Jan</td>
+</tr>
+<tr>
+<td>Final</td>
+<td><strong>Tue 5 Jan 2027</strong></td>
+<td><strong>Mon 8 Feb 2027</strong></td>
+</tr>
+<tr>
+<td>85% of masternodes upgraded, EHF signal mined</td>
+<td>by Mon 18 Jan</td>
+<td>by Mon 22 Feb</td>
+</tr>
+<tr>
+<td>Active on mainnet</td>
+<td><strong>about Mon 1 Feb</strong></td>
+<td><strong>Mon 8 to Mon 15 Mar</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>How the activation dates are worked out: an EHF signal needs the 85% quorum, so about 85% of masternodes on the new version. After the signal, miners signal through one 4,032-block window (about seven days) and the rules lock in for one more. That is two to three weeks after the signal, and four to five weeks after a final release. <strong>There is no slack in either column.</strong> Section 9 lists what buys some.</p>
+<h2>3. External timeline: who does what, when</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>When</th>
+<th>Masternode owners and operators</th>
+<th>Users and wallets</th>
+<th>Miners and pools</th>
+<th>Exchanges, explorers, integrators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mon 7 Dec</td>
+<td>Read the blog post</td>
+<td>Read the blog post</td>
+<td></td>
+<td>Notice with the two release dates</td>
+</tr>
+<tr>
+<td>21 Dec to 4 Jan</td>
+<td>Try key registration and the collateral lock on testnet</td>
+<td></td>
+<td>Run rc.1 on testnet</td>
+<td>Test against rc.1</td>
+</tr>
+<tr>
+<td>Tue 5 Jan</td>
+<td><strong>Upgrade to v25.0</strong> within two weeks</td>
+<td>Upgrade</td>
+<td><strong>Upgrade to v25.0</strong></td>
+<td>Upgrade</td>
+</tr>
+<tr>
+<td>about 1 Feb</td>
+<td><strong>Register the new keys</strong> (one transaction per masternode). Owners with collateral on a hardware wallet: set the collateral lock</td>
+<td>Nothing yet</td>
+<td></td>
+<td>New fields appear in masternode RPC output; nothing existing changes</td>
+</tr>
+<tr>
+<td>1 Feb to 8 Mar</td>
+<td>Registration window. A public count of registered masternodes is published weekly</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Mon 8 Feb</td>
+<td><strong>Upgrade to v25.1</strong> within two weeks</td>
+<td>Upgrade; wallets with post-quantum addresses ship</td>
+<td><strong>Upgrade to v25.1</strong></td>
+<td>Upgrade; new address type, larger transactions, new quorum signature format</td>
+</tr>
+<tr>
+<td>8 to 15 Mar</td>
+<td>Masternodes without new keys leave the list. Quorums switch to the larger curve</td>
+<td>Post-quantum addresses usable. Moving coins is voluntary</td>
+<td></td>
+<td>Verify ChainLocks and InstantSend locks in the new format</td>
+</tr>
+<tr>
+<td>After 15 Mar</td>
+<td></td>
+<td>Hardware-wallet support for post-quantum keys as vendors ship it</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Platform</strong> (QuantumExplorer's team owns the dates; about one month from development to active):</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>When</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>by Mon 4 Jan</td>
+<td>Core hands over frozen interfaces: masternode RPC fields for the new keys, the BLS24-509 quorum formats, the heights</td>
+</tr>
+<tr>
+<td>4 Jan to 5 Feb</td>
+<td>Platform development: Tenderdash and Drive accept BLS24-509 quorum keys and signatures; masternode identities read the new keys; the SDKs verify the new proofs</td>
+</tr>
+<tr>
+<td>about 8 Feb</td>
+<td>Platform release on testnet, together with Core v25.1 rc</td>
+</tr>
+<tr>
+<td>about 8 Mar</td>
+<td>Platform active on mainnet, at or before Core's quorum switch</td>
+</tr>
+<tr>
+<td>No date</td>
+<td>Shielded pool: follows Zcash</td>
+</tr>
+</tbody>
+</table></div>
+<p>Lane 1 keeps an option that removes the hard link: Platform's quorum type can stay on BLS12-381 while Core's other quorums move, and switch later with Platform's own release. It is the fallback if Platform is late, at the price of leaving the credit pool on the old curve for that time.</p>
+<h2>4. Internal timeline</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Week of</th>
+<th>v25.0 track</th>
+<th>v25.1 track</th>
+<th>Decisions and gates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>30 Nov</strong> (now)</td>
+<td>Lane 5 started 4 Dec. Five audits started 4 Dec</td>
+<td>Lanes 1 to 4 in fix rounds (lanes 1, 2, 4 fifth; lane 3 fourth)</td>
+<td>Blog draft to QuantumExplorer</td>
+</tr>
+<tr>
+<td><strong>7 Dec</strong></td>
+<td>Mon: audits consolidated; blog post out. Tue: lane 5 DIP and first reviewable code; independent review starts. Lane 1 splits out its key-registration part</td>
+<td>Lanes 1, 3, 4: next independent review on each new head</td>
+<td><strong>Fri 11 Dec: v25.0 scope frozen; activation method; who may add the operator key; go-ahead to open pull requests</strong></td>
+</tr>
+<tr>
+<td><strong>14 Dec</strong></td>
+<td>Mon: pull requests to dashpay/dash as stacked drafts, one deployment each. Review rounds until clean. <strong>Fri 18: code complete</strong></td>
+<td>Lane 4: witness section and ML-DSA-44 key type begin once decided</td>
+<td><strong>Fri 18 Dec: witness section yes or no</strong></td>
+</tr>
+<tr>
+<td><strong>21 Dec</strong></td>
+<td>Mon: rc.1; testnet activation</td>
+<td>Combined branch of lanes 1, 3, 4 on top of the v25.0 branch</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>28 Dec</strong></td>
+<td>Testnet soak over the holidays; fix rounds as needed; rc.2 if needed</td>
+<td>Devnet harness runs for each lane and the combination</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>4 Jan</strong></td>
+<td>Mon: go or no-go. <strong>Tue 5: v25.0.0 final</strong></td>
+<td>Interfaces frozen for Platform. Lane 3: trigger that does not depend on BLS</td>
+<td><strong>Mon 4 Jan: Platform switches with Core, or stays on the old curve at first. Fri 8 Jan: funds scheme (hash-based, lattice or both)</strong></td>
+</tr>
+<tr>
+<td><strong>11 Jan</strong></td>
+<td>Masternodes upgrading; watch the count</td>
+<td>Pull requests for v25.1 as stacked drafts; review rounds</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>18 Jan</strong></td>
+<td>EHF signal expected</td>
+<td>Review rounds until clean</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>25 Jan</strong></td>
+<td></td>
+<td><strong>Mon 25: code complete. Wed 27: rc.1; testnet quorum switch with Platform's testnet</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><strong>1 Feb</strong></td>
+<td><strong>v25.0 active.</strong> Registration window opens</td>
+<td>Testnet soak; rc.2 if needed</td>
+<td><strong>Removal height set from the registration count</strong></td>
+</tr>
+<tr>
+<td><strong>8 Feb</strong></td>
+<td>Registration count published weekly</td>
+<td><strong>Mon 8: v25.1.0 final</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><strong>15 Feb</strong></td>
+<td></td>
+<td>Masternodes and miners upgrading</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>22 Feb</strong></td>
+<td></td>
+<td>EHF signal expected</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>1 Mar</strong></td>
+<td>Registration window closing</td>
+<td>Miner window</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>8 Mar</strong></td>
+<td></td>
+<td><strong>Active between 8 and 15 Mar</strong></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2>5. Workstreams</h2>
+<h3>5.1 Masternode keys and the collateral lock (lane 5, v25.0)</h3>
+<ul>
+<li><strong>State:</strong> started 4 December on the fork branch <code>feat/pq-masternode-keys</code>. Brief: <code>LANE5-masternode-keys.md</code>.</li>
+<li><strong>Keys (decided):</strong> owner ML-DSA-87, voting ML-DSA-44, operator ML-DSA-65 next to the BLS key.</li>
+<li><strong>Rules I gave the lane:</strong>
+<ul>
+<li>Once a masternode has a lattice owner key, no ECDSA owner signature is accepted for it again. This is per masternode and immediate, not a second network-wide date.</li>
+<li>What an operator authorises alone needs the lattice key and the BLS key together.</li>
+<li>Registration is additive for everything outside Core, so Platform and mobile wallets need no release before 1 February.</li>
+</ul>
+</li>
+<li><strong>The collateral key controls the masternode today</strong> (audit A1, the most important finding so far). A new ProRegTx signed only by the collateral key can name an existing masternode's collateral and replace that masternode, keys and all (<code>src/evo/specialtxman.cpp:465</code> to <code>:477</code>, <code>:1381</code> to <code>:1387</code>). A post-quantum owner key and a lock are both useless unless v25.0 refuses that replacement for a masternode that has a lattice owner key. Lane 5 has been told.</li>
+<li><strong>The lock:</strong> a release signed by the lattice owner key, naming the destination, must be on chain before the collateral can move. A fixed destination alone is not enough: with the collateral key broken, an attacker could push the coins to the owner's own address and eject the masternode.</li>
+<li><strong>The window before registration is wider than the call assumed</strong> (audit A3):
+<ul>
+<li>Every voting key that has ever voted is public, because the key is recoverable from the vote's signature.</li>
+<li>Where the voting key is the owner key, which is the RPC default when no voting address is given (<code>src/rpc/evo.cpp:239</code>), every vote has published the owner key too. An attacker who breaks it can take over the masternode.</li>
+<li>So the answer for mainnet is that every masternode registers before a break, and the weekly count in section 3 is how we see it.</li>
+</ul>
+</li>
+<li><strong>Open:</strong> who may add the operator's lattice key the first time. Audit A1 and I recommend the operator with its BLS key, with the owner able to override. An ML-KEM key is not needed (audit A2).</li>
+<li><strong>Payload limit:</strong> a registration with three lattice keys and their proofs of possession exceeds the 10,000-byte special-transaction limit, so the limit rises for the new transaction versions only.</li>
+</ul>
+<h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
+<ul>
+<li><strong>State:</strong> round 5 review says devnet only, with three major findings; fix round 5 is running.</li>
+<li><strong>The largest technical risk in this roadmap:</strong> by the lane's own numbers, BLS24-509 cannot carry ChainLocks at today's 400-member quorum shape on ordinary masternode hardware. Key-side DKG work is about 90 times today's (about 4 seconds of CPU per member for contributions at 400 members), and verification is about 10 times slower.</li>
+<li><strong>Ways out, to be decided by 11 December:</strong>
+<ol>
+<li>a smaller ChainLock quorum with a higher threshold on the new curve (lane 3 already uses 100 members with 75 signing);</li>
+<li>an optimised arithmetic backend in place of portable C;</li>
+<li>longer DKG phases.</li>
+</ol>
+</li>
+<li><strong>The EHF role is undecided too.</strong> On mainnet EHF signals come from the 400-member, 85% quorum (<code>src/kernel/chainparams.cpp:303</code>). Lane 1 maps EHF to the ChainLock type, so the same size problem applies.</li>
+<li><strong>The operator key is more than aggregation</strong> (audit A2). It signs every DKG message and receives every encrypted share, and its aggregated signature is the only thing that binds a quorum key to its members. Forging 300 operator signatures mints a ChainLock quorum; 50 mints an InstantSend quorum.
+<ul>
+<li>So the BLS24-509 operator key must be registered and replaced only with the lattice operator key or the lattice owner key, never with an old key alone. Lanes 1 and 5 have been told.</li>
+<li>The aggregated signature and the share encryption stay on the BLS24-509 operator key. A list of lattice signatures in its place would add 15 to 34 MB of chain a day and push a full <code>mnlistdiff</code> to 20 to 25 MB against a 3 MiB limit.</li>
+</ul>
+</li>
+<li><strong>No audited library:</strong> the lane uses RELIC with our own glue. An outside review of that code is needed before mainnet.</li>
+</ul>
+<h3>5.3 Lattice fallback for quorum signing (lane 3, dormant in v25.1)</h3>
+<ul>
+<li><strong>State:</strong> round 4 review: cryptography part safe for testnet; consensus part devnet only, one suspected major; fix round 4 is running.</li>
+<li><strong>Scope:</strong> ChainLocks only, with ML-DSA-65. A 75-of-100 certificate is 248 kB.</li>
+<li><strong>To add:</strong> a trigger that does not depend on BLS. EHF cannot be it (audit A2): masternodes sign a signal automatically once its window opens, anyone who can forge BLS can produce one, a stalled quorum system cannot produce one after about four days, and activation still takes 14 to 21 days of miner voting.
+<ul>
+<li>The audit's proposal: a BLS12-381 tripwire (a bounty only a discrete-log solver can claim) next to lane 4's secp256k1 one, with a height set in a release as backup.</li>
+<li>What the trigger does: turns the lattice certificates on, switches InstantSend off by consensus, and pauses asset unlocks, which are the one place a forged quorum signature moves Core funds directly.</li>
+</ul>
+</li>
+<li><strong>One key:</strong> the masternode's on-chain ML-DSA-65 operator key should also be the lane's attestation key, so no second registration is needed.</li>
+<li><strong>Later (after March):</strong> the lattice key as the primary input to a DKG, as Pasta described.</li>
+</ul>
+<h3>5.4 Funds (lane 4, v25.1)</h3>
+<ul>
+<li><strong>State:</strong> round 5 review says safe for testnet in both parts; fix round 5 is running.</li>
+<li><strong>Built:</strong> SHRINCS and SLH-DSA outputs, hybrid scripts, masternode payouts to post-quantum addresses, the tripwire and the retirement of ECDSA.</li>
+<li><strong>To add:</strong> ML-DSA-44 as another key type (QuantumExplorer wants lattice; Pasta wants both ready), and a witness section for these outputs only, so signatures get a quarter fee weight and can be pruned.</li>
+<li><strong>The witness section must be decided before the output type activates anywhere public.</strong> Adding it afterwards needs a new output version and a second migration.</li>
+<li><strong>Audit A4 on the witness and on lattice keys:</strong>
+<ul>
+<li>A 2 MB base plus a 4 MB witness cap exceeds the 3 MiB P2P message limit (<code>src/net.h:83</code>); the cap or the limit has to change in the same activation.</li>
+<li>Masternodes may not prune (<code>src/init.cpp:1417</code>), so pruning witnesses relieves ordinary nodes, not masternodes.</li>
+<li>ML-DSA-44 cannot be added as just another key type: lane 4 caps pushes inside a leaf script at 520 bytes and the key is 1,312. It needs a new leaf version, one to two weeks of work.</li>
+<li>At 100 duffs per byte and an assumed USD 50 per DASH, an ML-DSA-44 payment costs about 19 cents, or 5 cents with a quarter-weight witness. Only first-use SHRINCS with a witness (1.5 cents) or the coin-age rate comes near one cent.</li>
+</ul>
+</li>
+<li><strong>A wallet finding to fix before any post-quantum address is used</strong> (audit A4). An encrypted wallet stores its BIP32 master public key and chain code unencrypted. Lane 4 derives its post-quantum keys under that master, so after a break a copy of the wallet file would give them up without the passphrase. Lanes 4 and 5 have been told to derive post-quantum keys from secret material that never has an elliptic-curve public form.</li>
+<li><strong>Masternode payouts to post-quantum addresses</strong> depend on a Platform release that can read a payout script that is not a key hash.</li>
+<li><strong>Measured spend sizes</strong> (one input, one output): ECDSA 191 B; ML-DSA-44 about 3.8 kB; SHRINCS stateless 5.9 kB, stateful first use 0.7 kB; SLH-DSA 8.0 kB.</li>
+</ul>
+<h3>5.5 P-384 threshold VRF (lane 2)</h3>
+<p>Not in the call's plan. It is the alternative short-lived quorum key if pairings fail but ordinary curves hold for a while. Fix round 5 is running. I propose it ships in neither release and stays on the fork as an option. It conflicts with lane 1 in about 40 files.</p>
+<h3>5.6 Small hardening changes for v25.0 (lane 6, started 4 December)</h3>
+<p>Found by the audits; each is small and each is first reproduced by a test on develop. Fork branch <code>feat/pq-quorum-hardening</code>. Brief: <code>LANE6-quorum-hardening.md</code>.</p>
+<ol>
+<li>InstantSend locks only from a recent quorum. Today a lock is accepted from a quorum of any past cycle, so an old quorum key broken at leisure still works.</li>
+<li>EHF signals only from a quorum active at the signal's block. Today any 400-member 85% quorum ever mined will do.</li>
+<li><code>platformban</code> only from an active Platform quorum.</li>
+<li><code>qwatch</code> only for verified masternodes. Today any peer can get all DKG traffic, encrypted shares included.</li>
+<li>Mainnet spork messages no longer relayed (audit A3).</li>
+<li>Policy defaults (audit A4): bare multisig and new pay-to-public-key outputs not standard; a warning that <code>signmessage</code> publishes the address's public key.</li>
+</ol>
+<p>Also from the audits, outside the lane: an SLH-DSA signature over the release checksums from v25.0; the orphan-vote cache cap (lane 5).</p>
+<h3>5.7 The reactive stage</h3>
+<p>Built in lane 4 and armed in v25.1, fired only on proof: the tripwire (a bounty output that only a discrete-log solver can spend) and the retirement of ECDSA spending. Old funds are not locked before that.</p>
+<h2>6. Platform consensus</h2>
+<p>Audit A5 is reading Platform, Tenderdash, rust-dashcore and base-sdk now. Until it reports, the known items are:</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>What changes</th>
+<th>Needed by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Validator sets</td>
+<td>Tenderdash and Drive take the quorum threshold key from Core: 256-byte keys and 64-byte signatures on BLS24-509, about ten times slower to verify</td>
+<td>Core's quorum switch, or later if Platform's quorum type stays on the old curve</td>
+</tr>
+<tr>
+<td>What Platform verifies of Core</td>
+<td>ChainLock and InstantSend lock formats in block proposals and asset-lock proofs</td>
+<td>Core's quorum switch</td>
+</tr>
+<tr>
+<td>Masternode identities</td>
+<td>Built from owner, voting and payout data. Lane 5 keeps the existing fields unchanged; the new keys are additional</td>
+<td>Nothing by 1 February if lane 5 holds to that; reading the new keys later</td>
+</tr>
+<tr>
+<td>Identity keys</td>
+<td>An ML-DSA key type for identities (QuantumExplorer said Platform has ML-DSA-65)</td>
+<td>Platform's own schedule</td>
+</tr>
+<tr>
+<td>Credit pool</td>
+<td>Withdrawals are signed by a Platform quorum; a forged quorum signature drains the pool</td>
+<td>The quorum switch; the lattice fallback after</td>
+</tr>
+<tr>
+<td>Shielded pool</td>
+<td>Soundness and privacy both fail under a break. Follows Zcash. QuantumExplorer has a design for encrypting notes with ML-KEM, which protects privacy only</td>
+<td>No date</td>
+</tr>
+</tbody>
+</table></div>
+<h2>7. Subsystem audit</h2>
+<p>Five audits started on 4 December (briefs in <code>audit/</code>). This table is my expectation before they report.</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Subsystem</th>
+<th>Depends on today</th>
+<th>Expected change</th>
+<th>Release</th>
+<th>Audit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Collateral</td>
+<td>ECDSA key, published by every external-collateral registration (the hardware-wallet path); 2,979 of 3,009 by another thread's count, which A1 could not re-check</td>
+<td>Collateral lock, and no replacement of a masternode by the collateral key alone</td>
+<td>v25.0</td>
+<td><strong>A1 done</strong></td>
+</tr>
+<tr>
+<td>Owner key</td>
+<td>An ECDSA key hash that can never change today; public after the first ProUpRegTx, or whenever voting = owner</td>
+<td>A new transaction signed by both the old and the new key; the ECDSA key stops counting in the block that mines it</td>
+<td>v25.0</td>
+<td><strong>A1 done</strong></td>
+</tr>
+<tr>
+<td>Operator keys</td>
+<td>BLS12-381</td>
+<td>Lattice key added by the operator with its BLS key, owner can override; one transaction with lane 1's key is 5,749 B, under the 10,000 B payload limit. Same key as lane 3's attestation key</td>
+<td>v25.0</td>
+<td><strong>A1 done</strong></td>
+</tr>
+<tr>
+<td>Masternode list state</td>
+<td>About 1.05 MB at 3,000 masternodes</td>
+<td>About 13.6 MB with full voting and operator keys and an owner key id; a full copy is written every 576 blocks</td>
+<td>v25.0</td>
+<td><strong>A1 done</strong></td>
+</tr>
+<tr>
+<td><code>mnauth</code></td>
+<td>BLS operator signature</td>
+<td>Both operator keys sign</td>
+<td>v25.0</td>
+<td><strong>A1 done</strong></td>
+</tr>
+<tr>
+<td>Light-client lists (<code>mnlistdiff</code>, <code>qrinfo</code>)</td>
+<td>48-byte keys per entry</td>
+<td>Key ids, keys fetched on demand: full ML-DSA-65 keys would break the 3 MiB message limit at about 1,490 masternodes. Light clients need no owner or voting keys</td>
+<td>v25.0</td>
+<td><strong>A1 done</strong></td>
+</tr>
+<tr>
+<td>Removing masternodes without new keys</td>
+<td>PoSe</td>
+<td>PoSe cannot do it (it scores only quorum members, and the BLS key can lift a ban). A consensus rule at a deadline height instead. At least 100 Evo masternodes must have upgraded first, or Platform's quorum cannot form</td>
+<td>v25.1</td>
+<td><strong>A1 done</strong></td>
+</tr>
+<tr>
+<td>DKG, commitments, signing</td>
+<td>BLS12-381; every DKG message signed by, and every share encrypted to, the operator's BLS key</td>
+<td>BLS24-509 for the quorum key and for the operator key that signs and decrypts; no ML-KEM key</td>
+<td>v25.1</td>
+<td><strong>A2 done</strong></td>
+</tr>
+<tr>
+<td>ChainLocks</td>
+<td>BLS threshold signature</td>
+<td>BLS24-509; lattice certificates dormant</td>
+<td>v25.1</td>
+<td><strong>A2 done</strong></td>
+</tr>
+<tr>
+<td>InstantSend</td>
+<td>BLS threshold signature, accepted from any past cycle</td>
+<td>Age bound in v25.0 (lane 6); BLS24-509 in v25.1; off by consensus on a trigger</td>
+<td>v25.0, v25.1</td>
+<td><strong>A2 done</strong></td>
+</tr>
+<tr>
+<td>EHF signals</td>
+<td>BLS signature of any 400-member 85% quorum ever mined</td>
+<td>Age bound in v25.0 (lane 6); quorum shape on BLS24-509 undecided; never the emergency switch</td>
+<td>v25.0, v25.1</td>
+<td><strong>A2 done</strong></td>
+</tr>
+<tr>
+<td>Asset unlocks</td>
+<td>Platform quorum signature</td>
+<td>Pause on a trigger</td>
+<td>v25.1</td>
+<td><strong>A2 done</strong></td>
+</tr>
+<tr>
+<td>DKG traffic to watchers (<code>qwatch</code>)</td>
+<td>Open to any peer</td>
+<td>Verified masternodes only (lane 6)</td>
+<td>v25.0</td>
+<td><strong>A2 done</strong></td>
+</tr>
+<tr>
+<td>Governance votes</td>
+<td>ECDSA voting key for funding votes; BLS operator key for triggers and every other signal</td>
+<td>ML-DSA-44 votes at 2,507 B each. Medium work: 96-byte signature caps, a new wallet key type, activation by height. Changing a voting key deletes that masternode's votes (<code>governance.cpp:1233</code>)</td>
+<td>v25.0</td>
+<td><strong>A3 done</strong></td>
+</tr>
+<tr>
+<td>Governance storage</td>
+<td>3,000 voters</td>
+<td>Upper bound with ML-DSA-44: 7.5 MB per proposal, about 300 MB per cycle at 40 proposals. The orphan-vote cache (1 million entries) would grow to 2.7 GB and one key holder can fill it: cap it in bytes</td>
+<td>v25.0</td>
+<td><strong>A3 done</strong></td>
+</tr>
+<tr>
+<td>Treasury</td>
+<td>Voting keys</td>
+<td>Broken voting keys are enough to pass a proposal that honest triggers then pay. Closed by the voting-key change</td>
+<td>v25.0</td>
+<td><strong>A3 done</strong></td>
+</tr>
+<tr>
+<td>Sporks</td>
+<td>One ECDSA key, public</td>
+<td>No effect on mainnet, but spork messages still relay: stop relaying them</td>
+<td>v25.0</td>
+<td><strong>A3 done</strong></td>
+</tr>
+<tr>
+<td>CoinJoin</td>
+<td>BLS-signed queue and broadcast messages; ECDSA inputs</td>
+<td>Queue messages move to the operator's lattice key. No elliptic-curve privacy to break. Cannot take post-quantum coins by March (section 1)</td>
+<td>v25.1 for the messages</td>
+<td><strong>A3 done</strong></td>
+</tr>
+<tr>
+<td>Funds and scripts</td>
+<td>ECDSA; 160-bit hashes</td>
+<td>Post-quantum outputs with 32-byte hashes (lane 4); bare multisig and new pay-to-public-key outputs non-standard (lane 6)</td>
+<td>v25.0 policy, v25.1 outputs</td>
+<td><strong>A4 done</strong></td>
+</tr>
+<tr>
+<td>Wallet key derivation</td>
+<td>BIP32; the master public key and chain code sit unencrypted in an encrypted wallet</td>
+<td>Post-quantum keys derived outside BIP32 (lanes 4 and 5)</td>
+<td>v25.0 for lane 5's keys, v25.1</td>
+<td><strong>A4 done</strong></td>
+</tr>
+<tr>
+<td>Reused addresses</td>
+<td>Masternode payouts, pool payouts, treasury payees</td>
+<td>Post-quantum payouts once Platform can read them</td>
+<td>v25.1 or after</td>
+<td><strong>A4 done</strong></td>
+</tr>
+<tr>
+<td>Hardware wallets</td>
+<td>ECDSA only; external registration publishes the collateral key</td>
+<td>Collateral lock as the second factor now; vendor firmware later (status not verified)</td>
+<td>v25.0, then vendors</td>
+<td><strong>A4 done</strong></td>
+</tr>
+<tr>
+<td>Message signing</td>
+<td>ECDSA; publishes the address's public key</td>
+<td>A warning now (lane 6); a post-quantum form later</td>
+<td>v25.0 warning, later</td>
+<td><strong>A4 done</strong></td>
+</tr>
+<tr>
+<td>DashPay contact encryption in the wallet</td>
+<td>secp256k1 key exchange</td>
+<td>Recorded traffic decryptable later, revealing contacts and payment links; needs a hybrid exchange</td>
+<td>after March</td>
+<td><strong>A4 done</strong></td>
+</tr>
+<tr>
+<td>P2P transport (BIP324)</td>
+<td>Elliptic-curve key exchange; encrypts, authenticates nobody</td>
+<td>Hybrid ML-KEM exchange, about 2.3 kB per connection</td>
+<td>after March</td>
+<td><strong>A4 done</strong></td>
+</tr>
+<tr>
+<td>Release signing</td>
+<td>GPG</td>
+<td>An SLH-DSA signature over the checksums</td>
+<td>v25.0</td>
+<td><strong>A4 done</strong></td>
+</tr>
+<tr>
+<td>Platform consensus</td>
+<td>Section 6</td>
+<td>Section 6</td>
+<td>with v25.1</td>
+<td>A5</td>
+</tr>
+</tbody>
+</table></div>
+<h2>8. Decisions needed</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Decision</th>
+<th>By</th>
+<th>My recommendation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Blog post wording and date (QuantumExplorer checks it first)</td>
+<td>Mon 7 Dec</td>
+<td>Publish Monday; say &quot;post-quantum keys for everything long-lived&quot; and not &quot;quantum-proof&quot;</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Quorum shapes on BLS24-509 for ChainLocks and for EHF signals (section 5.2)</td>
+<td>Fri 11 Dec</td>
+<td>A 100-member quorum with a 75% threshold for both, plus the optimised backend; lane 1 is producing the numbers for 100, 200 and 400 members</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Activation method for the two deployments</td>
+<td>Fri 11 Dec</td>
+<td>EHF as usual, with a 2,016-block window for these two; it saves about a week each</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Go-ahead to open pull requests on dashpay/dash for v25.0 (this project has been fork-only)</td>
+<td>Fri 11 Dec</td>
+<td>Yes, from Mon 14 Dec, as drafts</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Who adds the operator's lattice key the first time</td>
+<td>Fri 11 Dec</td>
+<td>Either the owner or the operator's BLS key, once; the owner alone afterwards</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Register an ML-KEM key per operator in v25.0</td>
+<td>Fri 11 Dec</td>
+<td>No (audit A2): it buys nothing until the threshold scheme itself is post-quantum, and costs about 20 times the DKG traffic</td>
+</tr>
+<tr>
+<td>7</td>
+<td>v25.0 is cut from develop with all of 24.1's content</td>
+<td>Fri 11 Dec</td>
+<td>Yes; knst to confirm what is not ready</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Witness section for post-quantum outputs</td>
+<td>Fri 18 Dec</td>
+<td>Yes, for the new output type only (PLAN.md section 4, Option 2)</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Platform's quorum type: switch with Core or stay on BLS12-381 at first</td>
+<td>Mon 4 Jan</td>
+<td>Switch together if Platform's testnet is ready by 8 February; otherwise stay and follow</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Funds: hash-based, lattice or both</td>
+<td>Fri 8 Jan</td>
+<td>Both key types active; wallets default to ML-DSA-44 only if hardware vendors say they will support it</td>
+</tr>
+<tr>
+<td>11</td>
+<td>The emergency trigger, and what it does</td>
+<td>Fri 8 Jan</td>
+<td>A BLS12-381 tripwire next to lane 4's secp256k1 one, with a release-set height as backup. On firing: lattice ChainLock certificates on, InstantSend off, asset unlocks paused</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Removal height for masternodes without new keys (a consensus rule, not PoSe)</td>
+<td>about 1 Feb</td>
+<td>Set it when 90% have registered and at least 100 Evo masternodes have, and not before v25.1 activates</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Lane 2 (P-384)</td>
+<td>Fri 11 Dec</td>
+<td>Keep on the fork; ship in neither release</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Governance vote storage with 2.5 kB votes (up to about 300 MB per cycle)</td>
+<td>Fri 11 Dec</td>
+<td>Accept it for v25.0 with the orphan cache capped in bytes; look at dropping vote signatures after the superblock later</td>
+</tr>
+<tr>
+<td>15</td>
+<td>CoinJoin and post-quantum coins</td>
+<td>Fri 8 Jan</td>
+<td>Say publicly that mixing stays on legacy coins for now; exempt mixing collaterals from the fee floor if it lands</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Lane 6's hardening items in v25.0</td>
+<td>Fri 11 Dec</td>
+<td>Yes to all six, each as its own pull request</td>
+</tr>
+<tr>
+<td>17</td>
+<td>An SLH-DSA signature over release checksums from v25.0</td>
+<td>Fri 18 Dec</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table></div>
+<h2>9. Risks to the date</h2>
+<ol>
+<li><strong>No slack.</strong> Each release has four to five weeks from final to active, and v25.0's release candidate period is the holiday fortnight. A one-week slip in v25.0 shortens the registration window; a one-week slip in v25.1 misses 15 March.
+<ul>
+<li>What buys time: shorter signalling windows for these two deployments (decision 3); starting v25.1's masternode upgrades before v25.0's registration window ends, as planned above.</li>
+</ul>
+</li>
+<li><strong>BLS24-509 at mainnet quorum sizes</strong> (section 5.2). Without decision 2 the quorum switch does not work on ordinary hardware.</li>
+<li><strong>Review state of the lanes.</strong> After four to five independent rounds, only lane 4 is rated safe for testnet in both parts. Lane 1 is devnet only in both. Lane 5 is new and has ten working days to code complete.</li>
+<li><strong>85% of masternodes must upgrade twice in five weeks</strong>, and then each must register keys. v24.0.4 reached 31% in two hours, but under an incident.</li>
+<li><strong>Platform starts in January.</strong> If it is late, the fallback is decision 9.</li>
+<li><strong>Human review.</strong> knst and UdjinM6 have to review two consensus releases across the holidays. All agent reviews so far are one model family reviewing another of the same vendor.</li>
+<li><strong>v25.0 carries all of 24.1's content</strong> (about 300 merged pull requests) on a three-week release cycle.</li>
+<li><strong>No audited BLS24-509 library</strong>, and ML-DSA signing runs on masternode servers in portable C without a side-channel review.</li>
+<li><strong>Hardware wallets</strong> cannot sign with any post-quantum scheme today. Until vendors ship, a post-quantum address means a software key.</li>
+</ol>
+<h2>10. Where the call's plan had to change</h2>
+<ol>
+<li><strong>Big BLS is not quantum safe.</strong> Kept as the plan for short-lived quorum keys, by Pasta's decision, and described publicly as margin.</li>
+<li><strong>Collateral keys are already public</strong> for 99% of masternodes: registering with external collateral publishes a signature by the collateral key (<code>src/evo/specialtxman.cpp:1227</code>). The key hash protects almost nobody; the lock does.</li>
+<li><strong>The lock needs the post-quantum owner key.</strong> At 78:28 the call concluded it does not.</li>
+<li><strong>No heuristic on 1,000 and 4,000 DASH inputs is needed</strong> to enforce the lock. Core already looks up every spent collateral in the masternode list (<code>src/evo/specialtxman.cpp:818</code>, <code>src/txmempool.cpp:1107</code>).</li>
+<li><strong>EHF cannot be the switch for the fallback</strong>, because an EHF signal is a BLS quorum signature (<code>src/evo/mnhftx.h:41</code>).</li>
+<li><strong>&quot;Ten days&quot; to a release is not possible</strong> for consensus code. Code complete in two weeks is, for lane 5's scope.</li>
+<li><strong>Hash-based signatures are not all one-time.</strong> SHRINCS's small form is; its stateless form and SLH-DSA sign without limit, at 6 to 8 kB. For owner and voting keys lattice is still the right choice, because of size.</li>
+<li><strong>&quot;Proof of service kicks them out&quot; does not work</strong> (79:25). PoSe only scores quorum members. Removal has to be a consensus rule at a height.</li>
+<li><strong>The collateral key can replace the whole masternode today</strong>, which no one raised in the call. It has to be closed in v25.0 or the new keys protect nothing.</li>
+<li><strong>&quot;Short-lived, so probably fine&quot; is false today</strong> (23:05). Old quorum keys stay usable: InstantSend locks, EHF signals and <code>platformban</code> are accepted from quorums long gone. Lane 6 bounds them.</li>
+<li><strong>The operator key is not &quot;just the aggregation&quot;</strong> (21:21). It binds every quorum key to its members, so it is the key the lattice key has to guard.</li>
+<li><strong>SegWit as such stays out</strong> (a standing project decision). A witness section for the post-quantum output type alone gives the fee discount and the pruning QuantumExplorer asked for.</li>
+</ol>
+
+</main></body></html>

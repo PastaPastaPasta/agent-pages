@@ -29,14 +29,20 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </head><body><main>
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
-<h1>Dash quantum-safety roadmap to 15 March 2027</h1>
-<p><strong>Draft 3, Friday 4 December 2026, about 19:30 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<h1>Dash PQAI roadmap to 15 March 2027</h1>
+<p><strong>Draft 4, Friday 4 December 2026, about 19:40 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
 <li><strong>Dates:</strong> all dates are Mondays to Fridays in UTC. 15 March 2027 is a Monday.</li>
 </ul>
-<h2>1. What &quot;quantum safe on 15 March&quot; means</h2>
+<h2>1. What &quot;safe on 15 March&quot; means</h2>
+<p><strong>The goal is PQAI: post-quantum and post-AI.</strong> It is not strictly post-quantum.</p>
+<p><strong>The threat planned for</strong> (Pasta, 4 December): the first breaks are expected to be hard and slow, a great deal of work per key, and to come from mathematics, possibly AI-assisted, sooner than from a quantum computer that nobody is known to have built. Two consequences:</p>
+<ul>
+<li>A key that is public for years is exposed, so every long-lived key moves to a lattice scheme.</li>
+<li>A key that lives for days is a hard target for a slow break, so a much larger curve is a sound first step for quorum keys. This is the reasoning Pasta cites from Chrome's certificate guidance: long-lived intermediates may not use P-256, short-lived site certificates may.</li>
+</ul>
 <p>Decided by Pasta on 4 December. On 15 March 2027, on mainnet:</p>
 <ol>
 <li><strong>Every long-lived key the chain trusts has a lattice key on chain.</strong> Each masternode has an ML-DSA-87 owner key, an ML-DSA-44 voting key and an ML-DSA-65 operator key. Masternodes without them are out of the list.</li>
@@ -50,7 +56,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h3>What it does not mean</h3>
 <p>These stay true on 15 March and the blog post must not claim otherwise.</p>
 <ul>
-<li><strong>BLS24-509 is margin, not quantum safety.</strong> It is an elliptic curve. A quantum computer that breaks today's curve breaks it too, with a larger machine. ChainLocks, InstantSend and Platform blocks stay on it until the fallback is switched on.</li>
+<li><strong>BLS24-509 defends against a slow, size-dependent break. Against a full quantum computer it is only margin.</strong> It is an elliptic curve, and a quantum computer that breaks today's curve breaks it too, with a larger machine. That second case is what the dormant lattice fallback is for.</li>
 <li><strong>Quorum keys are public before they sign anything</strong> (audit A2). A quorum's public key can be computed from public DKG data. An attacker who needs minutes per key breaks every quorum before it is used, including Platform's one-hour quorums. &quot;Short-lived&quot; protects only against an attacker who needs longer than the quorum lives; beyond that, only the size of the curve stands in the way.</li>
 <li><strong>InstantSend has no post-quantum form.</strong> A lattice certificate per lock is 109 to 208 kB at today's quorum shape, which is gigabytes a day per node. If BLS breaks, InstantSend is switched off until a new design exists.</li>
 <li><strong>Mainnet has no kill switch today.</strong> Sporks are constants on mainnet (<code>src/spork.cpp:184</code>). Switching InstantSend off, pausing asset unlocks or turning the fallback on all need consensus triggers that v25.1 has to build.</li>
@@ -411,6 +417,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li>A 2 MB base plus a 4 MB witness cap exceeds the 3 MiB P2P message limit (<code>src/net.h:83</code>); the cap or the limit has to change in the same activation.</li>
 <li>Masternodes may not prune (<code>src/init.cpp:1417</code>), so pruning witnesses relieves ordinary nodes, not masternodes.</li>
 <li>ML-DSA-44 cannot be added as just another key type: lane 4 caps pushes inside a leaf script at 520 bytes and the key is 1,312. It needs a new leaf version, one to two weeks of work.</li>
+</ul>
+</li>
+<li><strong>Lane 4's own estimates (4 December):</strong>
+<ul>
+<li>ML-DSA-44: about 5 to 7 days, and it can be added later by a soft fork, so it does not have to make v25.1's freeze.</li>
+<li>The witness section as planned (Option 2): about 20 to 30 days. With the signature outside the transaction id, two reviewed rules (void locks, and detecting a second signer of a stateful key) stop being functions of what a transaction id names and have to be reworked.</li>
+<li>A smaller shape the lane proposes, with the witness hash kept in the <code>scriptSig</code>: about 10 to 14 days, and both rules stay as reviewed. It is a proposal, not built or tested.</li>
 <li>At 100 duffs per byte and an assumed USD 50 per DASH, an ML-DSA-44 payment costs about 19 cents, or 5 cents with a quarter-weight witness. Only first-use SHRINCS with a witness (1.5 cents) or the coin-age rate comes near one cent.</li>
 </ul>
 </li>
@@ -721,7 +734,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>1</td>
 <td>Blog post wording and date (QuantumExplorer checks it first)</td>
 <td>Mon 7 Dec</td>
-<td>Publish Monday; say &quot;post-quantum keys for everything long-lived&quot; and not &quot;quantum-proof&quot;</td>
+<td>Publish Monday. Draft 2 uses &quot;PQAI&quot;, leads with what users can do today (no address reuse), and describes unbuilt pieces as in planning, as Pasta asked; Neon is rewriting it for voice</td>
 </tr>
 <tr>
 <td>2</td>
@@ -845,7 +858,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ol>
 <h2>10. Where the call's plan had to change</h2>
 <ol>
-<li><strong>Big BLS is not quantum safe.</strong> Kept as the plan for short-lived quorum keys, by Pasta's decision, and described publicly as margin.</li>
+<li><strong>Big BLS and &quot;quantum safe&quot;.</strong> I objected that a larger curve does not stop a quantum computer. Pasta's answer stands: the threat planned for is a hard, slow break found by mathematics, not a quantum computer, and against that a larger curve for keys that live about four days is the right first step. Kept as the plan.</li>
 <li><strong>Collateral keys are already public</strong> for 99% of masternodes: registering with external collateral publishes a signature by the collateral key (<code>src/evo/specialtxman.cpp:1227</code>). The key hash protects almost nobody; the lock does.</li>
 <li><strong>The lock needs the post-quantum owner key.</strong> At 78:28 the call concluded it does not.</li>
 <li><strong>No heuristic on 1,000 and 4,000 DASH inputs is needed</strong> to enforce the lock. Core already looks up every spent collateral in the masternode list (<code>src/evo/specialtxman.cpp:818</code>, <code>src/txmempool.cpp:1107</code>).</li>

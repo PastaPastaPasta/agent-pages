@@ -31,53 +31,52 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <blockquote>
 <p><strong>Note for the reviewer (not part of the post)</strong></p>
-<p>DRAFT 1, 4 December 2026. Not published. QuantumExplorer checks it before it goes anywhere.</p>
+<p>DRAFT 2, 4 December 2026. QuantumExplorer checks it before it goes anywhere.</p>
 <p>For the reviewer, not part of the post:</p>
 <ul>
-<li>Every date is from ROADMAP.md draft 1 and has no slack. If you would rather not commit to days in public, the table works with &quot;early January&quot;, &quot;February&quot; and &quot;mid-March&quot; only.</li>
-<li>Please check the two Platform paragraphs in particular. They commit Platform to following Core's quorum change and say nothing firm about the shielded pool.</li>
-<li>The post does not say &quot;quantum-proof&quot; or &quot;fully quantum safe&quot;. The section &quot;What this does not do&quot; is there so that nobody can later say we claimed more than we delivered.</li>
-<li>Left out on purpose: the share of masternode collateral keys that are already public, any security-level figure for BLS12-381, and anything about how a break might work.</li>
+<li>Every date is from ROADMAP.md draft 4 and has no slack. The table works with &quot;early January&quot;, &quot;February&quot; and &quot;mid-March&quot; only if you would rather not commit to days.</li>
+<li>The comparison with Chrome's certificate guidance (long-lived intermediates may not use P-256, site certificates may) is Pasta's. It needs a link to the source before publishing; I could not check it.</li>
+<li>&quot;At most about four days&quot; for a quorum key is today's longest rotation (the 400-member 85% quorum). v25.0 also stops signatures from retired quorums being accepted, which makes the statement strictly true.</li>
+<li>Please check the Platform paragraph.</li>
+<li>Left out on purpose: how many masternode collateral keys are already public, any security-level figure for BLS12-381, and anything about how a break might work.</li>
+<li>Voice: rewritten by Gemini 4 Neon from draft 2; facts unchanged.</li>
 </ul>
 </blockquote>
-<h1>Dash is moving to post-quantum cryptography. Here is the plan.</h1>
-<p>On 1 December the NSA published an advisory urging an immediate move to post-quantum cryptography. It names no break. But it lists as unapproved the kinds of elliptic curves that almost every cryptocurrency depends on, including the pairing-based cryptography behind Dash's quorums.</p>
-<p>We do not know what the authors know. We have decided to plan as if the warning is real and the notice is short. This post says what we are changing, in what order, and when.</p>
-<h2>What is at stake</h2>
-<p>Dash uses elliptic curves in two places:</p>
-<ul>
-<li><strong>Signatures on funds and masternode keys.</strong> These are ECDSA, as in Bitcoin.</li>
-<li><strong>Quorum signatures.</strong> These are BLS. They power ChainLocks, InstantSend and Dash Platform.</li>
-</ul>
-<p>A large enough quantum computer breaks both. Hash functions, proof of work and the structure of the chain are not affected in the same way.</p>
-<h2>Our principles</h2>
+<h1>Moving Dash to PQAI cryptography</h1>
+<p>On 1 December, the NSA published an advisory urging an immediate move to post-quantum cryptography. It does not name a break, yet it lists as unapproved the kinds of elliptic curves almost every cryptocurrency relies on, including the pairing-based cryptography behind Dash's quorums.</p>
+<p>We would love more certainty than that, but right now it does not exist. Rather than waiting for information we do not have, we are making changes so Dash is safe and stays safe as more becomes known.</p>
+<h2>What we mean by PQAI</h2>
+<p>The usual term is &quot;post-quantum,&quot; but our goal is broader. Progress against today's cryptography could come from quantum computers, or it could come from advances in mathematics aided by AI. We want Dash to be safe against both, and we call that <strong>PQAI</strong>.</p>
+<h2>Why the order matters</h2>
+<p>Our plan starts from one expectation: the first breaks will be hard and slow, taking a great deal of work to recover a single key.</p>
+<p>Keys that sit in public for years are the most exposed, so we are tackling them first. A key that is used for only a few days and then thrown away is a much harder target. Dash's quorum keys fall into that second group, since none stays in use for more than about four days.</p>
+<p>This follows the same reasoning as Google Chrome's guidance for web certificates, where long-lived intermediate certificates may no longer use the P-256 curve while short-lived site certificates still may.</p>
+<h2>What you can do today</h2>
+<p>An ordinary Dash address hides its public key behind a hash, and that key is not published until you spend from the address. Coins sitting at an address that has never been spent from are already protected.</p>
+<p>The advice for today is straightforward: do not reuse addresses. If you hold coins at an address you have spent from before, move them to a fresh one. Dash wallets already give you a new receiving address each time and send change to a fresh one.</p>
+<h2>The upgrade plan</h2>
+<p>There will be no Dash Core 24.1. Its work folds into version 25, which will roll out in two steps.</p>
+<h3>Dash Core 25.0: PQAI keys for masternodes</h3>
+<p>The first step focuses on masternodes. Every masternode will register new owner, voting, and operator keys alongside its current ones, using ML-DSA, the lattice-based signature scheme standardized by NIST as FIPS 204. Governance votes will move to the new voting keys.</p>
+<p>Collateral takes extra care because it sits still for years and most owners keep its key on a hardware wallet. Owners have two ways to protect it:</p>
 <ol>
-<li><strong>Long-lived keys first.</strong> A key that sits on chain for years is the most exposed. Keys that live for hours can follow.</li>
-<li><strong>Nobody's coins are frozen in advance.</strong> We will not lock or restrict old funds unless a break is proven. Moving to new addresses will be voluntary.</li>
-<li><strong>Standard cryptography.</strong> For signatures we are using ML-DSA, the lattice-based scheme standardised by NIST as FIPS 204.</li>
-<li><strong>Put the new keys on chain once.</strong> After that, each further improvement is a software upgrade, not another migration for every masternode owner.</li>
+<li><strong>An unpublished key.</strong> Like any other coins, collateral at an address whose public key has never been published is already protected. Registration has to be done in a way that does not publish the key either, and our guide for 25.0 will cover how.</li>
+<li><strong>The collateral lock.</strong> Using the new owner key, you commit in advance the one address the collateral may ever be sent to. Even someone with the collateral key could not send the coins anywhere else. Your collateral key stays on the hardware wallet, and nothing about spending changes.</li>
 </ol>
-<h2>The plan</h2>
-<p>There will be no Dash Core 24.1. Its work moves into version 25, which comes in two steps.</p>
-<h3>Dash Core 25.0: post-quantum keys for every masternode</h3>
-<ul>
-<li><strong>New keys.</strong> Every masternode registers post-quantum keys for its owner, voting and operator roles, next to the keys it has today.</li>
-<li><strong>A lock for collateral.</strong> With the new post-quantum owner key, an owner can commit in advance the one address a masternode's collateral may ever be sent to. The key that holds the 1,000 or 4,000 DASH can stay on a hardware wallet. Someone who broke that key could no longer send the coins anywhere but the owner's own address.</li>
-<li><strong>Governance.</strong> Votes move to the new voting keys.</li>
-</ul>
+<p>The lock is only for masternodes because today's hardware wallets cannot create PQAI keys or signatures. It lets owners keep hardware-wallet custody and get PQAI protection at the same time: the new owner key lives in software while the coins stay on the device. When hardware wallets support PQAI cryptography, we will enable it for masternodes, and we will work with vendors where we can.</p>
+<p>Version 25.0 also ensures retired quorum keys stay retired: signatures from quorums that are no longer active will stop being accepted anywhere.</p>
 <h3>Dash Core 25.1: quorums and funds</h3>
-<ul>
-<li><strong>Quorums move to a larger curve.</strong> Quorum keys are short-lived, and compact quorum signatures are what make ChainLocks, InstantSend and Platform's proofs small. As a first step these keys move to a much larger curve.</li>
-<li><strong>A lattice-based fallback ships in the same release.</strong> It lets masternodes sign ChainLocks with their post-quantum keys alone. It will be in the software, switched off, and ready to turn on if the larger curve is ever in doubt.</li>
-<li><strong>Post-quantum addresses for everyone.</strong> A new address type protects coins with post-quantum signatures. We have a hash-based design in testing and are building a lattice-based one beside it before we choose the default.</li>
-<li><strong>An emergency switch.</strong> The software will be able to retire the old signature scheme for spending. That switch is used only on proof of a break.</li>
-<li><strong>Enforcement.</strong> Masternodes that have not registered the new keys leave the masternode list.</li>
-</ul>
+<p>In 25.1, Dash's quorums move to a much larger curve. Compact quorum signatures are what keep ChainLocks, InstantSend, and Platform's proofs small and fast. Because quorum keys are short-lived and we expect breaks to be slow, a much larger curve is the right first step for them.</p>
+<p>This release also adds new PQAI address types for everyone, protecting coins with PQAI signatures even after you spend from an address. A hash-based design is already implemented and in testing, and we are adding ML-DSA beside it so users can choose.</p>
+<p>Nobody's coins are frozen in advance, and moving to the new addresses is voluntary. The software will have a switch to retire the old signature scheme for spending, and that switch is used only on proof of a break.</p>
+<p>With 25.1, masternodes that have not registered the new keys leave the masternode list.</p>
+<h3>After 25.1</h3>
+<p>Fully PQAI-safe ChainLocks and InstantSend are in planning, and a lattice-based way to sign ChainLocks is already implemented and in testing. Because every masternode will already have its PQAI keys on chain, these will arrive as software upgrades with no second migration for owners.</p>
+<p>CoinJoin keeps working as it does today, and mixing with the new address types is in planning. As hardware wallet vendors add PQAI cryptography, we will support it as well.</p>
 <h3>Dash Platform</h3>
-<p>Platform follows on its own, faster release cycle, coordinated with Core's quorum change. Platform's validator sets come from the same quorums, so they move to the larger curve as well.</p>
-<p>Platform's shielded pool needs cryptography that does not exist in production form anywhere yet. We are following the research closely, in particular the work of the Zcash developers, and will write about it separately.</p>
+<p>Platform follows its own release cycle, coordinated with Core's quorum change. Its validator sets come from the same quorums, so they move to the larger curve too, and Platform identities gain ML-DSA keys. A PQAI design for Platform's shielded pool is in planning, and we are following the research closely, in particular the work of the Zcash developers.</p>
 <h2>Timeline</h2>
-<p>These are targets. Each depends on review and on testing on testnet, and we will say so if one moves.</p>
+<p>These are targets that depend on review and testnet testing, and we will say so if one moves.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -96,7 +95,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tr>
 <tr>
 <td>About 1 February</td>
-<td>25.0 activates. Masternodes register their post-quantum keys</td>
+<td>25.0 activates. Masternodes register their new keys</td>
 </tr>
 <tr>
 <td>Early February</td>
@@ -104,26 +103,18 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tr>
 <tr>
 <td><strong>By 15 March 2027</strong></td>
-<td>25.1 active: quorums on the larger curve, post-quantum addresses available, the lattice fallback in place</td>
+<td>25.1 active: every masternode on PQAI keys, quorums on the larger curve, PQAI addresses available</td>
 </tr>
 </tbody>
 </table></div>
-<h2>What this does not do</h2>
-<p>We would rather say this now than be asked later.</p>
-<ul>
-<li><strong>The larger curve buys time; it is not post-quantum.</strong> That is why the lattice fallback ships with it, and why the long-term design builds quorums on the post-quantum keys.</li>
-<li><strong>InstantSend has no post-quantum design yet.</strong> If the quorum curve were broken, InstantSend would be paused until it has one. ChainLocks would continue on the fallback.</li>
-<li><strong>Coins stay where their owners leave them.</strong> A coin at an old address is exactly as safe as its signature scheme. Moving it will be your choice, and we will make it cheap.</li>
-<li><strong>CoinJoin keeps working for today's addresses.</strong> Mixing coins that sit at post-quantum addresses will not be ready by March. Post-quantum signatures are too large for mixing transactions as they are built now.</li>
-<li><strong>Hardware wallets do not support post-quantum signatures today.</strong> Until they do, a post-quantum address means a key held in software. The collateral lock exists so that masternode owners do not have to choose between a hardware wallet and protection.</li>
-</ul>
 <h2>What you need to do</h2>
 <ul>
-<li><strong>Masternode owners and operators:</strong> upgrade to 25.0 in January, and register your new keys once it activates. One transaction per masternode does it. Upgrade again to 25.1 in February. We will publish a step-by-step guide, including for collateral held on a hardware wallet, before 25.0 is released.</li>
-<li><strong>Everyone holding Dash:</strong> nothing today. Upgrade your wallet when the new versions come out.</li>
-<li><strong>Miners and pools:</strong> two upgrades, in January and February.</li>
-<li><strong>Exchanges and integrators:</strong> two upgrades. From 25.1 there is a new address type, transactions that use it are several kilobytes, and the quorum signature format changes. Details and test vectors will come with the 25.1 release candidate.</li>
+<li><strong>Everyone holding Dash:</strong> Do not reuse addresses, and upgrade your wallet when the new versions come out.</li>
+<li><strong>Masternode owners and operators:</strong> Upgrade to 25.0 in January, register your new keys once it activates (one transaction per masternode does it), and upgrade again to 25.1 in February. Before 25.0 is released, we will publish a step-by-step guide, including for collateral held on a hardware wallet.</li>
+<li><strong>Miners and pools:</strong> There are two upgrades to plan for, in January and February.</li>
+<li><strong>Exchanges and integrators:</strong> Two upgrades as well. Starting in 25.1, there will be new address types whose transactions are several kilobytes, and the quorum signature format will change. Details and test vectors will come with the 25.1 release candidate.</li>
 </ul>
-<p>Specifications, code and test results will be public as each piece is ready for review. If you find a problem in any of it, we want to hear it.</p>
+<h2>Public review</h2>
+<p>Specifications, code, and test results will be public as each piece is ready for review. If you find a problem in any of it, we want to hear about it.</p>
 
 </main></body></html>

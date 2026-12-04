@@ -62,7 +62,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h3>Dash Core 25.0: post-quantum keys for every masternode</h3>
 <ul>
 <li><strong>New keys.</strong> Every masternode registers post-quantum keys for its owner, voting and operator roles, next to the keys it has today.</li>
-<li><strong>A lock for collateral.</strong> An owner can lock a masternode's collateral so that it only moves with a signature from the new post-quantum owner key. The key that holds the 1,000 or 4,000 DASH can stay on a hardware wallet. On its own it will no longer be enough to move the coins.</li>
+<li><strong>A lock for collateral.</strong> With the new post-quantum owner key, an owner can commit in advance the one address a masternode's collateral may ever be sent to. The key that holds the 1,000 or 4,000 DASH can stay on a hardware wallet. Someone who broke that key could no longer send the coins anywhere but the owner's own address.</li>
 <li><strong>Governance.</strong> Votes move to the new voting keys.</li>
 </ul>
 <h3>Dash Core 25.1: quorums and funds</h3>

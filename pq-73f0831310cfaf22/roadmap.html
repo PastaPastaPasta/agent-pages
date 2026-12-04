@@ -30,17 +30,17 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash quantum-safety roadmap to 15 March 2027</h1>
-<p><strong>Draft 2, Friday 4 December 2026, about 19:10 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 3, Friday 4 December 2026, about 19:30 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
-<li><strong>In this draft:</strong> four of the five subsystem audits (<code>audit/a1</code> to <code>a4</code>). <strong>Still to come:</strong> the Platform consensus audit (A5) and lane 5's DIP.</li>
+<li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
 <li><strong>Dates:</strong> all dates are Mondays to Fridays in UTC. 15 March 2027 is a Monday.</li>
 </ul>
 <h2>1. What &quot;quantum safe on 15 March&quot; means</h2>
 <p>Decided by Pasta on 4 December. On 15 March 2027, on mainnet:</p>
 <ol>
 <li><strong>Every long-lived key the chain trusts has a lattice key on chain.</strong> Each masternode has an ML-DSA-87 owner key, an ML-DSA-44 voting key and an ML-DSA-65 operator key. Masternodes without them are out of the list.</li>
-<li><strong>Collateral cannot be taken with the collateral key alone.</strong> An owner can lock it so that only a release signed by the lattice owner key lets it move.</li>
+<li><strong>Collateral cannot be taken with the collateral key alone.</strong> The lattice owner key signs a lock transaction that commits the only address the collateral may ever be spent to. That address is most likely a key hash whose public key has never been published, for example on a hardware wallet. Whoever breaks the collateral key can then move the coins only to the owner's own address.</li>
 <li><strong>Anyone can hold coins behind a post-quantum signature.</strong> The output type is active and wallets can use it. The switch that retires ECDSA spending is built and armed, and is fired only on proof of a break.</li>
 <li><strong>Quorums run on a larger curve with a lattice fallback in the binary.</strong> Quorum keys live for hours to days and move to BLS24-509. The fallback (ChainLocks by lattice certificates) ships dormant with a trigger that does not depend on BLS.</li>
 <li><strong>Governance, <code>mnauth</code> and the other masternode-signed messages use the lattice keys</strong> (which of them, and when, is what the audits decide).</li>
@@ -181,38 +181,59 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tr>
 </tbody>
 </table></div>
-<p><strong>Platform</strong> (QuantumExplorer's team owns the dates; about one month from development to active):</p>
+<p><strong>Platform</strong> (QuantumExplorer's team owns the dates). A Platform upgrade activates two epochs, about 18 days, after 67% of evonodes have upgraded (audit A5), so its dates are earlier than &quot;one month&quot; suggests.</p>
 <div class="tw"><table>
 <thead>
 <tr>
-<th>When</th>
-<th>What</th>
+<th>By</th>
+<th>Platform</th>
+<th>What Core must have ready</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>by Mon 4 Jan</td>
-<td>Core hands over frozen interfaces: masternode RPC fields for the new keys, the BLS24-509 quorum formats, the heights</td>
+<td>Fri 18 Dec</td>
+<td>Decide whether Platform's quorum moves at Core's switch or later. rust-dashcore tolerates new masternode-list fields and the new quorum types. Start BLS24-509 in base-sdk's <code>dash-pkc</code> (Rust, WASM, mobile) and in a Go binding for Tenderdash; neither exists</td>
+<td>Lane 1's quorum type numbers and test vectors frozen</td>
 </tr>
 <tr>
-<td>4 Jan to 5 Feb</td>
-<td>Platform development: Tenderdash and Drive accept BLS24-509 quorum keys and signatures; masternode identities read the new keys; the SDKs verify the new proofs</td>
+<td>about Tue 5 Jan</td>
+<td>Protocol 16 (ML-DSA-65 identity keys, emergency switches) released for mainnet. dashmate registers the new operator keys</td>
+<td>v25.0 released</td>
 </tr>
 <tr>
-<td>about 8 Feb</td>
-<td>Platform release on testnet, together with Core v25.1 rc</td>
+<td>about Fri 15 Jan</td>
+<td>rust-dashcore release that reads the new ChainLock, InstantSend lock, asset-unlock and quorum-list formats</td>
+<td>A devnet on the v25.1 release candidate</td>
 </tr>
 <tr>
-<td>about 8 Mar</td>
-<td>Platform active on mainnet, at or before Core's quorum switch</td>
+<td>about Mon 1 Feb</td>
+<td><strong>Platform release with the new rules dormant</strong>, keyed on Core heights it reads from Core</td>
+<td>v25.0 active</td>
+</tr>
+<tr>
+<td>about Mon 15 Feb</td>
+<td>SDK releases (Rust, WASM, Swift, Kotlin) that verify BLS24-509 proofs. App-store lead time is the constraint</td>
+<td></td>
+</tr>
+<tr>
+<td>20 Feb to 1 Mar</td>
+<td>Platform's new protocol version active</td>
+<td>v25.1 final (8 Feb)</td>
+</tr>
+<tr>
+<td>At Core's switch, by 15 Mar</td>
+<td>The dormant rules fire</td>
+<td></td>
 </tr>
 <tr>
 <td>No date</td>
 <td>Shielded pool: follows Zcash</td>
+<td></td>
 </tr>
 </tbody>
 </table></div>
-<p>Lane 1 keeps an option that removes the hard link: Platform's quorum type can stay on BLS12-381 while Core's other quorums move, and switch later with Platform's own release. It is the fallback if Platform is late, at the price of leaving the credit pool on the old curve for that time.</p>
+<p><strong>Leaving Platform's quorum on BLS12-381 does not remove the need for a release</strong> (audit A5, correcting my first draft). From the first BLS24-509 ChainLock, Platform's view of the Core chain freezes, because rust-dashcore fixes the signature at 96 bytes. Reading the new ChainLock and InstantSend formats must ship before the switch either way. Staying on the old curve only makes that release smaller.</p>
 <h2>4. Internal timeline</h2>
 <div class="tw"><table>
 <thead>
@@ -329,7 +350,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 </li>
 <li><strong>The collateral key controls the masternode today</strong> (audit A1, the most important finding so far). A new ProRegTx signed only by the collateral key can name an existing masternode's collateral and replace that masternode, keys and all (<code>src/evo/specialtxman.cpp:465</code> to <code>:477</code>, <code>:1381</code> to <code>:1387</code>). A post-quantum owner key and a lock are both useless unless v25.0 refuses that replacement for a masternode that has a lattice owner key. Lane 5 has been told.</li>
-<li><strong>The lock:</strong> a release signed by the lattice owner key, naming the destination, must be on chain before the collateral can move. A fixed destination alone is not enough: with the collateral key broken, an attacker could push the coins to the owner's own address and eject the masternode.</li>
+<li><strong>The lock (as decided in the call, confirmed by Pasta on 4 December):</strong> a special transaction signed by the lattice owner key commits the destination. From then on the collateral can be spent only to that address. The spend itself needs nothing new: the collateral key signs as today, so a hardware wallet works unchanged. Only the lattice owner key can change the destination.
+<ul>
+<li><strong>What it protects:</strong> the coins. They can only arrive at the owner's own address.</li>
+<li><strong>What it leaves open:</strong> after a break, an attacker with the collateral key can force that move. The masternode then leaves the list until the owner registers again. It costs the owner payments and queue position, not coins. A variant where the move also needs a release signed by the lattice key would close this at the price of one more step; lane 5 documents it as an option and does not build it.</li>
+<li><strong>Registering again without publishing the new key:</strong> the move to the committed address should be able to be the new registration itself, with the committed output as its collateral. Otherwise the usual external-collateral proof would publish the fresh key at once.</li>
+</ul>
+</li>
 <li><strong>The window before registration is wider than the call assumed</strong> (audit A3):
 <ul>
 <li>Every voting key that has ever voted is public, because the key is recoverable from the vote's signature.</li>
@@ -407,48 +434,74 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h3>5.7 The reactive stage</h3>
 <p>Built in lane 4 and armed in v25.1, fired only on proof: the tripwire (a bounty output that only a discrete-log solver can spend) and the retirement of ECDSA spending. Old funds are not locked before that.</p>
 <h2>6. Platform consensus</h2>
-<p>Audit A5 is reading Platform, Tenderdash, rust-dashcore and base-sdk now. Until it reports, the known items are:</p>
+<p>From audit A5, which read Platform at <code>v5.1.0-rc.2</code> and <code>v5.2-dev</code>, Tenderdash, rust-dashcore and base-sdk. Nothing was built or run.</p>
 <div class="tw"><table>
 <thead>
 <tr>
 <th>Item</th>
-<th>What changes</th>
-<th>Needed by</th>
+<th>Finding</th>
+<th>What it needs</th>
+<th>Owner</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Validator sets</td>
-<td>Tenderdash and Drive take the quorum threshold key from Core: 256-byte keys and 64-byte signatures on BLS24-509, about ten times slower to verify</td>
-<td>Core's quorum switch, or later if Platform's quorum type stays on the old curve</td>
+<td>Instant asset-lock proofs</td>
+<td>The proof carries its own transaction and Drive never asks Core whether it exists. One forged InstantSend signature mints any amount of credits, without breaking a Platform quorum</td>
+<td>Cap credits minted from instant proofs at Core's credit-pool balance. Cheap; the only place one forged signature mints unbounded value</td>
+<td>QuantumExplorer</td>
 </tr>
 <tr>
-<td>What Platform verifies of Core</td>
-<td>ChainLock and InstantSend lock formats in block proposals and asset-lock proofs</td>
-<td>Core's quorum switch</td>
+<td>Withdrawals</td>
+<td>A forged Platform quorum signature drains the credit pool by at least 20% a day under the v24 rule. Only an attacker who breaks a key in under about 25 hours can do it</td>
+<td>The quorum move; asset unlocks paused on the emergency trigger. If Platform's quorum stays on the old curve, Core refuses old-curve asset unlocks from the switch</td>
+<td>Both</td>
 </tr>
 <tr>
-<td>Masternode identities</td>
-<td>Built from owner, voting and payout data. Lane 5 keeps the existing fields unchanged; the new keys are additional</td>
-<td>Nothing by 1 February if lane 5 holds to that; reading the new keys later</td>
+<td>Emergency switches (protocol 16)</td>
+<td>Evonodes vote on them with ECDSA voting keys. An attacker holding three quarters of those keys can permanently turn off ML-DSA-65, freezing every identity that migrated</td>
+<td>The &quot;off&quot; vote signed by the operator's ML-DSA-65 key from v25.0, which is an existing Platform key type</td>
+<td>QuantumExplorer</td>
+</tr>
+<tr>
+<td>Signing across the switch</td>
+<td><code>quorum platformsign</code> signs with the type in force at the tip and takes no type argument. A Platform that moves its quorum at the switch halts unless Core accepts both curves' quorums for a window</td>
+<td>A two-curve lookup and signing window in lane 1 before the v25.1 release candidate</td>
+<td>Core (lane 1)</td>
+</tr>
+<tr>
+<td>Masternode list parsing</td>
+<td>If any address field in the masternode list is not a 20-byte address, rust-dashcore fails the whole <code>protx listdiff</code> and Platform's masternode sync stops</td>
+<td>Lanes 4 and 5 add JSON fields and never change existing ones. Both have been told</td>
+<td>Core</td>
+</tr>
+<tr>
+<td>Libraries</td>
+<td>BLS24-509 has to be written for <code>dash-pkc</code> in base-sdk and for a Go binding for Tenderdash</td>
+<td>Start by 18 December against Core's test vectors</td>
+<td>QuantumExplorer</td>
 </tr>
 <tr>
 <td>Identity keys</td>
-<td>An ML-DSA key type for identities (QuantumExplorer said Platform has ML-DSA-65)</td>
-<td>Platform's own schedule</td>
-</tr>
-<tr>
-<td>Credit pool</td>
-<td>Withdrawals are signed by a Platform quorum; a forged quorum signature drains the pool</td>
-<td>The quorum switch; the lattice fallback after</td>
+<td>ML-DSA-65 exists on <code>v5.2-dev</code> only. At most three ML-DSA keys fit in one identity create or update under the 20 KiB limit. Core's ML-DSA-44 voting and ML-DSA-87 owner keys have no Platform key type</td>
+<td>Import the operator's ML-DSA-65 key first; add an ML-DSA-44 type for voting; leave the owner key out</td>
+<td>QuantumExplorer</td>
 </tr>
 <tr>
 <td>Shielded pool</td>
-<td>Soundness and privacy both fail under a break. Follows Zcash. QuantumExplorer has a design for encrypting notes with ML-KEM, which protects privacy only</td>
-<td>No date</td>
+<td>A turnstile already caps theft at the pool's balance, and protocol 16 adds a pause. Privacy of past notes to known addresses cannot be recovered</td>
+<td>Follows Zcash. The audit still recommends ML-KEM wrapping for new notes now, because privacy cannot be repaired later</td>
+<td>QuantumExplorer</td>
+</tr>
+<tr>
+<td>DashPay contact requests</td>
+<td>secp256k1 key exchange; anyone who records them now and breaks the curve later learns the addresses</td>
+<td>The same ML-KEM wrapper</td>
+<td>QuantumExplorer</td>
 </tr>
 </tbody>
 </table></div>
+<p>Sizes, corrected: with BLS24-509, proofs get 32 bytes smaller and quorum keys 208 bytes larger.</p>
 <h2>7. Subsystem audit</h2>
 <p>Five audits started on 4 December (briefs in <code>audit/</code>). This table is my expectation before they report.</p>
 <div class="tw"><table>
@@ -649,7 +702,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Section 6</td>
 <td>Section 6</td>
 <td>with v25.1</td>
-<td>A5</td>
+<td><strong>A5 done</strong></td>
 </tr>
 </tbody>
 </table></div>
@@ -714,9 +767,9 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tr>
 <tr>
 <td>9</td>
-<td>Platform's quorum type: switch with Core or stay on BLS12-381 at first</td>
-<td>Mon 4 Jan</td>
-<td>Switch together if Platform's testnet is ready by 8 February; otherwise stay and follow</td>
+<td>Platform's quorum type: move at Core's switch, or in a later Core deployment</td>
+<td>Fri 18 Dec</td>
+<td>Make Core able to do both. Move at the switch only if Platform's new protocol version is active on testnet by 1 February. Otherwise stay, and Core refuses old-curve asset unlocks from the switch</td>
 </tr>
 <tr>
 <td>10</td>
@@ -766,6 +819,12 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Fri 18 Dec</td>
 <td>Yes</td>
 </tr>
+<tr>
+<td>18</td>
+<td>Ask QuantumExplorer for three Platform changes (section 6): the cap on instant asset-lock credits, the post-quantum signature on the emergency &quot;off&quot; vote, the ML-KEM wrapper for new notes and contact requests</td>
+<td>Mon 7 Dec</td>
+<td>Yes to all three; the first two before protocol 16 reaches mainnet</td>
+</tr>
 </tbody>
 </table></div>
 <h2>9. Risks to the date</h2>
@@ -778,7 +837,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>BLS24-509 at mainnet quorum sizes</strong> (section 5.2). Without decision 2 the quorum switch does not work on ordinary hardware.</li>
 <li><strong>Review state of the lanes.</strong> After four to five independent rounds, only lane 4 is rated safe for testnet in both parts. Lane 1 is devnet only in both. Lane 5 is new and has ten working days to code complete.</li>
 <li><strong>85% of masternodes must upgrade twice in five weeks</strong>, and then each must register keys. v24.0.4 reached 31% in two hours, but under an incident.</li>
-<li><strong>Platform starts in January.</strong> If it is late, the fallback is decision 9.</li>
+<li><strong>Platform's dates are earlier than assumed.</strong> Its dormant release has to ship by about 1 February and the BLS24-509 libraries do not exist yet. If it is late, the fallback is decision 9, which still needs a smaller Platform release before the switch.</li>
 <li><strong>Human review.</strong> knst and UdjinM6 have to review two consensus releases across the holidays. All agent reviews so far are one model family reviewing another of the same vendor.</li>
 <li><strong>v25.0 carries all of 24.1's content</strong> (about 300 merged pull requests) on a three-week release cycle.</li>
 <li><strong>No audited BLS24-509 library</strong>, and ML-DSA signing runs on masternode servers in portable C without a side-channel review.</li>

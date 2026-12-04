@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Audit A5: Platform consensus</title>
+<style>
+:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
+nav{font-size:14px;margin-bottom:18px}
+a{color:var(--acc)}
+h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
+h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:1.4em 0 .4em}
+code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:1em 0}
+table{border-collapse:collapse;font-size:14px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
+th{background:var(--code)}
+blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
+.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
+ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+</style>
+</head><body><main>
+<nav><a href="./">All documents</a></nav>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<h1>Audit A5: Platform consensus (Drive, Tenderdash, the protocol library, rust-dashcore)</h1>
+<p>Status: reading audit, 4 December 2026. Nothing was built, run, fetched or changed in any checkout.
+Input for QuantumExplorer (Platform owner) and for the roadmap; nothing here is to be implemented
+by this audit.</p>
+<h2>0. What was read and how statements are marked</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Commit read</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dashpay/platform <code>&lt;workspace&gt;/platform</code></td>
+<td><code>7fa955a74d2f</code> = tag <code>v5.1.0-rc.2</code> (detached, 26 Nov 2026), protocol version 15 (<code>packages/rs-platform-version/src/version/mod.rs:37</code>)</td>
+<td>the checkout as it stands</td>
+</tr>
+<tr>
+<td>dashpay/platform, branch <code>origin/v5.2-dev</code></td>
+<td><code>667e1ca11c68</code> (4 Dec 2026), protocol version 16</td>
+<td>read with <code>git show</code> / <code>git grep</code> on the local ref, no checkout and no fetch. This is where ML-DSA-65 identity keys (#6354, merged 2 Dec) and the emergency switches (#6395, #6410, #6416) live</td>
+</tr>
+<tr>
+<td>dashpay/tenderdash <code>&lt;workspace&gt;/tenderdash</code></td>
+<td><code>932168ff1b5f</code> (<code>v1.8-dev</code>)</td>
+<td>Platform pins <code>tenderdash-abci</code> tag <code>v2.0.0-dev.2</code> (<code>packages/rs-drive-abci/Cargo.toml:54</code>); the signing path was compared against <code>origin/master</code> in <code>platform-impact.md</code> §1.11</td>
+</tr>
+<tr>
+<td>dashpay/rust-dashcore</td>
+<td><code>3905d948</code> (the rev Platform pins, <code>platform/Cargo.toml:73-80</code>), read with <code>git show</code> in the local repo; also <code>d631aaca</code> (the rev Platform v5.0.3 pinned)</td>
+<td>the checkout itself is at <code>8439c28f</code> (<code>master</code>); not changed</td>
+</tr>
+<tr>
+<td>dashpay/base-sdk</td>
+<td><code>89828032</code> (the rev rust-dashcore <code>3905d948</code> pins for <code>dash-pkc</code>), read with <code>git show</code>; checkout at <code>89b14910</code></td>
+<td></td>
+</tr>
+<tr>
+<td>Dash Core</td>
+<td>develop <code>342df2f4418</code> (this worktree)</td>
+<td>for the Core side of each interface</td>
+</tr>
+<tr>
+<td>Lane DIPs, <code>platform-impact.md</code>, <code>LANE5-masternode-keys.md</code>, call transcript</td>
+<td>as of 4 Dec 19:00</td>
+<td><code>dips/dip-pq-masternode-keys.md</code> (lane 5) <strong>does not exist yet</strong>, so lane 5's RPC shapes are requirements below, not facts</td>
+</tr>
+</tbody>
+</table></div>
+<p>Marks: <strong>[code]</strong> I opened the file and read the lines cited. <strong>[doc]</strong> from a document named there.
+<strong>[prior]</strong> taken from <code>platform-impact.md</code> and not re-read by me. <strong>[inferred]</strong> my conclusion,
+not tested. <strong>not checked</strong> means exactly that.</p>
+<p>Paths: <code>pf/</code> = <code>platform/packages/</code>, <code>pf5.2:</code> = the same path on <code>origin/v5.2-dev</code>, <code>td/</code> =
+tenderdash, <code>rdc/</code> = rust-dashcore at <code>3905d948</code>, <code>bsdk/</code> = base-sdk at <code>89828032</code>, <code>core/</code> =
+Dash Core develop.</p>
+<h2>1. The picture in ten sentences</h2>
+<ol>
+<li>A Platform block, vote, proposal and vote extension is signed by the <strong>Core quorum of type
+<code>llmqTypePlatform</code></strong> (<code>llmq_100_67</code> on mainnet, a new quorum every hour, 24 active,
+<code>core/src/llmq/params.h:465-480</code>) through <code>quorum platformsign</code>. Recovered signature 96 B,
+quorum key 48 B, both BLS12-381 [code].</li>
+<li>Every SDK proof is &quot;GroveDB root + one 96-byte signature against one 48-byte quorum key&quot;
+(<code>pf/rs-drive-proof-verifier/src/verify.rs:194-376</code>, <code>pf/rs-context-provider/src/provider.rs:122-127</code>) [code].</li>
+<li>Withdrawals are asset unlock transactions threshold-signed by the same quorum and checked by
+Core (<code>core/src/evo/assetlocktx.cpp</code>), bounded by Core's credit-pool limit
+(<code>core/src/evo/creditpool.h:146-176</code>) [code].</li>
+<li>Platform learns Core's state only through ChainLocks it verifies itself (fixed 96-byte types,
+<code>rdc/dash/src/bls_sig_utils.rs:147</code>) and through <code>protx listdiff</code> / <code>quorum info</code> JSON from its
+own Core [code].</li>
+<li><strong>An InstantSend lock is the only thing standing between a forger and unlimited credits</strong>: an
+instant asset-lock proof carries its own transaction and Drive never asks Core whether that
+transaction exists (<code>.../asset_lock/proof/validate/instant/mod.rs:20-75</code>) [code]. Not in any
+earlier list.</li>
+<li>Masternode identities hold the owner, voting and payout key <strong>hashes</strong> as <code>ECDSA_HASH160</code> keys
+and the operator's BLS12-381 key as a <code>BLS12_381</code> key; ids are hashes of the proTxHash with the
+voting address or the operator key [code].</li>
+<li>Platform has <strong>one</strong> post-quantum key type, <code>ML_DSA_65 = 5</code>, on <code>v5.2-dev</code> for protocol 16
+only; not in the v5.1 line that is shipping [code].</li>
+<li>Protocol 16 also brings <strong>emergency switches</strong> that the evonodes flip by vote; those votes are
+signed by the evonodes' <strong>ECDSA</strong> voting keys, so the switch meant for &quot;ECDSA is broken&quot; is
+operated by ECDSA keys [code+doc]. Not in any earlier list.</li>
+<li>The shielded pool is Orchard on Pallas (Halo 2, RedPallas, Sinsemilla). A discrete-log break
+breaks soundness. A turnstile already caps theft at the pool's balance
+(<code>.../unshield/transform_into_action/v0/mod.rs:98</code>), and protocol 16 adds a pause switch [code].
+Privacy of notes sent to known addresses is lost retroactively [inferred].</li>
+<li>BLS24-509 for Platform needs one new curve implementation in Rust (<code>dash-pkc</code> in base-sdk, for
+Drive, SDK, WASM and mobile) and one usable from Go (Tenderdash). Neither exists in any of the
+four repositories [code: grep]. Moving Platform at Core's switch also needs a Core RPC
+behaviour that does not exist yet (§7).</li>
+</ol>
+<h2>2. Inventory table</h2>
+<p>One row per distinct use. Columns follow <code>AUDIT-COMMON.md</code>:</p>
+<ul>
+<li><strong>Where</strong>: where it is produced and verified, and what carries it.</li>
+<li><strong>Primitive / key</strong>: the scheme, the key, and who holds it.</li>
+<li><strong>Exposure today</strong>: whether and from when the public key is public.</li>
+<li><strong>Gains</strong>: what a discrete-log attacker gains: (a) with days per key, (b) with minutes per key,
+(c) by recording now and breaking later.</li>
+<li><strong>Change</strong>: the change needed.</li>
+<li><strong>Cost</strong>: of that change.</li>
+<li><strong>Cons.</strong>: consensus, policy or local.</li>
+<li><strong>Deps</strong>: dependencies.</li>
+<li><strong>When / effort</strong>: when it must land, and how much work it is.</li>
+</ul>
+<p>Platform's validator quorum keys are public from the block that mines their commitment
+(<code>quorumPublicKey</code> in the type-6 transaction and in <code>quorum info</code>). They can sign withdrawals
+for about 25 hours after that: Core requires the quorum to be among the newest
+<code>signingActiveQuorumCount + 1</code> (<code>core/src/evo/assetlocktx.cpp:120-153</code> [prior], params above).
+InstantSend quorums sign for one or two 12-hour cycles (<code>params.h:383-397</code> [code]). ChainLock
+quorums sign for about 48 hours (<code>params.h:409-424</code> [code]). So <strong>an attacker with days per key is
+too slow for live forgeries of quorum-signed objects</strong> and can only attack history and long-lived
+keys. That distinction recurs below.</p>
+<h3>2.1 Platform consensus: the Platform quorum</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Where</th>
+<th>Primitive / key</th>
+<th>Exposure today</th>
+<th>Gains (a) days/key, (b) minutes/key, (c) record-now</th>
+<th>Change</th>
+<th>Cost</th>
+<th>Cons.</th>
+<th>Deps</th>
+<th>When / effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td><strong>Vote, proposal and vote-extension shares.</strong> Produced: <code>td/privval/dash_core_signer_client.go:435-446</code> → <code>td/dash/core/client.go:166-201</code> → Core <code>quorum platformsign</code> (<code>core/src/rpc/quorums.cpp:518-581</code>, <code>GetQuorum</code> by hash at <code>:560</code>, <code>CreateSigShare</code> at <code>:568</code>). Verified: <code>td/types/vote.go:182-262</code> (share vs member's <code>pubKeyShare</code>, size check <code>:258</code>), with a CPU permit budget (<code>td/types/vote.go:194</code>, <code>td/types/vote_set.go:304</code>) [code]. Carried in Tenderdash <code>Vote</code> messages</td>
+<td>BLS12-381 threshold share; key = this member's DKG secret share of the Platform quorum, held by Core on the evonode (operator's server). Per-quorum, lives as long as Core keeps the share (<code>keepOldKeys</code> = 2 months, <code>params.h:480</code>)</td>
+<td>Each member's <code>pubKeyShare</code> is public (from the verification vector; <code>quorum info</code>) from the commitment's block on</td>
+<td>(a) Nothing live: by the time one share key is broken the quorum has left the active set. (b) Breaking 67 share keys, or simply the <strong>quorum key</strong> (C2), lets the attacker sign any vote → equivocate, i.e. two valid commits at one height. Honest full nodes execute blocks themselves and refuse invalid state transitions [inferred from Drive's block execution]. So no theft from honest validators' state, but a fork for light clients and syncing nodes, and a halt if honest validators see conflicting commits (not checked what Tenderdash does on a double-signed commit by a threshold key). (c) None: nothing secret</td>
+<td>Swap the curve (BLS24-509, Core lane 1). Smallest change that is actually post-quantum: individual ML-DSA validator signatures (<code>platform-impact.md</code> §2.3 P-b/P-c), a redesign</td>
+<td>BLS24: share 96→64 B; verifying one share costs 6.8 ms instead of 0.65 ms, so 100 validators × 2 vote types = <strong>1.36 s of one core per round</strong> instead of 0.13 s, plus 0.68 s per vote extension per round. Batch verification (one multi-pairing per message) would cut it [inferred]. The permit budget <code>VerificationBudget</code> was sized for BLS12-381 timings and must be retuned (not checked how)</td>
+<td>Consensus (Tenderdash consensus version + Platform protocol version)</td>
+<td>Lane 1 Platform type (142 mainnet, 119 testnet), Core RPC across the switch (§7 item R3), BLS24 in Go (C9)</td>
+<td>v25.1 if the Platform role moves at the switch; else later. Large (Tenderdash)</td>
+</tr>
+<tr>
+<td>C2</td>
+<td><strong>Recovered block signature and commit.</strong> Recovered: <code>td/types/signs_recoverer.go:194</code>, <code>td/crypto/bls12381/bls12381.go:234-264</code> [prior]. Commit: <code>ThresholdBlockSignature</code>, size enforced <code>td/types/block.go:861,887</code>; <code>MaxCommitOverheadBytes</code> counts <code>96+2</code> (<code>td/types/block.go:749</code>); <code>MaxVoteBytesBLS12381 = 241</code> (<code>td/types/vote.go:23</code>) [code]. Carried in every block and light block</td>
+<td>BLS12-381 threshold signature; key = the Platform quorum's public key (48 B)</td>
+<td>Public from the commitment block; the signature is in every block</td>
+<td>(a) Forge historical commits of old quorums. That only fools a node or client that accepts an old quorum key as current: state sync, the Tenderdash light client and SDKs, see C4/C5 [inferred]. (b) Sign any commit at the current height: fork Platform for every non-validator and every SDK; together with C6, withdraw</td>
+<td>As C1</td>
+<td>Commit −32 B per block; <code>MaxCommitOverheadBytes</code> and <code>MaxVoteBytes</code> constants change; light-block validator set +208 B per member (+20.8 kB per 100-member set)</td>
+<td>Consensus</td>
+<td>As C1</td>
+<td>As C1</td>
+</tr>
+<tr>
+<td>C3</td>
+<td><strong>Validator set</strong>: per member <code>pub_key</code> (= share key), <code>pro_tx_hash</code>, node address, plus threshold key and quorum hash. Built in Drive <code>pf/rs-drive-abci/src/platform_types/validator_set/v0/mod.rs:140-310</code> [prior]. Checked in Tenderdash <code>td/types/validator_set.go:353</code> (48 B), threshold key = key recovered from members [prior]. Protobuf <code>PublicKey</code> oneof has only <code>ed25519</code>, <code>secp256k1</code>, <code>bls12381</code> (<code>td/proto/tendermint/crypto/keys.proto:13-17</code>). Consensus params allow <code>bls12381</code> only by default (<code>td/types/params.go:136-139</code>). LLMQ size/threshold table keyed by type (<code>td/dash/llmq/llmq.go:22-33</code>). dashd-go's <code>LLMQType.Validate</code> accepts only today's ranges plus 111 (<code>dashd-go@v0.26.1/btcjson/dashevocmds.go:143,193-196</code>), and Tenderdash calls it before every sign (<code>td/dash/core/client.go:172</code>) [code]</td>
+<td>Same keys as C1/C2</td>
+<td>Public</td>
+<td>As C1/C2</td>
+<td>New key type <code>bls24509</code> in the oneof, consensus-param update, new LLMQ type numbers in dashd-go (<code>Validate</code> ranges: 110–119 and 140–142 are refused today), and the size table</td>
+<td>Validator-set update message +20.8 kB per rotation</td>
+<td>Consensus</td>
+<td>dashd-go release; lane 1 numbers (do not use 111)</td>
+<td>With C1. Medium</td>
+</tr>
+<tr>
+<td>C4</td>
+<td><strong>Tenderdash light client and state sync</strong> verify against Core: <code>td/light/client.go:524-557</code> (<code>quorum verify</code>), <code>td/internal/statesync/stateprovider.go:392-470</code> (<code>quorum info</code>, 48-byte checks <code>:438,:468</code>) [code for 438/468, rest prior]</td>
+<td>Platform quorum keys, any age (Core keeps old commitments)</td>
+<td>Public</td>
+<td>(a) <strong>Long-range</strong>: once an old Platform quorum key is broken, a syncing node can be shown a forged history signed by it. Core will still say the old quorum's key is valid, because it is [inferred]. (b) Same, live</td>
+<td>Same curve change. Against long range: pin a recent trusted height/app hash for state sync (operational)</td>
+<td>none in bytes</td>
+<td>Local/operational</td>
+<td>—</td>
+<td>Can wait (mitigate operationally). Small</td>
+</tr>
+<tr>
+<td>C5</td>
+<td><strong>SDK proof verification</strong>: <code>pf/rs-drive-proof-verifier/src/verify.rs:194-376</code> (<code>[u8;48]</code> key <code>:298</code>, <code>[u8;96]</code> sig <code>:321-326</code>) and about 110 call sites; trust interface <code>get_quorum_public_key -&gt; [u8;48]</code> (<code>pf/rs-context-provider/src/provider.rs:122-127</code>), mirrored in the C FFI [prior]. Carried in every proved DAPI response (<code>Proof {grovedb_proof, quorum_hash, signature, round, block_id_hash, quorum_type}</code>) [prior]</td>
+<td>Platform quorum key, as C2</td>
+<td>Public</td>
+<td>(a) Forged proofs at old heights, accepted where the provider still lists the old key: the trusted provider keeps a &quot;current&quot; and a &quot;previous&quot; quorum cache and <strong>ignores the height argument</strong> (<code>pf/rs-sdk-trusted-context-provider/src/provider.rs:890-923</code>) [code]. (b) <strong>Any answer</strong> to any client: balances, identities, documents, DPNS names. Every wallet and app is misled</td>
+<td>Curve change in every SDK; the <code>[u8;48]</code>/<code>[u8;96]</code> fixed arrays become variable-length or BLS24-sized. Rust, WASM, Swift, Kotlin, C FFI</td>
+<td>Proof −32 B; cached key +208 B per quorum; verification ≈ 6.8 ms on a desktop core (portable C) instead of 0.65 ms; on phones and in WASM several times that (not measured)</td>
+<td>Client releases (not consensus, but <strong>clients stop verifying the moment Platform signs with BLS24</strong>)</td>
+<td>BLS24 in Rust + WASM (C9)</td>
+<td>Must ship <strong>before</strong> Platform switches. Medium (153 <code>[u8;48]</code> and 40 <code>[u8;96]</code> occurrences in non-test Platform Rust, in 13 crates [code: grep])</td>
+</tr>
+<tr>
+<td>C6</td>
+<td><strong>Withdrawals (asset unlocks)</strong>. Request id <code>&quot;plwdtx&quot;‖index</code>, vote extension <code>ThresholdRecoverRaw</code> (<code>pf/rs-drive-abci/src/platform_types/withdrawal/unsigned_withdrawal_txs/v0/mod.rs:171-173</code>). Unsigned tx names the current validator quorum hash and <code>request_height = core_chain_locked_height</code> (<code>.../dequeue_and_build_unsigned_withdrawal_transactions/v0/mod.rs:167-177</code>). Signature copied as <code>[u8;96]</code> into <code>payload.quorum_sig</code> (<code>.../append_signatures_and_broadcast_withdrawal_transactions/v0/mod.rs:57-78</code>) [code]. Core checks against the commitment's quorum key (<code>core/src/evo/assetlocktx.cpp:120-153</code>) [prior]. Carried in the type-9 transaction</td>
+<td>Platform quorum threshold signature</td>
+<td>Quorum key public from commitment</td>
+<td>(a) Nothing: a quorum is valid for unlocks only ~25 h after it is mined. (b) <strong>Withdraw real DASH from the credit pool to any address, up to Core's limit</strong>: pre-v24 rule <code>min(pool, 2000 DASH)</code> per 576-block window (<code>core/src/evo/creditpool.h:148-149</code>, <code>creditpool.cpp:255-256</code>). The v24 rule (<code>creditpool.h:150-176</code>) allows <code>max(20% of the window-start balance, 2000 DASH)</code> per window, i.e. <strong>at least 20% of the pool per day, about 89% in 10 days</strong> (0.8^10 = 0.107) [code + arithmetic]. Mainnet pool balance: not checked</td>
+<td>Curve change (lane 1 payload v3: scheme id + 64-byte proof). <strong>Interim, available now on v5.2-dev</strong>: <code>StopTransfersToCore</code> switch (C7/M5). Core-side interim: refuse Platform asset unlocks from the switch if Platform has not moved (§9 Q1)</td>
+<td>Payload 145 → 115 B per unlock (−30 B; lane 1 layout)</td>
+<td>Consensus on both sides, same Core height</td>
+<td>Lane 1; Platform role decision</td>
+<td>Must coincide with the Platform role switch. Medium on Platform (signature size, payload v3, txid rule, rebroadcast after reorg as lane 1 asks)</td>
+</tr>
+<tr>
+<td>C7</td>
+<td><strong><code>platformban</code></strong>: a Core P2P message signed by a Platform quorum (<code>core/src/net_processing.cpp:3886-3930</code>, window 576 blocks at <code>:3926</code>) [code]. <strong>No producer exists</strong> in Platform v5.1/v5.2-dev or Tenderdash master/dev [code: grep for <code>platformban</code> in all four refs]</td>
+<td>Platform quorum threshold signature</td>
+<td>Quorum key public</td>
+<td>(b) Forge bans of honest evonodes, so that Core votes them out of DKGs (lane 1 §Changed structures says a banned masternode is voted out of every DKG) [doc]. That is a lever on who sits in the next quorums. (a) Nothing: the requested height must be within 576 blocks of the tip</td>
+<td>Lane 1 already moves it to BLS24 at the switch</td>
+<td>none</td>
+<td>Consensus (Core)</td>
+<td>Lane 1</td>
+<td>v25.1 (Core). Platform: nothing to do until a producer is written</td>
+</tr>
+<tr>
+<td>C8</td>
+<td><strong>Random beacon</strong> (unmerged Tenderdash branch, <code>platform-impact.md</code> §1.11) [prior]</td>
+<td>Uniqueness of the threshold signature</td>
+<td>—</td>
+<td>Biasable output if the key is forged</td>
+<td>BLS24 keeps uniqueness. Certificates (lane 3, P-c) lose it</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Only relevant if it ships</td>
+</tr>
+<tr>
+<td>C9</td>
+<td><strong>The BLS libraries</strong>. Rust: <code>rdc/crypto/src/bls.rs:9-31</code> uses <code>dash_pkc::bls</code> (48/96 constants) from <code>bsdk/pkgs/pkc</code>, which depends on <code>blst</code> (<code>bsdk/pkgs/pkc/Cargo.toml</code>, <code>blst = &quot;0.3&quot;</code>) [code]. Platform v5.0.3 instead used rust-dashcore <code>d631aaca</code> with <code>agora-blsful</code>, whose default backend is also blst (<code>blsful</code> <code>Cargo.toml:21-23</code>) [code]. Go: Tenderdash <code>github.com/dashpay/bls-signatures/go-bindings</code> (<code>td/go.mod:296</code>, <code>td/crypto/bls12381/bls12381.go:12,27-31</code>) [code]</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td><strong>BLS24-509 has to be added to <code>dash-pkc</code> (base-sdk)</strong>: one Rust crate feeds Drive, the SDK, WASM, the FFI and so Swift and Kotlin. <strong>And it has to be added to something Go can call</strong> for Tenderdash, either a cgo binding of Core's <code>src/bls24</code> with RELIC or the C++ <code>bls-signatures</code>. Byte-for-byte agreement with Core's known answers (<code>contrib/bls24/reference.py</code>, lane 1 DIP §Library survey) [doc]. No BLS24 code exists in rust-dashcore, base-sdk or Tenderdash [code: grep for <code>bls24|relic</code> in rust-dashcore and base-sdk returns nothing relevant]</td>
+<td>RELIC portable C must build for wasm32 and both mobile ABIs (lane 1 shows 32-bit and big-endian builds of the curve code [doc])</td>
+<td>Library</td>
+<td>Lane 1 KATs</td>
+<td>Start now; the long pole. Large</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.2 What Platform verifies of Core</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Where</th>
+<th>Primitive / key</th>
+<th>Exposure today</th>
+<th>Gains (a), (b), (c)</th>
+<th>Change</th>
+<th>Cost</th>
+<th>Cons.</th>
+<th>Deps</th>
+<th>When / effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V1</td>
+<td><strong>ChainLock in Platform blocks</strong> (<code>core_chain_locked_height</code>). Proposer: <code>getbestchainlock</code>, and <strong>any error becomes &quot;no update&quot;</strong> (<code>pf/rs-drive-abci/src/abci/handler/prepare_proposal.rs:83-93</code>) [code]. Struct <code>ChainLock {height, hash, signature: BLSSignature}</code> with <code>BLSSignature</code> fixed at 96 B (<code>rdc/dash/src/ephemerealdata/chain_lock.rs:28-35</code>, <code>rdc/dash/src/bls_sig_utils.rs:12,147</code>) [code]. Validators: local verification, <code>Signature::from_compressed</code> error on a non-96-byte signature (<code>.../verify_chain_lock_locally/v1/mod.rs:50-63</code>), sign hash with <code>quorum_type as u8</code> (<code>:155</code>). Otherwise Core's <code>verifychainlock</code> (<code>.../verify_chain_lock_through_core/v1/mod.rs</code>) [code]. Tenderdash checks 96 B (<code>td/types/core_chainlock.go:87</code>) [code]. Carried in the block's <code>core_chain_lock_update</code></td>
+<td>BLS12-381 threshold signature of the ChainLock quorum (<code>llmq_400_60</code>)</td>
+<td>ChainLock quorum key public from its commitment; active ~48 h</td>
+<td>(a) Nothing live. (b) <strong>Forge a ChainLock</strong> for a Core block of the attacker's choosing → Platform's core height moves to it. Drive asks its Core to submit it, and Core accepts the forged signature, so this is a Core split (audit A2). With V2 below: forged chain asset-lock proofs</td>
+<td>Accept the lane 1 <code>clsigbls24</code> form (64-byte signature, <code>scheme</code>), or delegate verification to Core (<code>verifychainlock</code> with either size, lane 1 I1) [doc]</td>
+<td>ChainLock in a block 132 → 102 B; one 6.8 ms verify per core-height update</td>
+<td>Consensus (Platform protocol + Tenderdash, whose 96-byte check is consensus)</td>
+<td>Lane 1 (ChainLocks move at <code>S−1</code>)</td>
+<td><strong>Must be active before <code>S−1</code>, whether or not Platform's own quorum moves.</strong> Without it Platform's core height freezes at the last BLS12-381 ChainLock (§5). Small–medium</td>
+</tr>
+<tr>
+<td>V2</td>
+<td><strong>InstantSend lock in instant asset-lock proofs</strong> (identity create/top-up, address funding, shielding from an asset lock). The lock and the <strong>transaction</strong> travel inside the state transition, consensus-encoded (<code>pf/rs-dpp/.../instant/instant_asset_lock_proof.rs:38-45,206-260</code>, <code>deserialize</code> at <code>:226</code>) [code]. <code>InstantLock.signature: BLSSignature</code> (96 B, <code>rdc/dash/src/ephemerealdata/instant_lock.rs:32-43</code>) [code]. Drive verifies the signature locally against stored IS quorums (<code>.../core_instant_send_lock/verify_recent_signature_locally/v0/mod.rs:18-91</code>) and checks that the outpoint is not used on Platform. <strong>It does not ask Core whether the transaction exists, is valid or is mined</strong> (<code>.../asset_lock/proof/validate/instant/mod.rs:20-75</code>; the comment at <code>:57-63</code> says verification is local &quot;to prevent DoS attacks on slow verify instant lock signature Core RPC&quot;) [code]. Structure checks are txid match, input count cap, payload, P2PKH (<code>.../instant/methods/validate_structure/v1/mod.rs:11-36</code>) [code]. No value cap</td>
+<td>BLS12-381 threshold signature of the InstantSend quorum (<code>llmq_60_75</code>, rotating)</td>
+<td>IS quorum keys public; each signs ≤ 1–2 cycles of 12 h</td>
+<td>(a) Nothing live (Drive only holds recent IS quorums). (b) <strong>Mint credits without limit</strong>: a made-up asset lock transaction with any credit output (up to <code>MAX_MONEY</code>, Core's own range check <code>core/src/evo/assetlocktx.cpp:67-71</code> is never consulted) plus a forged lock. Drive's sum-tree check only balances Platform against itself (<code>.../process_block_fees_and_validate_sum_trees/v0/mod.rs:168-185</code>) [code]. The minted credits can buy anything on Platform and can be withdrawn against the real credit pool up to Core's limit (C6 numbers), <strong>without breaking the Platform quorum at all</strong>. (c) None</td>
+<td>(1) Parse lock version 2 (64-byte signature) and refuse version 1 from the deciding block <code>D</code> (lane 1 I5) [doc]. (2) <strong>Cheap bound that does not exist today</strong>: cap credits minted by instant proofs at Core's credit-pool balance at the chain-locked height (Drive already reads it, <code>pf/rs-drive-abci/src/rpc/core.rs:42-59</code>), a turnstile across the bridge. (3) On v5.2-dev the <code>AssetLockFunding</code> switch stops all asset-lock funding [code: <code>pf5.2:book/src/architecture/emergency-switches.md</code>]</td>
+<td>Lock −32 B. Verification 6.8 ms instead of 0.65 ms, and <strong>it is not charged</strong> today (&quot;TODO: Shouldn't we add an operation for fees?&quot;, <code>validate/instant/mod.rs:57</code>) [code], so the cost of invalid proofs in check_tx grows tenfold</td>
+<td>Consensus (Platform)</td>
+<td>Lane 1 (IS moves at <code>D</code>)</td>
+<td>Version-2 parsing before <code>D</code>. The turnstile can go in now (small)</td>
+</tr>
+<tr>
+<td>V3</td>
+<td><strong>Chain asset-lock proof</strong> <code>{core_chain_locked_height, out_point}</code>, checked against Core <code>getrawtransaction</code> (<code>platform-impact.md</code> A4) [prior]</td>
+<td>No signature; rests on V1</td>
+<td>—</td>
+<td>Only through V1</td>
+<td>None beyond V1</td>
+<td>—</td>
+<td>—</td>
+<td>V1</td>
+<td>Survives everything as long as V1 works</td>
+</tr>
+<tr>
+<td>V4</td>
+<td><strong>Masternode list</strong> from <code>protx listdiff</code> / <code>protx info</code> JSON, parsed by <code>rdc/rpc-json/src/lib.rs</code>: <code>owner_address</code>, <code>voting_address</code>, <code>payout_address</code>, <code>operator_payout_address</code>, every <code>payouts[].address</code> must parse as an <code>Address</code> with exactly 20 payload bytes, else the <strong>whole result fails</strong> (<code>lib.rs:2170-2218</code>, <code>deserialize_address</code> <code>:3488-3505</code>, <code>_optional</code> <code>:3507-3525</code>, diff <code>:2337-2390</code>) [code]. The error propagates out of block execution (<code>.../update_state_masternode_list/v0/mod.rs:135</code>, <code>?</code>) [code]. What Tenderdash does then: not checked</td>
+<td>Key <strong>hashes</strong> (secp256k1 owner/voting/payout), BLS12-381 operator key, 20-byte <code>platformNodeID</code></td>
+<td>—</td>
+<td>Not a cryptographic exposure: a <strong>halt</strong> the day one masternode registers something the parser cannot read (a post-quantum payout script from lane 4, a non-20-byte owner or voting field from lane 5)</td>
+<td>Lane 5 and lane 4 must <strong>add</strong> JSON fields and never change the type or meaning of <code>ownerAddress</code>, <code>votingAddress</code>, <code>payoutAddress</code>, <code>payouts[].address</code>. rust-dashcore must tolerate an unparsable address (map to <code>None</code> / raw script). Drive already has a path for a masternode it cannot represent: no owner identity when <code>owner_address</code> is <code>None</code> (<code>.../create_owner_identity/v2/mod.rs:33</code>) [code]</td>
+<td>none</td>
+<td>Release of rust-dashcore + Platform (parsing is not consensus, but every node must have it before the first such ProTx)</td>
+<td>Lane 4, lane 5</td>
+<td><strong>Before any network enables lane 4 payouts or lane 5 keys.</strong> Small</td>
+</tr>
+<tr>
+<td>V5</td>
+<td><strong>Quorum lists and keys</strong> <code>quorum listextended</code> / <code>quorum info</code> (<code>platform-impact.md</code> D1–D3) [prior]. Types are rust-dashcore <code>QuorumType</code> enum members; unknown names become <code>UNKNOWN</code> and are refused in config [prior]</td>
+<td>BLS12-381 quorum keys</td>
+<td>Public</td>
+<td>via C, V1, V2</td>
+<td>New <code>QuorumType</code> values (lane 1: 110, 112–119, 140–142) in rust-dashcore; Drive config for the BLS24 ChainLock, IS and Platform types</td>
+<td>—</td>
+<td>Release</td>
+<td>Lane 1 numbers</td>
+<td>Before testnet activation. Small</td>
+</tr>
+<tr>
+<td>V6</td>
+<td><strong>Coinbase payload</strong> read for the credit-pool balance and the payload version (<code>pf/rs-drive-abci/src/rpc/core.rs:30-89</code>); V24 is &quot;version ≥ 4&quot; (<code>.../update_state_masternode_list/mod.rs:111-117</code>) [code]</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Lane 1's version 5 appends, keeps <code>bestCLSignature</code> (96) and the balance at their offsets [doc]: <strong>no change needed</strong>, and <code>version &lt; 4</code> makes 5 count as V24 [code]. Any lane that resizes a field before <code>creditPoolBalance</code> breaks the withdrawal limit</td>
+<td>—</td>
+<td>—</td>
+<td>Lanes 3/4/5 must append too</td>
+<td>Requirement on Core</td>
+</tr>
+<tr>
+<td>V7</td>
+<td><strong>SPV quorum commitments</strong> for wallets (<code>rs-platform-wallet</code> SPV context provider via rust-dashcore <code>dash-spv</code>) [prior S5]. <code>QuorumEntry::consensus_decode</code> reads a 48-byte key and two 96-byte signatures for every version and knows <code>quorum_index</code> only for versions 2 and 4 (<code>rdc/dash/src/blockdata/transaction/special_transaction/quorum_commitment.rs:143-173</code>) [code]</td>
+<td>—</td>
+<td>—</td>
+<td>A lane 1 commitment (version 5/6: 256-byte key, 64-byte signatures) is <strong>misread</strong>: wrong field boundaries, most likely a decode error for the whole <code>mnlistdiff</code>, possibly silent garbage [inferred]. SPV wallets fail at <strong>activation <code>A</code> plus one DKG</strong>, which is earlier than the switch (lane 1 §Light clients says the same) [doc]</td>
+<td>Version-aware decoding (versions 5, 6), <code>mnlistdiff</code> version 2</td>
+<td>—</td>
+<td>Client release</td>
+<td>Lane 1</td>
+<td>Before mainnet activation <code>A</code> of v25.1. Small–medium</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.3 Masternode identities</h3>
+<p>Ids are built by <code>pf/rs-dpp/src/identifier/mod.rs:6-30</code>: the voter id is
+<code>sha256(proTxHash ‖ votingAddress[20])</code> and the operator id is <code>sha256(proTxHash ‖ pubKeyOperator)</code>
+[code]. The owner id is the proTxHash [prior].</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Where</th>
+<th>Primitive / key</th>
+<th>Exposure today</th>
+<th>Gains (a), (b), (c)</th>
+<th>Change</th>
+<th>Cost</th>
+<th>Cons.</th>
+<th>Deps</th>
+<th>When / effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M1</td>
+<td><strong>Owner identity, OWNER key</strong> = <code>ECDSA_HASH160</code> of Core's <code>keyIDOwner</code>, CRITICAL, read-only (<code>.../get_owner_identity_owner_key/v0/mod.rs:8-18</code>) [code]. Signs owner withdrawals, which may only pay the payout address (<code>.../identity_credit_withdrawal/signature_purpose_matches_requirements/v0/mod.rs:41-47</code>) [code]</td>
+<td>secp256k1, owner's cold wallet</td>
+<td>Hash on Core; the public key is revealed by the first owner signature (any <code>ProUpRegTx</code>, <code>ProUpRevTx</code>)</td>
+<td>(a) Withdraw the identity's credits, but only to the payout address: a nuisance, not theft [code + inferred]</td>
+<td>Map Core's lattice owner key (ML-DSA-87, lane 5) to a new key type, or let it lapse: the owner withdrawal adds nothing the payout key (M2) cannot do</td>
+<td>ML-DSA-87: key 2,592 B, sig 4,627 B</td>
+<td>Platform protocol</td>
+<td>Lane 5 RPC fields</td>
+<td>Can wait. Small</td>
+</tr>
+<tr>
+<td>M2</td>
+<td><strong>Owner identity, TRANSFER key</strong> = <code>ECDSA_HASH160</code> of the payout address, CRITICAL (<code>.../get_owner_identity_withdrawal_key/v0/mod.rs:12-22</code>). Only for a single P2PKH payout (<code>.../create_owner_identity/v2/mod.rs:43-80</code>) [code]. Signs withdrawals <strong>to any script</strong> and credit transfers (<code>pf/rs-dpp/.../identity_credit_withdrawal_transition/v1/identity_signed.rs:15-21</code>) [code]</td>
+<td>secp256k1; whoever holds the payout address (often a hot wallet or exchange)</td>
+<td><strong>Usually public already</strong>: a payout address that has ever spent its rewards has revealed its public key on Core [inferred; not counted]</td>
+<td>(a) <strong>Withdraw every evonode owner's Platform reward credits to the attacker</strong>, needing only days per key, since the key is long-lived and already public. (b) Same, faster</td>
+<td>Platform cannot do better than Core here: the payout address is what Core pays. Options: let the owner register a Platform ML-DSA key through the lattice owner key, and from then on stop honouring the payout hash as a TRANSFER key</td>
+<td>Per masternode with a lattice owner key: one ML-DSA key on the identity</td>
+<td>Platform protocol</td>
+<td>Lane 5 (owner lattice key visible in RPC)</td>
+<td>v25.0 + Platform release after it. Medium</td>
+</tr>
+<tr>
+<td>M3</td>
+<td><strong>Voter identity, VOTING key</strong> = <code>ECDSA_HASH160</code> of <code>keyIDVoting</code>, HIGH (<code>.../get_voter_identity_key/v0/mod.rs:12-22</code>) [code]. Signs <code>MasternodeVote</code> (contested DPNS names, and on v5.2-dev emergency switches) (<code>.../masternode_vote_transition/v0/identity_signed.rs:19-20</code>) [code]. A changed voting key gives a <strong>new voter id</strong> (<code>identifier/mod.rs:15-16</code>) [code]</td>
+<td>secp256k1 voting key</td>
+<td>Public after the first vote: Core governance votes and Platform votes both reveal it</td>
+<td>(a) Vote as every masternode whose voting key is exposed: decide contested names. On v5.2-dev also flip emergency switches (M5)</td>
+<td>Core lane 5's ML-DSA-44 voting key has <strong>no Platform key type</strong>. <code>ML_DSA_65</code> is the only one (<code>pf5.2:.../key_type.rs</code>, <code>ML_DSA_65 = 5</code>) [code]. Add <code>ML_DSA_44</code>, decide whether the voter id stays keyed to the legacy 20-byte <code>keyIDVoting</code> (stable) or moves</td>
+<td>ML-DSA-44 key 1,312 B in state per masternode if stored whole (3,000 × 1,312 = 3.9 MB), or a 32-byte hash plus the key in every vote (vote +1,312 +2,420 ≈ 3.7 kB instead of ~65 B)</td>
+<td>Platform protocol</td>
+<td>Lane 5 RPC fields (§7)</td>
+<td>After v25.0 active. Medium</td>
+</tr>
+<tr>
+<td>M4</td>
+<td><strong>Operator identity</strong>: <code>BLS12_381</code> key, purpose SYSTEM, CRITICAL, data = Core's operator key; operator payout <code>ECDSA_HASH160</code> TRANSFER key; <code>platformNodeID</code> as <code>EDDSA_25519_HASH160</code> SYSTEM key (<code>.../get_operator_identity_keys/v0/mod.rs:12-60</code>) [code]. SYSTEM keys sign nothing: no state transition requires purpose SYSTEM [code: <code>purpose_requirement</code> of withdrawal, transfer, vote, update; grep]</td>
+<td>BLS12-381 operator key; secp256k1 operator payout</td>
+<td>Operator BLS key public on chain</td>
+<td>(a) Operator payout key, if exposed: withdraw operator reward credits anywhere. The BLS key on Platform: nothing, it signs nothing</td>
+<td>Core lane 1 keeps <code>pubKeyOperator</code> and adds <code>pubKeyOperatorBls24</code> as a separate field [doc], so <strong>operator ids stay stable</strong>. Core lane 5's operator ML-DSA-65 key maps directly to Platform's existing <code>ML_DSA_65</code> type, the cheapest post-quantum key Platform can import</td>
+<td>Operator identity +1,952 B per evonode if stored</td>
+<td>Platform protocol</td>
+<td>Lanes 1, 5</td>
+<td>After v25.0. Small</td>
+</tr>
+<tr>
+<td>M5</td>
+<td><strong>Emergency switch flips</strong> (v5.2-dev, protocol 16). <code>Vote::EmergencySwitchVote</code>, carried by <code>MasternodeVote</code>, signed with the <strong>evonode's voting key</strong> (<code>ECDSA_HASH160</code>) and <strong>exempt from every key-type switch</strong> (<code>pf5.2:packages/rs-platform-version/src/version/v16.rs:44-86</code>; <code>pf5.2:book/src/architecture/emergency-switches.md</code> &quot;Flipping a switch&quot;) [code+doc]. 1/4 of evonodes pause 1 h, 1/2 6 h, 2/3 10 d, <strong>3/4 turn off, latched until a new protocol version</strong>; at most 4 changes per evonode per switch [doc]</td>
+<td>secp256k1 voting keys of evonodes</td>
+<td>As M3</td>
+<td>(a) An attacker holding 3/4 of the evonodes' voting keys can <strong>turn off <code>KeyTypeMlDsa65</code></strong> and so freeze every identity that has migrated, or turn off <code>ShieldedPools</code>, <code>AssetLockFunding</code> or <code>StopTransfersToCore</code>, each permanently until a new protocol version (about a month, F2). With fewer keys he can spend an evonode's 4 changes before its owner does. <strong>The switch built for &quot;ECDSA is broken&quot; is operated by ECDSA keys</strong> [inferred from the cited rules]</td>
+<td>Authenticate flips with a post-quantum key. The ready-made one is the operator's ML-DSA-65 key from v25.0, which Platform can store as <code>ML_DSA_65</code> (M4). Until then require that an &quot;off&quot; latch is reached only by flips signed with an ML-DSA key; pauses can stay ECDSA</td>
+<td>Flip +3.3 kB</td>
+<td>Platform protocol</td>
+<td>Lane 5 (operator lattice key)</td>
+<td><strong>Before protocol 16 reaches mainnet, at least the latch rule.</strong> Small</td>
+</tr>
+<tr>
+<td>M6</td>
+<td><strong><code>platformNodeID</code></strong>: 20 bytes = SHA-256-20 of the Ed25519 node key (<code>pf/dashmate/src/tenderdash/deriveTenderdashNodeId.js:8-16</code>, <code>td/crypto/ed25519/ed25519.go:196</code>) [code]; Core field <code>uint160</code> [prior]</td>
+<td>Ed25519</td>
+<td>Public in ProTx and P2P</td>
+<td>See O1</td>
+<td>Because the id is a hash, a new node-key type can keep the 20-byte field: <strong>no Core change needed</strong> for it [inferred]</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Can wait</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.4 Identity keys and state-transition signatures</h3>
+<p>Key types at v5.1.0-rc.2: <code>ECDSA_SECP256K1 = 0</code> (33 B), <code>BLS12_381 = 1</code> (48 B),
+<code>ECDSA_HASH160 = 2</code>, <code>BIP13_SCRIPT_HASH = 3</code>, <code>EDDSA_25519_HASH160 = 4</code> (20 B each)
+(<code>pf/rs-dpp/src/identity/identity_public_key/key_type.rs:46-63</code>) [code]. On <code>v5.2-dev</code>:
+<code>ML_DSA_65 = 5</code>, 1,952 B, from protocol 16 (<code>pf5.2:</code> same file, <code>ML_DSA_65_KEY_INITIAL_PROTOCOL_VERSION = 16</code> in
+<code>pf5.2:packages/rs-platform-version/src/version/feature_initial_protocol_versions.rs:68</code>) [code].</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Where</th>
+<th>Primitive / key</th>
+<th>Exposure today</th>
+<th>Gains (a), (b), (c)</th>
+<th>Change</th>
+<th>Cost</th>
+<th>Cons.</th>
+<th>Deps</th>
+<th>When / effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K1</td>
+<td><strong><code>ECDSA_SECP256K1</code> identity keys</strong> (master, critical, high; authentication, transfer)</td>
+<td>secp256k1, user's wallet (BIP32/DIP-13 derived)</td>
+<td><strong>Public from registration</strong>: the full key is stored on Platform and queryable with proof [code: <code>KEY_TYPE_SIZES</code> 33 B; unique keys stored whole, <code>pf5.2:book/src/sdk/identity-keys.md:152-155</code>]</td>
+<td>(a) <strong>Take over any identity</strong>: with the master key, <code>IdentityUpdate</code> adds the attacker's key and disables the owner's. Credits, DPNS names, tokens, contracts, documents. No rule found that stops an ECDSA master key from <strong>disabling</strong> an <code>ML_DSA_65</code> key (grep of <code>ML_DSA</code> in identity-update validation finds only tests, <code>pf5.2:.../identity_update/mod.rs:3766-4083</code>) [code: grep; inferred]</td>
+<td>Users add an <code>ML_DSA_65</code> master key and disable ECDSA keys <strong>before</strong> the break. After the break: <code>KeyTypeEcdsaSecp256k1</code> off. A rule that a lower-security key type cannot disable a post-quantum key would close the window between break and switch</td>
+<td>Per migrated identity: +1,952 B state (~52.7 M credits ≈ 0.00053 DASH at 27,000 credits/B, <code>pf5.2:.../fee/storage/v1.rs</code>)</td>
+<td>Protocol 16 (exists); the disable rule is a new protocol change</td>
+<td>none</td>
+<td>Protocol 16 to mainnet as soon as possible. The disable rule: small</td>
+</tr>
+<tr>
+<td>K2</td>
+<td><strong><code>ECDSA_HASH160</code> identity keys</strong> (and masternode keys M1–M3)</td>
+<td>secp256k1</td>
+<td>Hash until the first signature, which recovers the key (65-byte recoverable signature) [prior K2]</td>
+<td>(a) After the first signature, as K1</td>
+<td>As K1</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>K3</td>
+<td><strong><code>BLS12_381</code> identity keys</strong></td>
+<td>BLS12-381</td>
+<td>Public from registration</td>
+<td>(a) As K1</td>
+<td>Switch <code>KeyTypeBls12381</code> (v5.2-dev); migrate</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>K4</td>
+<td><strong><code>ML_DSA_65</code> identity keys</strong> (v5.2-dev). Key 1,952 B, signature 3,309 B over the signable bytes, empty context, deterministic variant. Library: RustCrypto <code>ml-dsa = &quot;=0.1.2&quot;</code>, an exact consensus pin (<code>pf5.2:packages/rs-dpp/Cargo.toml:23-26</code>). Verify fee 100,000 credits against 15,000 for ECDSA (<code>pf5.2:.../fee/signature/v1.rs:3-13</code>). Proof of possession required. AUTHENTICATION or TRANSFER only, not ENCRYPTION/DECRYPTION. Found by RIPEMD160(SHA256(key)) (<code>pf5.2:book/src/sdk/identity-keys.md:134-146,325</code>) [code+doc]</td>
+<td>ML-DSA-65</td>
+<td>—</td>
+<td>Not exposed</td>
+<td>— (this is the fix)</td>
+<td><strong>Size limit</strong>: <code>max_state_transition_size = 20,480 B</code> (<code>pf5.2:.../system_limits/v3.rs:42</code>) [code]. Each added key costs 1,952 + 3,309 (proof of possession) ≈ 5,270 B, so <strong>at most 3 ML-DSA keys per identity create or update</strong>: 3 × 5,270 + ~700 B of asset-lock proof = 16.5 kB fits, 4 × 5,270 = 21.1 kB does not [arithmetic]. A document batch signed with ML-DSA grows by +3,244 B. Fee per verification 100,000 credits = 100 duffs</td>
+<td>Protocol 16</td>
+<td>—</td>
+<td>Exists. Mainnet date: not checked</td>
+</tr>
+<tr>
+<td>K5</td>
+<td><strong>Platform addresses</strong> <code>P2pkh([u8;20])</code>, <code>P2sh([u8;20])</code>; the same on v5.2-dev (<code>pf/rs-dpp/src/address_funds/platform_address.rs:46-54</code>, <code>pf5.2:</code> same) [code]</td>
+<td>secp256k1</td>
+<td>Hash until the first spend; an address with a balance left after a spend is exposed</td>
+<td>(a) Steal the balance of any address that has spent and still holds funds</td>
+<td><strong>No post-quantum address type exists.</strong> Fallback: <code>PlatformAddressSpends</code> switch (v5.2-dev) freezes them; users move funds to ML-DSA identities before. A P2SH multisig with untrusted co-signers relies on <strong>160-bit collision resistance</strong> (80 bits classically)</td>
+<td>A new address type (ML-DSA hash) would be +3.3 kB per spend</td>
+<td>Protocol</td>
+<td>—</td>
+<td>Cannot be done by 15 March without a design; switch is the fallback</td>
+</tr>
+<tr>
+<td>K6</td>
+<td><strong>Asset-lock one-time key</strong>: credit output must be P2PKH on Platform, and the claim is a recoverable ECDSA signature over the transition (<code>.../identity_create/state/v0/mod.rs:214-248</code>, <code>.../identity_top_up/transform_into_action/v0/mod.rs:148-181</code>) [code]. Core allows P2PKH, and P2SH from payload v2 (<code>core/src/evo/assetlocktx.cpp:67-81</code>) [code]</td>
+<td>secp256k1, user's wallet</td>
+<td>Revealed when the claiming transition is broadcast. <strong>A partly consumed asset lock stays claimable for its remainder with the same key</strong>, whose public key is then already public (<code>validate/instant/mod.rs:43-46</code> skips re-verifying the lock for a partly spent one; the remainder is in <code>AssetLockValue</code>) [code + inferred]</td>
+<td>(b) Front-run a claim in check_tx and take the asset lock into the attacker's identity. (a) <strong>Take remainders of partly spent asset locks</strong></td>
+<td>Post-quantum credit-output type in Core (lane 4) and a matching Platform verifier. Interim: wallets never leave remainders; <code>AssetLockFunding</code> switch</td>
+<td>+0.5 to 7.9 kB per claiming transition (SHRINCS/SLH-DSA, lane 4 numbers)</td>
+<td>Consensus on both sides</td>
+<td>Lane 4</td>
+<td>v25.1 Core; Platform later. Medium</td>
+</tr>
+<tr>
+<td>K7</td>
+<td><strong>Identity-key derivation</strong> from the wallet seed (DIP-9/DIP-13, BIP32), in <code>rs-platform-wallet</code>, <code>key-wallet</code> [prior; not read in depth]</td>
+<td>secp256k1 BIP32</td>
+<td>Child keys public as in K1; DashPay <strong>contact xpubs are non-hardened account xpubs</strong> sent to the contact [inferred from DIP-15]</td>
+<td>(a)+(c) An attacker who learns a contact xpub (S2) and breaks one child private key can derive the parent xprv classically (the non-hardened BIP32 property), and with it every key of that payment account</td>
+<td>ML-DSA keys are derived from a 32-byte seed (<code>pf5.2:book/src/sdk/identity-keys.md:138</code>), so hardened derivation of seeds works. Contact payment accounts need a post-quantum replacement (lane 4 outputs)</td>
+<td>—</td>
+<td>Wallet</td>
+<td>Lane 4</td>
+<td>Later</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.5 Money</h3>
+<p>Covered in rows C6 (withdrawals), V2 (instant asset-lock proofs, unbounded mint), V3, K6 (one-time
+key), M2 (evonode reward credits) and S1 (shielded turnstile). Two summaries:</p>
+<ul>
+<li><strong>Exposure of the credit pool if the Platform quorum key is forged.</strong> The bound is Core's rule
+per 576-block window (C6). Before v24: <code>min(pool, 2000 DASH)</code>. From v24:
+<code>max(20% of window-start balance, 2000 DASH)</code>, which is ≥ 20% of the pool per day (<code>core/src/evo/creditpool.h:146-176</code>,
+<code>creditpool.cpp:251-263</code>) [code]. Platform's own copy of the limit only lowers it further
+(<code>pf/rs-drive-abci/src/execution/platform_events/withdrawals/calculate_core_anchored_withdrawal_limit/v0/mod.rs:18-66</code>) [code].
+An attacker who forges unlocks bypasses Platform entirely and meets only Core's limit.</li>
+<li><strong>What a larger curve or a lattice fallback changes.</strong> BLS24-509 changes sizes only (payload v3,
+−30 B) and moves the break to a larger quantum machine. Lane 3's lattice fallback (certificates of
+per-member signatures) would make each withdrawal carry a certificate of 67 ML-DSA-65 signatures:
+67 × 3,309 = 222 kB per unlock, above <code>MAX_TX_EXTRA_PAYLOAD = 10,000</code> (<code>core/src/consensus/consensus.h:22</code>) [code]. Lane 3 raised its own type to 33,000 B [doc LANE5 brief], still far
+below. So it needs either a relayed-beside-the-transaction design or an aggregated proof
+(<code>platform-impact.md</code> I2). Withdrawals have no post-quantum form before 15 March.</li>
+</ul>
+<h3>2.6 The shielded pool</h3>
+<p>Deployed from protocol 12 (<code>pf/rs-platform-version/src/version/feature_initial_protocol_versions.rs:4</code>); token pools from
+14; DashPay shielded contact addresses and private documents from 15 (same file <code>:9,28,56,61</code>) [code].
+Orchard (<code>dashpay/orchard</code> tag <code>dashified-0.14.1</code>, <code>pf/rs-platform-wallet/Cargo.toml:66</code>), Halo 2, Pallas/Vesta.
+Verification: <code>pf/rs-drive-abci/.../shielded_common/mod.rs:31-111</code> (cached <code>VerifyingKey</code>,
+<code>BatchValidator</code> over proof, spend-auth and binding signatures, Platform sighash). Encrypted note
+216 B = epk 32 + enc 104 + out 80 (<code>:52-56,129-130</code>) [code].</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Where</th>
+<th>Primitive</th>
+<th>Exposure</th>
+<th>Gains (a), (b), (c)</th>
+<th>Change</th>
+<th>Cost</th>
+<th>Cons.</th>
+<th>Deps</th>
+<th>When / effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1</td>
+<td><strong>Soundness</strong>: Halo 2 (inner-product argument over Pasta), Sinsemilla note-commitment tree, Pedersen value commitments <code>cv</code>, RedPallas binding and spend-authorisation signatures</td>
+<td>Discrete log on Pallas/Vesta</td>
+<td>Always (the generators are public)</td>
+<td>(a)/(b) Forge proofs and signatures: spend notes that do not exist, double-spend, forge value balance. <strong>Bounded by the turnstile</strong>: unshield and shielded withdrawal refuse more than the pool's recorded total (<code>.../unshield/transform_into_action/v0/mod.rs:50-104</code>, <code>.../shielded_withdrawal/transform_into_action/v0/mod.rs:58-82</code>; total kept by <code>pf/rs-drive/src/drive/shielded/update_total_balance/v0/mod.rs</code>) [code]. So the loss is <strong>all shielded funds of other users</strong>, per pool and per token pool, not unbounded inflation. Inside the pool, forged notes are indistinguishable from real ones</td>
+<td>No post-quantum shielded construction exists (QE, Pasta: follow Zcash). Interim on v5.2-dev: <code>ShieldedPools</code> switch pauses or turns off every pool (in and out), checked <strong>before</strong> the proof (<code>pf5.2:book/.../emergency-switches.md</code>) [doc]. The turnstile already exists</td>
+<td>—</td>
+<td>Protocol</td>
+<td>—</td>
+<td>Pause: exists in 16. A post-quantum pool: not by 15 March</td>
+</tr>
+<tr>
+<td>S2</td>
+<td><strong>Note privacy</strong>: note encryption key agreement on Pallas (<code>epk</code>), ChaCha20-Poly1305 [inferred from the Orchard design; the crate source was not read]</td>
+<td>DL on Pallas</td>
+<td>Ciphertexts are public in Platform state forever</td>
+<td>(c) <strong>Record now, decrypt later</strong>: an attacker who knows a shielded address can compute its incoming viewing key from the address, and with it decrypt every note ever sent to that address or its diversified siblings: amounts, memos, senders' change. Notes to addresses the attacker does not know stay protected by more than DL. Linking spends to notes needs <code>nk</code>, which a DL break of the address does not give [inferred from the Orchard key structure; not traced in code]. Past notes <strong>cannot be protected retroactively</strong></td>
+<td>QE's idea: wrap each note in a hybrid KEM (X25519-style DH on Pallas + ML-KEM-768). Protects <strong>future</strong> notes only, needs an ML-KEM key in every shielded address (new address format) and in DashPay contact requests (S3)</td>
+<td>ML-KEM-768 ciphertext 1,088 B per output; Orchard pads to ≥ 2 actions, so ≥ +2.2 kB per shielded transition (fits in 20,480 B); address +1,184 B. Consensus checks the ciphertext length (<code>ENCRYPTED_NOTE_SIZE</code>), so a protocol version is needed</td>
+<td>Protocol (length rule) + wallets</td>
+<td>DashPay address channel (S3)</td>
+<td>Can start now; worth doing before a break. Medium. <strong>No ML-KEM work exists in any local ref</strong> [code: <code>git log --all --grep</code>]</td>
+</tr>
+<tr>
+<td>S3</td>
+<td><strong>DashPay contact requests and private documents</strong>: <code>encryptedPublicKey</code> (96 B) = AES-256-CBC under <code>SHA256(ECDH-secp256k1)</code> of the two identities' encryption keys (DIP-15; scheme <code>ecdh-secp256k1-aes256-cbc</code>, the only <code>EncryptionScheme</code>, <code>pf/rs-dpp/src/data_contract/document_type/property/encrypted_for.rs:96-105</code>; schema <code>pf/dashpay-contract/schema/v1/dashpay.schema.json:207-250</code>) [code]. From protocol 15 contact requests also carry shielded contact addresses [code: feature version <code>:56</code>]</td>
+<td>secp256k1 ECDH; identities' ENCRYPTION/DECRYPTION keys (full public keys on Platform)</td>
+<td>Public keys public; ciphertexts public in Platform state</td>
+<td>(c) <strong>Record now, decrypt later</strong>: every contact's account xpub (the Core payment graph between contacts, K7), every encrypted label, and every shielded contact address. That address feeds S2: a break of secp256k1 + Pallas reveals contacts' shielded incomes too</td>
+<td>An ML-KEM identity key type for ENCRYPTION (ML-DSA cannot encrypt, <code>pf5.2:book/.../identity-keys.md:141-143</code>) and a new <code>EncryptionScheme</code>. Past requests cannot be protected</td>
+<td>ML-KEM-768 key 1,184 B per identity; ciphertext +1,088 B per request</td>
+<td>Protocol + contract version</td>
+<td>—</td>
+<td>Not listed anywhere before; start with S2. Medium</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.7 Other</h3>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Where</th>
+<th>Primitive</th>
+<th>Exposure</th>
+<th>Gains</th>
+<th>Change</th>
+<th>Cost</th>
+<th>Cons.</th>
+<th>Deps</th>
+<th>When / effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>O1</td>
+<td><strong>Tenderdash P2P</strong>: Ed25519 node key; the secret connection refuses any other peer key type (<code>td/internal/p2p/conn/secret_connection.go:186</code>). Key exchange X25519, HKDF-SHA256, ChaCha20-Poly1305, Merlin transcript (<code>:20-23,118-148</code>) [code]. <strong>The handshake uses no BLS</strong>: lane 1's I3 says the <code>bls12381</code> key type is used in &quot;P2P handshake&quot;; that is wrong (<code>:48-50</code> only sizes a buffer for it) [code]</td>
+<td>Ed25519 + X25519</td>
+<td>Node keys public (ProTx <code>platformNodeID</code> is a hash of them; P2P)</td>
+<td>(a) Impersonate a validator's P2P endpoint: eclipse, delay, DoS. <strong>No forged blocks or votes</strong> (signed by the quorum, C1). (c) Read recorded validator traffic: votes, blocks and transactions, all public anyway</td>
+<td>Accept for now. Later a post-quantum node key (id stays a 20-byte hash, M6) and a hybrid key exchange</td>
+<td>—</td>
+<td>Local / P2P protocol (outside block validity)</td>
+<td>—</td>
+<td>Can wait</td>
+</tr>
+<tr>
+<td>O2</td>
+<td><strong>DAPI gRPC TLS, dashmate certificates</strong> (outside consensus). And the <strong>trusted context provider</strong>, the default and in WASM the only trust root for quorum keys: <code>https://quorums.&lt;network&gt;.networks.dash.org</code> (<code>pf/rs-sdk-trusted-context-provider/src/lib.rs:7-9,51</code>) [code]; WASM trusted-only [prior S6]</td>
+<td>WebPKI (ECDSA/RSA certificates)</td>
+<td>CA and server keys public, long-lived</td>
+<td>(a) Forge a TLS certificate → serve fake quorum keys → <strong>every proof is &quot;verified&quot; against the attacker's key</strong>, without breaking any Dash key. This is the cheapest route to fool every browser and most mobile clients [inferred]</td>
+<td>Clients that can should verify quorum keys from Core's chain (DIP-175 chains; BLS24 or post-quantum ChainLocks after the switch) or from their own node; pin keys in app releases as a stop-gap</td>
+<td>—</td>
+<td>Local / client</td>
+<td>Lanes 1 and 3 for chain-based proofs (<code>getquorumproofchain</code> is not ported in lane 1 [doc])</td>
+<td>Mark as outside consensus; but it decides whether C5 matters</td>
+</tr>
+<tr>
+<td>O3</td>
+<td><strong>dashmate key generation</strong>: BLS operator key, Ed25519 node key, <code>pub_key_types: ['bls12381']</code> (<code>pf/dashmate/configs/defaults/getBaseConfigFactory.js:464</code>) [code]; RPC whitelist per service [prior O2]</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Generate and register the BLS24 operator key (lane 1 <code>masternodebls24privkey</code>) and the ML-DSA-65 operator key (lane 5); whitelist new RPCs; <code>pub_key_types</code> adds the new type</td>
+<td>—</td>
+<td>Tooling</td>
+<td>Lanes 1, 5</td>
+<td><strong>Before v25.0 activation</strong> for the lane 5 keys (evonodes are dashmate users). Small</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.8 Hash functions</h3>
+<ul>
+<li>160-bit hashes where only preimage resistance is needed (not a problem): <code>ECDSA_HASH160</code> keys,
+masternode key hashes, <code>platformNodeID</code> / Tenderdash node id (<code>td/crypto/ed25519/ed25519.go:196</code>),
+the RIPEMD160(SHA256) index under which unique keys, ML-DSA keys included, are found and kept
+unique (<code>pf5.2:book/src/sdk/identity-keys.md:323-326</code>; a collision of two attacker keys gains
+nothing, displacing a victim's key needs a second preimage).</li>
+<li><strong>160-bit collision resistance relied on</strong>: <code>P2sh</code> Platform addresses with several parties
+(K5), and the same for Core P2SH credit outputs of asset locks. Classically 2^80. Flag only.</li>
+<li>SHA-256 / double SHA-256 (sign hashes, request ids, ids, signable bytes), BLAKE3 in GroveDB:
+preimage resistance suffices.</li>
+</ul>
+<h2>3. Claims from the call, checked</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Claim</th>
+<th>Verdict</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>QE 17:34: &quot;in platform, we only had the DSA65&quot;</td>
+<td><strong>True, on the development line only.</strong> <code>ML_DSA_65 = 5</code> exists on <code>origin/v5.2-dev</code> from protocol 16 (#6354, 2 Dec). The checked-out <code>v5.1.0-rc.2</code> (protocol 15) has no post-quantum key type</td>
+<td><code>pf5.2:packages/rs-dpp/src/identity/identity_public_key/key_type.rs</code> (enum), <code>feature_initial_protocol_versions.rs:68</code>; <code>pf/.../key_type.rs:46-53</code></td>
+</tr>
+<tr>
+<td>Pasta: Platform &quot;can go from development to active in about a month&quot;</td>
+<td><strong>True as a mechanism.</strong> The version that 67% + 1 of active evonodes propose during epoch N becomes &quot;next&quot; at the first block of N+1 and is switched to at the first block of N+2 (<code>.../upgrade_protocol_version/v0/mod.rs:39-77</code>, <code>.../check_for_desired_protocol_upgrade/v0/mod.rs:39-45</code>, threshold 67 <code>drive_abci_method_versions/v10.rs:76</code>, switch <code>execution/engine/run_block_proposal/mod.rs:113-123</code>). Epoch 788,400 s = 9.125 days (<code>config.rs:1378</code>). So release → active is <strong>9 to 18 days after 67% have upgraded</strong>, plus the upgrade itself. A month is realistic, <strong>not shorter</strong>, and it cannot hit a given date: the switch lands on an epoch boundary</td>
+<td>[code]</td>
+</tr>
+<tr>
+<td>Pasta 23:48: &quot;if BLS breaks all the platform is broken and funds are stolen&quot;</td>
+<td><strong>Partly.</strong> True for: the credit pool, drained by forged unlocks up to Core's limit (C6, 2,000 DASH or ≥ 20%/day); identities with BLS identity keys (K3); every light-client proof (C5); unlimited credit minting through forged InstantSend locks (V2). False for: honest full nodes' Platform state, which stays correct because they execute blocks themselves (C1). And <strong>only an attacker with less than about a day per key</strong> can do the live attacks</td>
+<td>C1, C5, C6, V2</td>
+</tr>
+<tr>
+<td>QE 24:08: moving the BLS key &quot;is an internal system that doesn't require users to do stuff&quot;</td>
+<td><strong>False for Platform.</strong> Every SDK, wallet and app that verifies proofs must ship a BLS24 verifier before Platform signs with it (C5). SPV wallets break at activation <code>A</code>, earlier than the switch (V7). Operators must register keys (Pasta's answer)</td>
+<td>C5, V7</td>
+</tr>
+<tr>
+<td>QE 33:22: Big BLS &quot;means Tenderdash changes, clients change, platform changes&quot;</td>
+<td><strong>True</strong>: C1–C5, C9, V1, V2, V5, V7</td>
+<td></td>
+</tr>
+<tr>
+<td>QE 45:15: &quot;the rust-dashcore team removed BLSful in 5.1&quot;; 44:36: it &quot;sits on BLST&quot;</td>
+<td><strong>True on both counts.</strong> Platform v5.0.3 pinned rust-dashcore <code>d631aaca</code> with <code>agora-blsful</code> (<code>dash/Cargo.toml:31,59</code>), whose default backend is blst (<code>blsful</code> <code>Cargo.toml:21-23</code>). Platform v5.1.0-rc.2 pins <code>3905d948</code>, which uses <code>dash-pkc</code> from base-sdk on blst directly (rust-dashcore #1151, 19 Oct 2026, and #1056). For this audit it matters only in that <strong>BLS24-509 must now be added to <code>dash-pkc</code></strong> (C9). The correctness review of that migration is outside this audit</td>
+<td>[code]</td>
+</tr>
+<tr>
+<td>QE 72:16: in a quantum break of the shielded pool, &quot;both&quot; privacy and soundness break</td>
+<td><strong>True, with a qualification.</strong> Soundness: all of it (S1), capped by the turnstile. Privacy: notes to addresses the attacker knows (and, via S3, addresses learned from DashPay), retroactively. Not all privacy</td>
+<td>S1, S2 [inferred for privacy]</td>
+</tr>
+<tr>
+<td>QE 72:33–74:12: privacy is easy, &quot;encrypt them with ML-KEM on top&quot;</td>
+<td><strong>Partly.</strong> It protects future notes only, needs an ML-KEM key in every address (new address format, +1,184 B), changes a consensus length rule (<code>ENCRYPTED_NOTE_SIZE</code>), and is undermined while addresses travel in ECDH-secp256k1 DashPay requests (S3). His earlier PR is not in any local ref</td>
+<td>S2, S3</td>
+</tr>
+<tr>
+<td>Pasta 76:57: &quot;my Opus audit did not find any concerning things for platform consensus&quot;</td>
+<td><strong>Not checked.</strong> That audit was of the BLST migration's correctness (59:53–61:34), not of quantum exposure. Two quantum findings in this audit touch consensus directly: V2 (unbounded mint through a forged lock) and M5 (ECDSA-authorised emergency switches)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Earlier desk analysis (<code>platform-impact.md</code>): &quot;No post-quantum key type exists&quot; (K1); &quot;pause shielded transitions by protocol version&quot;; &quot;neither [trigger] exists for this purpose today&quot; (§3)</td>
+<td><strong>Outdated</strong>: protocol 16 on v5.2-dev has <code>ML_DSA_65</code> and evonode-voted emergency switches that act in one block</td>
+<td>§2.4, M5, S1</td>
+</tr>
+</tbody>
+</table></div>
+<h2>4. Corrections to <code>platform-impact.md</code></h2>
+<ol>
+<li><strong>BLS24-509 sizes are inverted</strong> (§2.1 &quot;key 64 B, signature 255 B&quot;, &quot;+159 bytes per proof and
++16 bytes per quorum key&quot;). Lane 1: public key 256 B in G2, signature 64 B in G1. So: proof
+<strong>−32 B</strong>, cached quorum key <strong>+208 B</strong>, ChainLock 132 → 102 B, InstantSend lock −32 B, asset
+unlock payload 145 → 115 B, validator set +208 B per member. Verification ~10× slower
+(6.8 ms against 0.65 ms, <code>AUDIT-COMMON.md</code>).</li>
+<li>K1 (&quot;no post-quantum key type&quot;) and §3 (no trigger, pause &quot;by protocol version&quot;) are outdated
+for the 5.2 line: see M5, K4, S1.</li>
+<li>A2/A3 understate the InstantSend path: the transaction itself comes from the client and Core is
+never asked (V2). A forged lock is an <strong>unbounded mint</strong>, not just a wrong asset lock.</li>
+<li>A5: add the remainder of partly spent asset locks (K6), which is exposed to the slow attacker.</li>
+<li>F1 item 1, made specific to lane 1: the freeze starts at the first BLS24 ChainLock (<code>S−1</code>). The
+proposer's <code>getbestchainlock</code> fails to deserialize the 64-byte signature into rust-dashcore's
+fixed <code>BLSSignature</code> and is turned into &quot;no update&quot; (V1). Tenderdash would also refuse such a
+ChainLock (<code>td/types/core_chainlock.go:87</code>).</li>
+<li>F2 is confirmed and made exact (§3, second row).</li>
+<li>§1.11 and §4.1 on LLMQ type 111: confirmed (<code>dashd-go btcjson/dashevocmds.go:143,193-196</code>). Also
+<code>Validate</code> refuses <strong>every</strong> number above 107 except 111, so 110–119 and 140–142 need a dashd-go
+release. And Tenderdash has its own size/threshold table (<code>td/dash/llmq/llmq.go:22-33</code>).</li>
+<li>Lane 1 DIP I3 (&quot;<code>bls12381</code> ... used throughout its consensus, light client and P2P handshake&quot;):
+the P2P handshake is Ed25519-only (O1).</li>
+<li>M1 on the operator id: with lane 1's design (second key in its own field) operator ids stay
+stable. They change only when an owner appoints a new operator, as today.</li>
+</ol>
+<h2>5. What happens to an unported Platform under lane 1 (for the decision in §9 Q1)</h2>
+<p>[code for each step's mechanism, inferred for the sequence]</p>
+<ol>
+<li>From Core's activation <code>A</code> plus one DKG: SPV wallets misread <code>mnlistdiff</code> (V7). Drive is
+unaffected: rust-dashcore keeps payloads it cannot decode exactly as raw bytes [prior],
+coinbase version 5 is read correctly (V6), and unknown quorum types become <code>UNKNOWN</code> (V5).</li>
+<li>From the deciding block <code>D</code>: version-2 InstantSend locks cannot be parsed in asset-lock proofs.
+Locks of version 1 still verify against stored quorums for a while. Lane 1 says Platform must
+refuse them from <code>D</code> (V2).</li>
+<li>From <code>S−1</code>: no ChainLock Platform can read, so its <strong>core height freezes</strong>, and with it the
+masternode list, quorum refresh, chain asset-lock proofs, withdrawal status, and every identity
+update from Core (V1).</li>
+<li>If the Platform role moves at <code>S</code>: Core no longer signs with BLS12-381 Platform quorums (lane 1:
+retired types sign nothing from <code>S</code>), so <code>quorum platformsign</code> fails, and <strong>Platform halts at
+<code>S</code></strong>. If the role is left on BLS12-381 (<code>llmqplatformbls24=none</code>): Platform keeps producing
+blocks on the quorums it knows. <code>platformsign</code> with an explicit hash does no active-set check
+(<code>core/src/rpc/quorums.cpp:555-568</code>), and Core keeps the shares for 2 months (<code>params.h:480</code>).
+So the chain lives on with a frozen core height, and every BLS12-381 risk in C1–C7 remains.</li>
+</ol>
+<p>So the &quot;Platform stays on BLS12-381 while the rest moves&quot; option is real, but it is not &quot;Platform
+does nothing&quot;. It still needs V1 (BLS24 ChainLocks), V2 (InstantSend version 2), V5 and V7 before
+the switch. It saves only the Tenderdash and SDK signature work, and it leaves withdrawals,
+proofs and <code>platformban</code> forgeable.</p>
+<h2>6. Dated plan for Platform to be on the new rules when v25.1 activates</h2>
+<p>Dates: Core v25.0 code-complete 18 Dec, final ~5 Jan, active ~1 Feb; v25.1 final ~8 Feb, active
+by 15 Mar (LANE5 brief) [doc]. Platform activation takes two epochs after 67% have upgraded (§3).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>By</th>
+<th>Platform side</th>
+<th>Core side it needs (must exist by then)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>18 Dec</strong></td>
+<td>Decide Q1 (role moves at <code>S</code> or later) and Q2 (switch authority). rust-dashcore: tolerant ProTx parsing (V4); <code>QuorumType</code> 110, 112–119, 140–142 (V5); dashd-go <code>Validate</code> ranges and Tenderdash <code>llmq.go</code> table (C3). Start BLS24 in <code>dash-pkc</code> and a Go binding against Core's KATs (C9)</td>
+<td>Lane 1 type numbers and KATs frozen (they exist in the DIP). <strong>Lane 5 RPC JSON</strong>: new fields for the owner, voting and operator lattice keys (key or 32-byte hash), added and never replacing <code>ownerAddress</code>/<code>votingAddress</code>; the deployment name in <code>getdeploymentinfo</code> (§7 R1, R2)</td>
+</tr>
+<tr>
+<td><strong>~5 Jan</strong> (v25.0 final)</td>
+<td>Protocol 16 (ML-DSA-65 identity keys, emergency switches) released for mainnet, <strong>with the latch rule of M5</strong> at least. Users can now move identities to ML-DSA (K1). dashmate generates and registers the lane 5 operator key and the lane 1 BLS24 operator key (O3)</td>
+<td>v25.0 released</td>
+</tr>
+<tr>
+<td><strong>~15 Jan</strong></td>
+<td>rust-dashcore release with: ChainLock with <code>scheme</code> and a 64-byte proof; InstantLock version 2; asset unlock payload v3 with the 13-byte txid rule; <code>QuorumEntry</code> versions 5/6 and <code>mnlistdiff</code> version 2 (V1, V2, C6, V7). BLS24 verify in Rust and WASM passes Core's KATs</td>
+<td>A devnet running v25.1 RC with <code>bls24</code> active, and the Platform role configurable both ways</td>
+</tr>
+<tr>
+<td><strong>~1 Feb</strong> (v25.0 active)</td>
+<td><strong>Platform release</strong> (protocol 17 + Tenderdash consensus version) with <strong>dormant</strong> rules keyed on Core state read at the chain-locked height (<code>getdeploymentinfo.bls24.signing_height</code>, coinbase v5 <code>bls24SwitchHeight</code>): (i) accept BLS24 ChainLocks; (ii) from <code>D</code> accept only InstantSend version 2; (iii) if the role moves, from the first Platform block whose core height is ≥ <code>S</code>, validator sets from the BLS24 Platform type and withdrawals as payload v3; (iv) the instant-proof turnstile (V2). Evonodes upgrade; vote across one full epoch</td>
+<td>§7 R3 (the signing window across the switch) must be in v25.1 RC</td>
+</tr>
+<tr>
+<td><strong>~15 Feb</strong></td>
+<td>SDK releases (Rust, WASM, Swift, Kotlin, FFI) with BLS24 proof verification and version-aware SPV (C5, V7). They must be in users' hands before <code>A</code> (SPV) and before Platform signs with BLS24 (proofs). App-store lead time is the constraint</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>~20 Feb – 1 Mar</strong></td>
+<td>Protocol 17 active (two epochs after the upgrade). Platform masternode identities pick up the lane 5 keys (M3–M5) in this or the next version; not tied to Core's switch</td>
+<td>v25.1 final (8 Feb), activation <code>A</code>, BLS24 DKGs, decision <code>D</code>, then <code>S ≤ 15 Mar</code></td>
+</tr>
+<tr>
+<td><strong><code>S</code></strong></td>
+<td>Rules (iii) fire; ChainLocks and InstantSend from <code>S−1</code>/<code>D</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>What must be active at the same Core height as the quorum switch:</strong> V1 (from <code>S−1</code>), V2 (from <code>D</code>),
+and, if the role moves, C1–C3 and C6 (from <code>S</code>). All are keyed on Core heights that Platform reads
+from Core, not on Platform heights. Platform must not rely on knowing <code>S</code> earlier than <code>W</code> blocks
+(half a day), so the rules must already be active and dormant.</p>
+<p><strong>What can come later:</strong> masternode-identity post-quantum keys (M1–M5, after v25.0); the
+instant-proof turnstile (but it is cheap); the address type (K5); the shielded wrapper (S2, S3);
+P2P (O1).</p>
+<p><strong>Fallback if 1 Feb is missed:</strong> Core activates v25.1 with the Platform role left on BLS12-381
+(lane 1's testnet default). Platform still needs V1, V2, V5 and V7 before <code>S</code>; that is the smaller
+release, and it is not optional. The role moves in a later Core deployment.</p>
+<h2>7. What Core must expose, and by when</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>What</th>
+<th>For</th>
+<th>By</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1</td>
+<td>Lane 5: new JSON fields in <code>protx info</code>, <code>protx listdiff</code>, <code>masternodelist</code> for the lattice owner (ML-DSA-87), voting (ML-DSA-44) and operator (ML-DSA-65) keys, as hex keys or 32-byte hashes. <strong>Existing fields keep their type.</strong> Lane 4: a PQ payout appears in a new field (for example <code>payoutScript</code>), never as an unparsable <code>payoutAddress</code></td>
+<td>V4, M1–M5</td>
+<td>Code-complete 18 Dec (v25.0); lane 4 before v25.1 RC</td>
+</tr>
+<tr>
+<td>R2</td>
+<td>One deployment per switch in <code>getdeploymentinfo</code> (lane 1 has <code>bls24</code> with <code>signing_height</code>; lane 5 needs its own), and the switch height in the coinbase (lane 1 <code>bls24SwitchHeight</code>)</td>
+<td>§6 dormant rules</td>
+<td>v25.0 / v25.1 RC</td>
+</tr>
+<tr>
+<td>R3</td>
+<td><strong>Signing across the switch</strong>: <code>quorum platformsign</code> signs with &quot;the Platform type in force at the tip&quot; (lane 1 RPC section) [doc], and takes no type argument (<code>td/dash/core/client.go:175,196-201</code>) [code]. Platform's view of Core lags the tip by at least 8 blocks plus ChainLock latency, so it cannot switch at exactly <code>S</code>. Needed: <code>platformsign</code> (and <code>quorum verify</code>/<code>info</code>) resolve the quorum hash in <strong>either</strong> curve's Platform type, and both a BLS12-381 quorum (for a bounded number of blocks after <code>S</code>) and a BLS24 quorum (from <code>D</code>) can sign. Asset unlocks follow the height rule as lane 1 has it. This is the item lane 1 calls &quot;nothing in Tenderdash supports&quot;; it is mostly a Core RPC rule</td>
+<td>C1, C6</td>
+<td>v25.1 RC (~mid-Jan)</td>
+</tr>
+<tr>
+<td>R4</td>
+<td>Mainnet and testnet LLMQ type numbers for the BLS24 roles, frozen</td>
+<td>V5, C3</td>
+<td>18 Dec</td>
+</tr>
+<tr>
+<td>R5</td>
+<td>Coinbase and payload layouts: append only (lane 1 does). Lanes 3/4/5 the same</td>
+<td>V6</td>
+<td>each lane's DIP</td>
+</tr>
+<tr>
+<td>R6</td>
+<td><code>verifychainlock</code> / <code>verifyislock</code> accept either size (lane 1 has it)</td>
+<td>V1, V2</td>
+<td>v25.1 RC</td>
+</tr>
+<tr>
+<td>R7</td>
+<td>KATs for BLS24 (<code>contrib/bls24/reference.py</code>) and for ML-DSA as Core signs it (context strings per role, LANE5 brief §5). Platform's ML-DSA uses the empty context and the deterministic variant (K4), so a Platform verifier of Core-made lattice signatures (M5) must be told Core's context string</td>
+<td>C9, M5</td>
+<td>Now</td>
+</tr>
+</tbody>
+</table></div>
+<h2>8. What cannot be made quantum safe on Platform by 15 March 2027, and the honest fallback</h2>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>What</th>
+<th>Why not</th>
+<th>Honest fallback</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Platform consensus (C1–C3), proofs (C5), withdrawals (C6), <code>platformban</code> (C7)</td>
+<td>BLS24-509 is a larger elliptic curve, margin not safety. The post-quantum form (individual ML-DSA validator signatures or certificates, <code>platform-impact.md</code> P-b/P-c) is a Tenderdash and SDK redesign, with 222 kB commits and per-unlock certificates above Core's payload limit</td>
+<td>Move to BLS24 if the dates hold. On a break: <code>StopTransfersToCore</code> and <code>AssetLockFunding</code> (v5.2-dev), and <strong>Core refusing Platform asset unlocks</strong>. Say publicly that Platform proofs are not post-quantum</td>
+</tr>
+<tr>
+<td>Light-client trust roots (O2, S4 in <code>platform-impact.md</code>)</td>
+<td>WebPKI and BLS ChainLock chains</td>
+<td>Pin quorum keys from an own node; accept and say so</td>
+</tr>
+<tr>
+<td>Shielded pool soundness (S1)</td>
+<td>No post-quantum construction</td>
+<td><code>ShieldedPools</code> off on a trigger; the turnstile caps loss at the pool balance. Accept</td>
+</tr>
+<tr>
+<td>Shielded privacy of past notes (S2), past DashPay requests (S3)</td>
+<td>Recorded ciphertexts</td>
+<td>None. Say so; offer the ML-KEM wrapper for new notes and requests if built</td>
+</tr>
+<tr>
+<td>Platform addresses (K5)</td>
+<td>No post-quantum address type</td>
+<td><code>PlatformAddressSpends</code> on a trigger; ask users to move to ML-DSA identities before</td>
+</tr>
+<tr>
+<td>Identities that never add an ML-DSA key (K1–K3)</td>
+<td>Users must act</td>
+<td>Key-type switches freeze them; a recovery path needs a later protocol version (<code>pf5.2:book/.../emergency-switches.md</code>, &quot;A key type that goes off freezes...&quot;)</td>
+</tr>
+<tr>
+<td>Masternode votes and switch flips on Platform (M3, M5)</td>
+<td>Need lane 5's keys on Platform</td>
+<td>Latch rule (M5) now; lattice keys after v25.0</td>
+</tr>
+<tr>
+<td>Tenderdash P2P (O1)</td>
+<td>Not consensus</td>
+<td>Accept</td>
+</tr>
+</tbody>
+</table></div>
+<h2>9. Open questions for Pasta (recommendation first)</h2>
+<ol>
+<li><strong>Q1. Does the Platform role move at v25.1's switch <code>S</code>, or in a later Core deployment?</strong>
+<em>Recommendation:</em> make Core able to do both (lane 1 has the parameter). Move at <code>S</code> only if
+Platform's protocol 17 is active on testnet by 1 Feb. Otherwise leave the role on BLS12-381 and
+have <strong>Core refuse BLS12-381 asset unlocks from <code>S</code></strong>: withdrawals wait until Platform moves.
+The alternative leaves the pool drainable at ≥ 20% per day by a fast attacker. Either way
+Platform must ship V1/V2/V5/V7 before <code>S</code>.</li>
+<li><strong>Q2. The emergency switches' authority (M5).</strong> Ask QuantumExplorer to add, before protocol 16
+reaches mainnet, at least a rule that the &quot;off&quot; latch needs flips signed by a post-quantum key.
+<em>Recommendation:</em> use the operator's ML-DSA-65 key from v25.0, which maps onto Platform's
+existing <code>ML_DSA_65</code> type with no new key type.</li>
+<li><strong>Q3. Core RPC across the switch (R3).</strong> <em>Recommendation:</em> yes, put the two-curve quorum lookup
+and the signing window in lane 1 before v25.1 RC. Without it a moved Platform role halts
+Platform at <code>S</code>.</li>
+<li><strong>Q4. Lane 5 RPC shape (R1).</strong> <em>Recommendation:</em> add fields only. The parse failure in
+rust-dashcore (V4) would otherwise halt Platform's masternode sync on the first lattice
+registration.</li>
+<li><strong>Q5. Instant asset-lock turnstile (V2).</strong> Ask QuantumExplorer for a cap on credits minted from
+instant proofs at Core's credit-pool balance at the chain-locked height. <em>Recommendation:</em> yes,
+in protocol 16 or 17. It is the only place where a single forged quorum signature mints
+unbounded value.</li>
+<li><strong>Q6. Which lattice keys should Platform import?</strong> <em>Recommendation:</em> operator ML-DSA-65 first
+(no new key type, serves M5). Then voting ML-DSA-44, which needs an <code>ML_DSA_44</code> type (M3).
+Leave owner ML-DSA-87 out unless the owner identity gains a use (M1). Store hashes, with the
+key carried in the transition, rather than whole keys in state, if votes are rare.</li>
+<li><strong>Q7. The ML-KEM wrapper for shielded notes and DashPay requests (S2, S3).</strong> Pasta said to
+follow Zcash for the pool. <em>Recommendation:</em> still add the identity ML-KEM key type and the
+wrapper for <strong>new</strong> notes and requests now. Privacy cannot be repaired later, and none of this
+touches the proof system.</li>
+</ol>
+
+</main></body></html>

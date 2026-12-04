@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 4, Friday 4 December 2026, about 19:40 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 5, Friday 4 December 2026, about 20:15 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -375,15 +375,62 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> round 5 review says devnet only, with three major findings; fix round 5 is running.</li>
-<li><strong>The largest technical risk in this roadmap:</strong> by the lane's own numbers, BLS24-509 cannot carry ChainLocks at today's 400-member quorum shape on ordinary masternode hardware. Key-side DKG work is about 90 times today's (about 4 seconds of CPU per member for contributions at 400 members), and verification is about 10 times slower.</li>
-<li><strong>Ways out, to be decided by 11 December:</strong>
-<ol>
-<li>a smaller ChainLock quorum with a higher threshold on the new curve (lane 3 already uses 100 members with 75 signing);</li>
-<li>an optimised arithmetic backend in place of portable C;</li>
-<li>longer DKG phases.</li>
-</ol>
+<li><strong>State:</strong> fix round 5 is done and pushed (head <code>fd513025504</code>, 111 commits). All round-5 findings were taken. The round-6 independent review is running on both parts.</li>
+<li><strong>What the round changed that matters here:</strong>
+<ul>
+<li>Verifying a quorum commitment got much cheaper. The members' signature is now a plain sum checked against proofs of possession, so a commitment costs 1.6 to 5.2 times BLS12-381's, where it was 18 to 20 times. Every limit the old cost had needed was deleted. This is new cryptography in the consensus path and the reviewer starts with it.</li>
+<li>The one failing script of develop's suite on this branch, <code>feature_llmq_dkgerrors.py</code>, fails on develop too (3 of 40 runs by the lane's count). It is the same test that lane 3's review counted as a suspected defect.</li>
+</ul>
 </li>
+<li><strong>The largest technical risk in this roadmap: quorum size.</strong> The lane's numbers, for a reference masternode of 4 cores, at 2.5-minute blocks:</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Members, threshold</th>
+<th>Work per member per DKG</th>
+<th>Blocks per DKG phase, portable code</th>
+<th>With RELIC's assembly (estimate)</th>
+<th>Chance that an attacker with 30% of masternodes holds a threshold</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100, 67</td>
+<td>879 G instructions</td>
+<td>5</td>
+<td>3</td>
+<td>1 in 10^9</td>
+</tr>
+<tr>
+<td>200, 134</td>
+<td>3,072 G</td>
+<td>9</td>
+<td>5</td>
+<td>1 in 10^18</td>
+</tr>
+<tr>
+<td>400, 240 (ChainLocks today)</td>
+<td>10,295 G</td>
+<td>20</td>
+<td>9</td>
+<td>1 in 10^23</td>
+</tr>
+<tr>
+<td>400, 340 (EHF today)</td>
+<td>14,212 G</td>
+<td>26</td>
+<td>11</td>
+<td>below 1 in 10^100</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>What is measured:</strong> a 50-member DKG, and single operations at three sizes. Everything else is a model. No DKG above 50 members has run. The reviewer is checking the model.</li>
+<li><strong>The lane's recommendation:</strong> 200 members for both the ChainLock and the EHF role on the portable code, with the assembly as a later improvement. Sizing phases for the assembly would make it mandatory, and ARM hosts and older processors would then fail those DKGs.</li>
+<li><strong>RELIC's assembly backend</strong> is 3.5 to 4 times faster, measured on RELIC's own functions only. Nothing of this work has been built or tested on it.</li>
+<li><strong>Platform's 67-of-100 quorum does not fit its 24-block cycle on either backend.</strong> So Platform's quorum either stays on BLS12-381 at first, or its cycle or size changes. This bears on decision 9.</li>
+<li><strong>InstantSend</strong> needs 3-block phases on the portable code.</li>
 <li><strong>The EHF role is undecided too.</strong> On mainnet EHF signals come from the 400-member, 85% quorum (<code>src/kernel/chainparams.cpp:303</code>). Lane 1 maps EHF to the ChainLock type, so the same size problem applies.</li>
 <li><strong>The operator key is more than aggregation</strong> (audit A2). It signs every DKG message and receives every encrypted share, and its aggregated signature is the only thing that binds a quorum key to its members. Forging 300 operator signatures mints a ChainLock quorum; 50 mints an InstantSend quorum.
 <ul>
@@ -740,7 +787,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>2</td>
 <td>Quorum shapes on BLS24-509 for ChainLocks and for EHF signals (section 5.2)</td>
 <td>Fri 11 Dec</td>
-<td>A 100-member quorum with a 75% threshold for both, plus the optimised backend; lane 1 is producing the numbers for 100, 200 and 400 members</td>
+<td>200 members with a 67% threshold for both, on the portable code, as the lane recommends, if the round-6 review confirms the cost model. New quorum type numbers follow from the choice, and Platform needs them by 18 December</td>
 </tr>
 <tr>
 <td>3</td>
@@ -782,7 +829,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>9</td>
 <td>Platform's quorum type: move at Core's switch, or in a later Core deployment</td>
 <td>Fri 18 Dec</td>
-<td>Make Core able to do both. Move at the switch only if Platform's new protocol version is active on testnet by 1 February. Otherwise stay, and Core refuses old-curve asset unlocks from the switch</td>
+<td>Make Core able to do both. Move at the switch only if Platform's new protocol version is active on testnet by 1 February. Otherwise stay, and Core refuses old-curve asset unlocks from the switch. Note that a 67-of-100 quorum on BLS24-509 does not fit Platform's 24-block cycle, so moving it also means changing its cycle or size</td>
 </tr>
 <tr>
 <td>10</td>

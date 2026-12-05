@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 6, Friday 4 December 2026, about 21:10 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 7, Saturday 5 December 2026, about 01:30 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -346,7 +346,14 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h2>5. Workstreams</h2>
 <h3>5.1 Masternode keys and the collateral lock (lane 5, v25.0)</h3>
 <ul>
-<li><strong>State:</strong> started 4 December on the fork branch <code>feat/pq-masternode-keys</code>. Brief: <code>LANE5-masternode-keys.md</code>.</li>
+<li><strong>State:</strong> built and pushed on the fork branch <code>feat/pq-masternode-keys</code>, head <code>b840cdb16ec</code> (26 commits, 5 December). Two independent reviews started 5 December. Brief: <code>LANE5-masternode-keys.md</code>; DIP: <code>dips/dip-pq-masternode-keys.md</code>; report: <code>reports/lane5-pq-masternode-keys.md</code>.
+<ul>
+<li><strong>Works by the lane's own tests:</strong> the three keys and the predefined withdrawal address, the attacker cases (somebody with only the collateral key cannot replace the masternode, spend elsewhere, or change its keys), <code>mnauth</code> with both operator keys, votes by the lattice voting key, dormancy next to a develop binary, and a 19-node devnet that activated while running, where all 16 masternodes registered and ChainLocks stayed at 0.28 s.</li>
+<li><strong>Missing before a public testnet (the lane's own list):</strong> wallet storage and derivation of the owner and voting seeds (they are hex arguments today); a P2P fetch of lattice keys, without which a node started from a snapshot cannot check <code>mnauth</code> or votes of earlier registrations; uniqueness of the operator lattice key (lane 3 needs one key per seat); shared masternodes beyond their operator key; the BLS24-509 key in the same transaction (specified, not built); activation parameters.</li>
+<li><strong>Sizes:</strong> the usual registration (three keys and a withdrawal address) is 16,590 bytes; the whole network registering once is about 50 MB of chain. A funding vote grows from 150 to 2,507 bytes: 120,000 votes are 301 MB against 18 MB, in memory and on disk. That is the cost to decide about.</li>
+<li><strong>At the deadline</strong> masternodes without keys are banned, not removed, and come back by registering.</li>
+</ul>
+</li>
 <li><strong>Keys (decided):</strong> owner ML-DSA-87, voting ML-DSA-44, operator ML-DSA-65 next to the BLS key.</li>
 <li><strong>Rules I gave the lane:</strong>
 <ul>
@@ -375,7 +382,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 5 is done and pushed (head <code>fd513025504</code>, 111 commits). Round 6, cryptography part: devnet only, for one new major finding (false complaints, below); the new aggregate signature is sound and all round-5 findings are closed. Round 6, consensus part: still running. Fix round 6 has started.</li>
+<li><strong>State:</strong> fix round 5 is done and pushed (head <code>fd513025504</code>, 111 commits). <strong>Round 6 says devnet only in both parts.</strong> The new aggregate signature is sound and every round-5 finding is closed, but each part found one new major problem: false DKG complaints (below), and re-locking of waiting transactions after the switch is decided, which stalls when members' clocks differ by about a second. Fix round 6 is running on both.</li>
 <li><strong>What the round changed that matters here:</strong>
 <ul>
 <li>Verifying a quorum commitment got much cheaper. The members' signature is now a plain sum checked against proofs of possession, so a commitment costs 1.6 to 5.2 times BLS12-381's, where it was 18 to 20 times. Every limit the old cost had needed was deleted. This is new cryptography in the consensus path and the reviewer starts with it.</li>
@@ -444,7 +451,11 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.3 Lattice fallback for quorum signing (lane 3, dormant in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> round 4 review: cryptography part safe for testnet; consensus part devnet only, one suspected major; fix round 4 is running.</li>
+<li><strong>State:</strong> fix round 4 is done and pushed (head <code>152e85cefa3</code>). Round 5, signer part: safe for testnet, three minor findings, all about liveness and delay and none about safety. Round 5, consensus part: safe for a Core-only devnet, nothing found in consensus, every round-4 finding closed, a develop masternode and branch masternodes form quorums and locks together. Fix round 5 is running with both parts' findings.</li>
+<li><strong>Before a mainnet release can carry it dormant:</strong> every node of the build announces protocol version 70243 even while dormant, and develop has not reserved that number. The combined branch will raise the protocol version once for the whole release; that number must be reserved in develop when the first pull request opens.</li>
+<li><strong>Before testnet:</strong> <code>pqcl authorize</code> must be told which action it approves (being fixed), DashSync and dashj must read the new simplified-list entry before the first key registration, and Platform.</li>
+<li><strong>Mainnet and testnet parameters still say XMSS</strong>, with both schemes registrable. The plan is ML-DSA-65 only; the lane is setting them, and will report what removing XMSS from the branch would take.</li>
+<li><strong>Sharing the operator key with lane 5 needs a seat rule</strong> (round-5 review). As lane 5 stands, a forged ECDSA owner key or BLS operator key could change the lattice operator key of a masternode that has no lattice owner key, and so move a seat in this lane's signer set. After the freeze a seat must follow an operator-key change only if a lattice key authorised it. Both lanes are writing it.</li>
 <li><strong>Scope:</strong> ChainLocks only, with ML-DSA-65. A 75-of-100 certificate is 248 kB.</li>
 <li><strong>To add:</strong> a trigger that does not depend on BLS. EHF cannot be it (audit A2): masternodes sign a signal automatically once its window opens, anyone who can forge BLS can produce one, a stalled quorum system cannot produce one after about four days, and activation still takes 14 to 21 days of miner voting.
 <ul>
@@ -489,7 +500,16 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h3>5.5 P-384 threshold VRF (lane 2)</h3>
 <p>Not in the call's plan. It is the alternative short-lived quorum key if pairings fail but ordinary curves hold for a while. Fix round 5 is running. I propose it ships in neither release and stays on the fork as an option. It conflicts with lane 1 in about 40 files.</p>
 <h3>5.6 Small hardening changes for v25.0 (lane 6, started 4 December)</h3>
-<p>Found by the audits; each is small and each is first reproduced by a test on develop. Fork branch <code>feat/pq-quorum-hardening</code>. Brief: <code>LANE6-quorum-hardening.md</code>.</p>
+<p>Found by the audits; each is small and each was first reproduced by a test on develop. Fork branch <code>feat/pq-quorum-hardening</code>, head <code>6cdc6d90f8e</code>, all six built. Brief: <code>LANE6-quorum-hardening.md</code>.</p>
+<p><strong>First independent review (5 December): safe for a Core-only devnet, not testnet.</strong> Fix round 1 is running. Per item:</p>
+<ul>
+<li><strong>Items 3, 4, 5 and the <code>signmessage</code> warning</strong> can ship as they are, with two small additions (remember refused bans; serve DKG messages only to members and watchers).</li>
+<li><strong>Item 6, the two policy defaults: blocker.</strong> During any rollout an old-version quorum locks a transaction that pays to a public key, upgraded nodes refuse the transaction and so never bind the lock, and a conflicting spend mined by an upgraded miner is rejected by every old node. Reproduced 3 of 3. The fix is small: a transaction with a lock waiting for it passes the two new policy reasons. If that cannot be shown sound, the two defaults leave v25.0.</li>
+<li><strong>Item 1: major.</strong> The bound is off whenever the node's best ChainLock names a block it has not connected, and after every restart until the next ChainLock. A lock from a retired quorum taken in such a window binds that node for good. Reproduced. The fix keeps a floor that never moves backwards and seeds it from the tip's coinbase at start-up.</li>
+<li><strong>Item 1 does not help against a key broken in under a day:</strong> the previous cycle's quorums stay acceptable for about 24 hours on mainnet.</li>
+<li><strong>Item 2 can be carried dormant, not activated as it is:</strong> a signal that misses its deadline (about a day on mainnet, as little as 16 blocks on testnet) cannot be signed again for a week, and activation by a bare height lets a non-upgraded miner split the chain.</li>
+<li><strong>Monitoring:</strong> nodes that use <code>-watchquorums</code> to observe DKG traffic need the new <code>qwatch</code> permission from the masternodes they watch.</li>
+</ul>
 <ol>
 <li>InstantSend locks only from a recent quorum. Today a lock is accepted from a quorum of any past cycle, so an old quorum key broken at leisure still works.</li>
 <li>EHF signals only from a quorum active at the signal's block. Today any 400-member 85% quorum ever mined will do.</li>

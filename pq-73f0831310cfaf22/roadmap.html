@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 29, Saturday 5 December 2026, about 13:00 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 30, Saturday 5 December 2026, about 14:27 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -588,8 +588,29 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.3 Lattice fallback for quorum signing (lane 3, dormant in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 6 is done and pushed (head <code>95f6be2173f</code>, 101 commits, 5 December), and two round-7 reviews of that head are running. Round 6 had said safe for testnet for the signer half and devnet only for the consensus half, the latter for reasons outside the lane's code plus one small finding; nothing in consensus changed since round 5, and the inactive branch matched develop across develop's whole test suite (2,088 runs).
+<li><strong>State:</strong> fix round 7 is done and pushed (head <code>216cd8a67ed</code>, 109 commits, 5 December), and two round-8 reviews of that head are running. Round 7 had said safe for testnet for the signer half and devnet only for the consensus half, the latter for one major problem that is now fixed.
 <ul>
+<li><strong>Fix round 7, what changed:</strong>
+<ul>
+<li><strong>The spork problem is fixed for the ChainLocks spork.</strong> From the enforcement height a member looks at its tip again every five seconds whatever that spork says. The round-7 reviewer's script now shows the tip certified in all four spork settings; it showed two before.</li>
+<li><strong>A node that holds a certificate enforces it at any tip and whatever the spork says.</strong> The first version of this fix had a hole the lane's own validator found (a certificate whose block had not arrived switched an old BLS lock back on); the committed version closes it, and that logic is the first item of the round-8 review.</li>
+<li><strong>A node refuses to start</strong> with certificates enforced sooner after a configured activation than keys can be registered.</li>
+<li><strong>Relay:</strong> a chosen peer that takes a request and never answers is now counted, and is asked last after eight such occasions in an hour. The first eight are still five seconds late each.</li>
+<li><strong>A member that waited and finds the height locked meanwhile says so</strong> and stops retrying.</li>
+<li><strong>Operators:</strong> the specification now names the clock the signer reads, says what each kind of machine restore does to it, and has a section on time services and restores to read before running a member.</li>
+<li><strong>Sanitizers:</strong> thread-sanitizer and address-sanitizer runs of all 21 of the lane's functional tests are clean in the lane's code. The thread-sanitizer runs were made five commits before the head.</li>
+<li><strong>No payload, message, stored form or consensus rule changed.</strong></li>
+</ul>
+</li>
+<li><strong>One spork dependence remains, and I have told the lane to remove it.</strong> A member does not attest a block containing a transaction that InstantSend has not locked and that is under ten minutes old, and every node refuses a block that conflicts with an InstantSend lock. InstantSend locks are BLS signatures, switched by a spork. On the day BLS is broken a forger could use forged locks to hold back certificates or to make nodes refuse honest blocks.
+<ul>
+<li><strong>My answer (decision 36):</strong> from the enforcement height no BLS InstantSend lock is read. This is what this section already says the emergency trigger does. The height is its own parameter, equal to the enforcement height unless set otherwise, so a testnet rehearsal can enforce certificates and keep InstantSend.</li>
+<li>The round-8 reviewer has been asked to judge this against the alternatives before it is merged.</li>
+</ul>
+</li>
+<li><strong>Known and not fixed:</strong> a member does not attest a block that it waited on, saw replaced by another block of the same height, and then saw return. It costs that member's attestation for one block. The round-8 review is checking whether a miner can do it to every member at once.</li>
+<li><strong>The branch that removes XMSS and SLH-DSA</strong> is kept ready and current (one commit, about 10,000 lines removed, its own tests passing). It is not merged; decision 21 is Pasta's. The round-8 reviewer is reading it as a commit that may be merged.</li>
+<li><strong>The state below is fix round 6's and round 7's, kept for the record.</strong> Fix round 6 was pushed at head <code>95f6be2173f</code> (101 commits). Round 6 had said safe for testnet for the signer half and devnet only for the consensus half, the latter for reasons outside the lane's code plus one small finding; nothing in consensus changed since round 5, and the inactive branch matched develop across develop's whole test suite (2,088 runs).</li>
 <li><strong>Fix round 6, what changed:</strong>
 <ul>
 <li><strong>The exit command names the key that leaves,</strong> and a rotation to a key the node does not hold names the masternode too. The round-6 reproduction is now refused.</li>
@@ -1475,6 +1496,12 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Lane 5: specify and build a two-step first registration that closes the ten-minute race in the mempool, or state the race and ship</td>
 <td>Fri 11 Dec</td>
 <td>State it and ship: the plan assumes a first break takes days per key, and every masternode registers before one</td>
+</tr>
+<tr>
+<td>36</td>
+<td>Lane 3: from the height at which certificates are enforced, BLS InstantSend locks are no longer read (InstantSend ends there until it has a post-quantum form)</td>
+<td>Fri 18 Dec</td>
+<td><strong>Yes, being built as its own commit.</strong> It is what section 5.3 already says the emergency trigger does, and without it a forger of BLS can hold back certificates with forged InstantSend locks. The height is a separate parameter that defaults to the enforcement height. Waiting on the round-8 reviewer's judgement before it is merged</td>
 </tr>
 </tbody>
 </table></div>

@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 7, Saturday 5 December 2026, about 01:30 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 7, Saturday 5 December 2026, about 01:50 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -382,7 +382,14 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 5 is done and pushed (head <code>fd513025504</code>, 111 commits). <strong>Round 6 says devnet only in both parts.</strong> The new aggregate signature is sound and every round-5 finding is closed, but each part found one new major problem: false DKG complaints (below), and re-locking of waiting transactions after the switch is decided, which stalls when members' clocks differ by about a second. Fix round 6 is running on both.</li>
+<li><strong>State:</strong> fix round 6 is done and pushed (head <code>2ed2f646149</code>, 127 commits, 5 December). Round 7 reviews of both parts are running; none of what follows has been checked independently yet. Round 6 had said devnet only in both parts, for one major problem each.
+<ul>
+<li><strong>False DKG complaints (the lane's answer):</strong> a complaint may name at most as many members as the quorum can lose, and the shares a dealer reveals in answer are checked in one equation instead of one by one. By the lane's model a member's DKG then costs at most 23% more with any number of lying members (240 of 400), and lying no longer lengthens a phase. Lying still costs the liar nothing.</li>
+<li><strong>Re-locking after the switch is decided (the lane's answer):</strong> no member's clock is in it any more; the order comes from the tip's hash. One limit remains: members whose mempools stay different lock more slowly.</li>
+<li><strong>New consensus rule:</strong> a registered key counts toward the switch only in proportion to the valid seats in the quorums in use, so masternodes that register but stay away from the DKGs hold the switch back.</li>
+<li><strong>Measured for the first time:</strong> one 100-member DKG on a devnet formed with all 100 members valid, at 0.84 to 0.93 of the model's cost. Nothing above 100 members, and nothing above 20 with lying members, has run.</li>
+</ul>
+</li>
 <li><strong>What the round changed that matters here:</strong>
 <ul>
 <li>Verifying a quorum commitment got much cheaper. The members' signature is now a plain sum checked against proofs of possession, so a commitment costs 1.6 to 5.2 times BLS12-381's, where it was 18 to 20 times. Every limit the old cost had needed was deleted. This is new cryptography in the consensus path and the reviewer starts with it.</li>
@@ -395,50 +402,78 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <thead>
 <tr>
 <th>Members, threshold</th>
-<th>Work per member per DKG</th>
-<th>Blocks per DKG phase, portable code</th>
+<th>Role today</th>
+<th>Work per member per DKG, honest</th>
+<th>With as many lying members as the quorum can lose</th>
+<th>Blocks per phase the round-6 head needed with those liars</th>
+<th>Blocks per phase now</th>
 <th>With RELIC's assembly (estimate)</th>
-<th>Chance that an attacker with 30% of masternodes holds a threshold</th>
 </tr>
 </thead>
 <tbody>
 <tr>
+<td>60, 45</td>
+<td>InstantSend</td>
+<td>403 G instructions</td>
+<td>504 G</td>
+<td>6</td>
+<td>3</td>
+<td>2</td>
+</tr>
+<tr>
 <td>100, 67</td>
-<td>879 G instructions</td>
+<td>Platform</td>
+<td>879 G</td>
+<td>1,088 G</td>
+<td>15</td>
 <td>5</td>
 <td>3</td>
-<td>1 in 10^9</td>
 </tr>
 <tr>
 <td>200, 134</td>
+<td>none (new type)</td>
 <td>3,072 G</td>
+<td>3,779 G</td>
+<td>70</td>
 <td>9</td>
 <td>5</td>
-<td>1 in 10^18</td>
 </tr>
 <tr>
-<td>400, 240 (ChainLocks today)</td>
+<td>200, 170</td>
+<td>none (new type)</td>
+<td>3,777 G</td>
+<td>4,637 G</td>
+<td>56</td>
+<td>10</td>
+<td>6</td>
+</tr>
+<tr>
+<td>400, 240</td>
+<td>ChainLocks</td>
 <td>10,295 G</td>
+<td>12,642 G</td>
+<td>489</td>
 <td>20</td>
-<td>9</td>
-<td>1 in 10^23</td>
+<td>10</td>
 </tr>
 <tr>
-<td>400, 340 (EHF today)</td>
+<td>400, 340</td>
+<td>EHF</td>
 <td>14,212 G</td>
+<td>17,399 G</td>
+<td>346</td>
 <td>26</td>
-<td>11</td>
-<td>below 1 in 10^100</td>
+<td>12</td>
 </tr>
 </tbody>
 </table></div>
+<p>Reference node: 4 cores, two workers, times doubled for margin. Every figure is modelled; measured in <code>dashd</code> are only 20 members with and without liars, and 50 and 100 members honest. On two cores add one block a phase at 200/170 and at both 400-member shapes. The 400-member shapes fit their cycles on the portable code (108 of 288 and 158 of 576 blocks). Security and availability columns are in the lane's report under &quot;Mainnet shapes&quot;.</p>
 <ul>
-<li><strong>What is measured:</strong> a 50-member DKG, and single operations at three sizes. Everything else is a model. No DKG above 50 members has run. The reviewer is checking the model.</li>
-<li><strong>The model left out the adversarial case, and that is what limits the size</strong> (round-6 review). A member that complains falsely about every other member forces every member to check a share per accused member, at 90 times today's cost on this curve, and nothing bounds or penalises it. With the phase lengths in the table, four lying members make a third of 400-member DKGs fail and ten make all fail; 200 members with ten liars needs 23 blocks a phase, not 9. The lane is fixing the protocol (a cap on what one complaint may name, and checking a justification's shares in one batch), and will redo the table with a liars column. <strong>Decision 2 should wait for that table.</strong></li>
+<li><strong>Lying members no longer decide between the shapes,</strong> by the lane's account (round 6 had found that ten lying members made every 400-member DKG fail). The round-7 reviewer is checking the new complaint bound, the one-equation check and the phase lengths, and is asked to measure a phase on fixed block times.</li>
 <li><strong>Otherwise the model holds:</strong> the reviewer found its terms match the code and its numbers are within 10% of a measured run. The 400-member shapes do fit their cycles on the portable code with longer phases, absent liars.</li>
-<li><strong>The lane's recommendation:</strong> 200 members for both the ChainLock and the EHF role on the portable code, with the assembly as a later improvement. Sizing phases for the assembly would make it mandatory, and ARM hosts and older processors would then fail those DKGs.</li>
+<li><strong>The lane's earlier recommendation</strong> (before the complaint fix): 200 members for both the ChainLock and the EHF role on the portable code, with the assembly as a later improvement. With the fix the 400-member shapes fit their cycles too, so the choice is now between keeping today's sizes with 20- and 26-block phases and halving them. Sizing phases for the assembly would make it mandatory, and ARM hosts and older processors would then fail those DKGs.</li>
 <li><strong>RELIC's assembly backend</strong> is about 3 times faster (the reviewer reproduced 2.0 to 3.4 under load). It excludes every ARM host and older x86 processors, needs two builds or runtime dispatch, and the two backends must refuse exactly the same inputs or host types split. Nothing of this work has been built or tested on it.</li>
-<li><strong>Platform's 67-of-100 quorum does not fit its 24-block cycle on either backend.</strong> So Platform's quorum either stays on BLS12-381 at first, or its cycle or size changes. This bears on decision 9.</li>
+<li><strong>Platform's 67-of-100 quorum does not fit its 24-block cycle on the portable code</strong> (5 blocks a phase). The lane gave its BLS24-509 type a 48-block cycle and 12 quorums as a placeholder for Platform to agree to. So Platform's quorum either stays on BLS12-381 at first, or its cycle or size changes. This bears on decision 9.</li>
 <li><strong>InstantSend</strong> needs 3-block phases on the portable code.</li>
 <li><strong>The EHF role is undecided too.</strong> On mainnet EHF signals come from the 400-member, 85% quorum (<code>src/kernel/chainparams.cpp:303</code>). Lane 1 maps EHF to the ChainLock type, so the same size problem applies.</li>
 <li><strong>The operator key is more than aggregation</strong> (audit A2). It signs every DKG message and receives every encrypted share, and its aggregated signature is the only thing that binds a quorum key to its members. Forging 300 operator signatures mints a ChainLock quorum; 50 mints an InstantSend quorum.
@@ -815,7 +850,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>2</td>
 <td>Quorum shapes on BLS24-509 for ChainLocks and for EHF signals (section 5.2)</td>
 <td>Mon 14 Dec (was 11 Dec)</td>
-<td>Wait for lane 1's table with lying members in it. Provisionally 200 members with a 67% threshold for both, on the portable code. New quorum type numbers follow from the choice, and Platform needs them by 18 December</td>
+<td>Lane 1's table with lying members is in section 5.2: with its complaint fix, liars no longer decide between shapes, and both 400-member shapes fit their cycles on the portable code. Wait for the round-7 review of that fix and of the phase lengths before choosing; provisionally keep today's sizes (400/240 and 400/340) if the review confirms, else 200 members. New quorum type numbers follow from the choice, and Platform needs them by 18 December</td>
 </tr>
 <tr>
 <td>3</td>

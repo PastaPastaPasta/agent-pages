@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 41, Saturday 5 December 2026, about 16:59 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 42, Saturday 5 December 2026, about 17:33 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>), the state of all nine lanes, and the order of work Pasta set on 5 December (next section).</li>
@@ -56,8 +56,8 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>1</td>
 <td>Quorums on BLS24-509</td>
-<td>round 9, consensus half: devnet only (lowered from testnet: the new relay of conflicting spends can be abused); curve half still under review</td>
-<td>fixing; nothing blocks the devnet build</td>
+<td>round 9: consensus half devnet only (the new relay of conflicting spends can be abused; the lane is removing it); curve half safe for testnet, with one build break on Windows and macOS</td>
+<td>fix round 9</td>
 </tr>
 <tr>
 <td>2</td>
@@ -69,7 +69,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>3</td>
 <td>Lattice certificates for ChainLocks</td>
 <td>safe for testnet, both halves (round 8)</td>
-<td>fix round 8</td>
+<td>fix round 8, first part pushed (<code>00d655427cc</code>): InstantSend ends at the enforcement height</td>
 </tr>
 <tr>
 <td>4</td>
@@ -80,8 +80,8 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>5</td>
 <td>Masternode keys and withdrawal address</td>
-<td>devnet only (round 2)</td>
-<td>fix round 2 pushed (<code>5cabbd63bd4</code>); round-3 reviews running</td>
+<td>devnet only, both halves (round 3): one new blocker, the sibling of the defect the lane found itself</td>
+<td>fix round 3</td>
 </tr>
 <tr>
 <td>6</td>
@@ -105,13 +105,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>9</td>
 <td>Variable block size</td>
 <td>devnet only for switching it on; dormant code may ship (round 1)</td>
-<td>fix round 1</td>
+<td>fix round 1 done (<code>7a2760e6a20</code>), merged into the combined branch; the lane now recommends a 4 MB ceiling, not 8 MB; second review owed</td>
 </tr>
 <tr>
 <td>10</td>
 <td>The combined branch</td>
 <td>not yet reviewed as a whole</td>
-<td>started</td>
+<td>draft pull request dashpay/dash#8310, 16 commits; its own first test of lattice keys with BLS24-509 found two faults that would stop a devnet, both fixed and being pushed</td>
 </tr>
 </tbody>
 </table></div>
@@ -1129,7 +1129,78 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>The rule:</strong> the limit for a block is a function of the chain alone, with today's 2 MB as the floor and a hard ceiling the node is tested to. My lean is a port of Bitcoin Cash's adaptive limit, which has run on its mainnet since May 2024; the lane surveys the alternatives first.</li>
 <li><strong>What the lane must answer:</strong> what it costs a miner or a payer at the fee floor to push the limit up, where the algorithm's state is kept so that pruned and snapshot nodes know the limit, and every bound in the code that assumed 2 MB (the 3 MiB P2P message limit first).</li>
 <li><strong>Kept separable:</strong> nothing else may depend on it, so it can leave the combined branch cleanly.</li>
-<li><strong>State:</strong> built and pushed on the fork branch <code>feat/adaptive-block-size</code>, head <code>f0dbdaa3eb5</code> (17 commits on develop, 5 December, six days ahead of its date). Its first independent review is in, and the lane is in fix round 1. DIP: <code>dips/dip-adaptive-block-size.md</code>.</li>
+<li><strong>State:</strong> fix round 1 is done and pushed (head <code>7a2760e6a20</code>, 28 commits on develop, 5 December) and merged into the combined branch. All ten findings of the first review are answered. A second review is owed. DIP: <code>dips/dip-adaptive-block-size.md</code>.</li>
+<li><strong>The measurement the decision needed: InstantSend does not keep up above the payment load of a full 4 MB block, so the lane no longer recommends an 8 MB ceiling.</strong> Ordinary one-input payments were sent at a constant rate for one block interval on a 16-masternode devnet on dedicated cloud machines.</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Payments a second</th>
+<th>Fills a block of</th>
+<th>Sent</th>
+<th>Locked by InstantSend</th>
+<th>Lock delay, typical / worst 1%</th>
+<th>ChainLock of the next block</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>59</td>
+<td>2 MB</td>
+<td>8,800</td>
+<td>8,800</td>
+<td>0.7 s / 2.1 s</td>
+<td>0.02 s</td>
+</tr>
+<tr>
+<td>88</td>
+<td>3 MB</td>
+<td>13,200</td>
+<td>13,200</td>
+<td>0.9 s / 2.2 s</td>
+<td>0.03 s</td>
+</tr>
+<tr>
+<td>117</td>
+<td>4 MB</td>
+<td>17,600</td>
+<td>17,600</td>
+<td>1.2 s / 2.9 s</td>
+<td>0.02 s</td>
+</tr>
+<tr>
+<td>176</td>
+<td>6 MB</td>
+<td>26,400</td>
+<td>4,082</td>
+<td>signing stalled after 30 s</td>
+<td>5.4 s</td>
+</tr>
+<tr>
+<td>235</td>
+<td>8 MB</td>
+<td>35,200</td>
+<td>2,001</td>
+<td>signing stopped after 15 s</td>
+<td>25.7 s</td>
+</tr>
+<tr>
+<td>235, on 48 cores</td>
+<td>8 MB</td>
+<td>35,200</td>
+<td>5,565</td>
+<td>signing stopped after 30 s</td>
+<td>14.0 s</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>The blocks themselves were fine:</strong> a 7.92 MB block of 35,201 payments reached all 19 nodes in 2.1 seconds.</li>
+<li><strong>The stall is not this branch's:</strong> an unmodified develop node on the same machine locked every payment at 59 a second and stalled the same way at 235. It is a limit of InstantSend signing under load, whatever the block size, and more processors alone did not remove it. The cause was not diagnosed.</li>
+<li><strong>Limits of the measurement:</strong> one machine, local connections only, quorums of 8 members where mainnet's have 60, and nothing tested between 117 and 176 payments a second.</li>
+<li><strong>What it means for decision 29:</strong> if the ceiling is above 2 MB at all, the evidence supports 4 MB. The lane has written up three options for a reader who starts opposed: ship the rule with the ceiling at 2 MB and raise it later by one parameter; do not ship it and set a new fixed size in the post-quantum fork; or ship it with a 4 MB ceiling.</li>
+<li><strong>Also done in fix round 1:</strong> the coinbase payload layout of decision 37, now the reference for lane 1; a block over its limit is refused before it is stored or relayed; the larger message limit applies only after a peer's handshake.</li>
+<li><strong>The text below is the state before fix round 1, kept for the record.</strong></li>
 <li><strong>Review round 1 (5 December): safe for a Core-only devnet, not yet a testnet, for switching it on. A mainnet release may carry the code with the deployment absent.</strong>
 <ul>
 <li><strong>The rule is right.</strong> The reviewer wrote the algorithm again from the Bitcoin Cash specification and Bitcoin Cash Node v28.0.1; it gave the same result as the lane's code over more than three million steps. The reviewer found no way for two honest nodes to disagree.</li>
@@ -1760,7 +1831,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>29</td>
 <td>Variable block size: ship in v25.1, and its floor, ceiling and speed. QuantumExplorer said no on the call</td>
 <td>Fri 18 Dec</td>
-<td>Build it dormant and separable (lane 9); decide on the design note</td>
+<td><strong>A ceiling of 4 MB at most, or the same code shipped with the ceiling at 2 MB.</strong> Measured on 5 December: InstantSend locks every payment up to the load of a full 4 MB block and stalls at 6 MB and 8 MB, on develop as well as on the branch (section 5.10). The lane's design note sets out three options</td>
 </tr>
 <tr>
 <td>30</td>

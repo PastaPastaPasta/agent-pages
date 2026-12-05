@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 15, Saturday 5 December 2026, about 08:35 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 16, Saturday 5 December 2026, about 09:05 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -346,8 +346,21 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h2>5. Workstreams</h2>
 <h3>5.1 Masternode keys and the collateral lock (lane 5, v25.0)</h3>
 <ul>
-<li><strong>State:</strong> built and pushed on the fork branch <code>feat/pq-masternode-keys</code>, head <code>b840cdb16ec</code> (26 commits, 5 December). Brief: <code>LANE5-masternode-keys.md</code>; DIP: <code>dips/dip-pq-masternode-keys.md</code>; report: <code>reports/lane5-pq-masternode-keys.md</code>.
+<li><strong>State:</strong> fix round 1 is done and pushed on the fork branch <code>feat/pq-masternode-keys</code>, head <code>cff1dc64908</code> (41 commits, 5 December). Both blockers and every major finding of the first review are fixed by the lane's account, and two second-round reviews of that head are running.
 <ul>
+<li><strong>Fix round 1, what changed:</strong>
+<ul>
+<li><strong>The collateral's own key now consents once</strong> before a collateral gets its first withdrawal address. It is an ordinary message signature, which a hardware wallet gives with today's firmware. It names the lattice owner key that may choose and change the address from then on, not the address itself. It publishes the collateral's public key, so from then on the rule protects the coins and not the hash.</li>
+<li><strong>A transaction that sets an address conflicts with an InstantSend lock</strong> exactly as a second spend of a locked input does, on every path.</li>
+<li><strong>The deadline is two heights:</strong> selection into new quorums ends first, the ban comes one quorum lifetime later (3,456 blocks, six days, on mainnet and testnet). ChainLocks, InstantSend and Platform's quorum type held through both heights with a third unregistered. Operators must be told the first date, not only the second.</li>
+<li><strong>A newly registered operator key has a one-day grace</strong> in which peers still accept the BLS key alone, and <code>masternode status</code> names a missing or mismatched key. Connections verified by BLS only are closed at spread-out times: on the devnet they went from 240 to 0 over 7.5 minutes with ChainLocks arriving within 0.43 s throughout.</li>
+<li><strong>An owner's transaction replaces a pending operator transaction</strong> in the mempool if it pays for it. The wallet's default fee is too low for that, so the operator has to raise it.</li>
+<li><strong>Lattice keys travel with a snapshot.</strong> Unit tests only: this base has no command that writes or loads that part of a snapshot.</li>
+<li><strong>Found by the lane's own sanitizer build and validator, all fixed:</strong> the first version did not compile under clang's stricter checks (CI would have failed), a use-after-free in the deadline scan that no ordinary test run showed, rotated quorums ignoring the new selection rule, and a BLS-only authentication displacing a fully verified peer.</li>
+</ul>
+</li>
+<li><strong>Not done in fix round 1, being built while the reviews run:</strong> one operator lattice key per masternode list (specified, nothing enforces it yet); a test of a rotated quorum through both deadline heights; three of the lane's new tests fail now and then under parallel load, and for two the cause is not found.</li>
+<li><strong>The state below is the first review's, kept for the record.</strong> Original head <code>b840cdb16ec</code> (26 commits). Brief: <code>LANE5-masternode-keys.md</code>; DIP: <code>dips/dip-pq-masternode-keys.md</code>; report: <code>reports/lane5-pq-masternode-keys.md</code>.</li>
 <li><strong>Works by the lane's own tests:</strong> the three keys and the predefined withdrawal address, the attacker cases (somebody with only the collateral key cannot replace the masternode, spend elsewhere, or change its keys), <code>mnauth</code> with both operator keys, votes by the lattice voting key, dormancy next to a develop binary, and a 19-node devnet that activated while running, where all 16 masternodes registered and ChainLocks stayed at 0.28 s.</li>
 <li><strong>Missing before a public testnet (the lane's own list):</strong> wallet storage and derivation of the owner and voting seeds (they are hex arguments today); a P2P fetch of lattice keys, without which a node started from a snapshot cannot check <code>mnauth</code> or votes of earlier registrations; uniqueness of the operator lattice key (lane 3 needs one key per seat); shared masternodes beyond their operator key; the BLS24-509 key in the same transaction (specified, not built); activation parameters.</li>
 <li><strong>Sizes:</strong> the usual registration (three keys and a withdrawal address) is 16,590 bytes; the whole network registering once is about 50 MB of chain. A funding vote grows from 150 to 2,507 bytes: 120,000 votes are 301 MB against 18 MB, in memory and on disk. That is the cost to decide about.</li>
@@ -1168,7 +1181,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>19</td>
 <td>Lane 5: who may set a collateral's first withdrawal address</td>
 <td>Fri 11 Dec</td>
-<td>The collateral's own key signs once, naming the lattice owner key that may change the address afterwards. The alternative from the review: allow it only in a transaction that spends the collateral. The lane is building the first</td>
+<td>The collateral's own key signs once, naming the lattice owner key that may change the address afterwards. The alternative from the review: allow it only in a transaction that spends the collateral. The lane has built the first; the round-2 review is testing it</td>
 </tr>
 <tr>
 <td>20</td>
@@ -1235,6 +1248,30 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Start a lane for the emergency trigger now (section 5.11, first row; decision 11 is not due until 8 January)</td>
 <td>Mon 7 Dec</td>
 <td>Yes: it is the largest piece of v25.1 nobody is building</td>
+</tr>
+<tr>
+<td>31</td>
+<td>Lane 5: the collateral key's consent names the lattice owner key, not the address (built this way)</td>
+<td>Fri 11 Dec</td>
+<td>Keep, pending the round-2 review. Naming the address would need the hardware wallet for every change and would leave an elliptic-curve signature deciding after a break. The cost: a holder who signs a consent without checking the key identifier hands the collateral to whoever holds that key</td>
+</tr>
+<tr>
+<td>32</td>
+<td>Lane 5: an address takes effect in the next block, with no delay (built this way)</td>
+<td>Fri 11 Dec</td>
+<td>Keep. A delay would not replace the InstantSend conflict rule and is time in which a set address protects nothing</td>
+</tr>
+<tr>
+<td>33</td>
+<td>Lane 5: one day of grace in which a newly registered operator key is not yet required for <code>mnauth</code> (built this way)</td>
+<td>Fri 11 Dec</td>
+<td>Keep, pending the round-2 review of what a BLS forger can do inside that day</td>
+</tr>
+<tr>
+<td>34</td>
+<td>Lane 5: specify and build a two-step first registration that closes the ten-minute race in the mempool, or state the race and ship</td>
+<td>Fri 11 Dec</td>
+<td>State it and ship: the plan assumes a first break takes days per key, and every masternode registers before one</td>
 </tr>
 </tbody>
 </table></div>

@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 27, Saturday 5 December 2026, about 11:57 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 28, Saturday 5 December 2026, about 12:53 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -805,8 +805,9 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h3>5.9 Bech32m addresses (lane 8, v25.1, started 5 December)</h3>
 <ul>
 <li><strong>Asked for by Pasta on 5 December.</strong> Lane 4's outputs have the form of a version-2 witness program, so the standard bech32m address format (BIP 350) applies as written. Existing P2PKH and P2SH addresses stay as they are.</li>
-<li><strong>State:</strong> built and pushed on the fork branch <code>feat/pq-bech32-addresses</code>, head <code>b3273854f49</code> (five commits on lane 4's head, 5 December, three days ahead of its date). <strong>First independent review (5 December): safe for testnet</strong>, with no consensus or dormancy defect. Fix round 1 is running.
+<li><strong>State:</strong> built and pushed on the fork branch <code>feat/pq-bech32-addresses</code>, head <code>b3273854f49</code> (five commits on lane 4's head, 5 December, three days ahead of its date). <strong>First independent review (5 December): safe for testnet</strong>, with no consensus or dormancy defect. <strong>Fix round 1 is done and pushed</strong> (head <code>1e24f588080</code>, seven commits, rebased onto lane 4's latest pushed head), and a second review is running.
 <ul>
+<li><strong>Fix round 1:</strong> the older Base58 form is gone on every network. A wallet made by lane 4's build is converted when it loads, in one step, and cannot go back to that build afterwards. A governance proposal that names one of the new addresses in upper case is now refused, because the same address typed in upper and in lower case gave two different proposals. Develop's whole test suite passed against the build apart from the one message the branch changes and lane 4's own additions.</li>
 <li><strong>The main test:</strong> about 1.1 million strings through address validation on 18 nodes (this branch, lane 4 and develop, on four networks). Where lane 4's outputs are not scheduled, the branch accepts and refuses exactly what develop does. Where they are, only the new form differs.</li>
 <li><strong>The reviewer would choose the same prefix</strong> (<code>ds</code>, <code>tds</code>, <code>dsrt</code>). It checked the no-collision argument against DIP-18's text and Platform's decoder, and the public registry has none of the three taken.</li>
 <li><strong>A gate for a public testnet, outside Core:</strong> rust-dashcore, unmodified, also accepts four other address shapes under <code>ds</code>, each of which is an output anyone can spend on Dash. It must be narrowed to the one shape before a public testnet uses these addresses.</li>

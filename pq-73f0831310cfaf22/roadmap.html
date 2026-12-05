@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 45, Saturday 5 December 2026, about 18:14 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 46, Saturday 5 December 2026, about 18:31 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>), the state of all nine lanes, and the order of work Pasta set on 5 December (next section).</li>
@@ -69,13 +69,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>3</td>
 <td>Lattice certificates for ChainLocks</td>
 <td>safe for testnet, both halves (round 8)</td>
-<td>fix round 8, first part pushed (<code>00d655427cc</code>): InstantSend ends at the enforcement height</td>
+<td>fix round 8 pushed (<code>0ac8ebb413b</code>): InstantSend ends at the enforcement height; its quorum shape changes to 67 of 100 to match the new ChainLock type</td>
 </tr>
 <tr>
 <td>4</td>
 <td>Post-quantum outputs, tripwire, ECDSA retirement</td>
-<td>safe for testnet; one blocker for mainnet (round 8)</td>
-<td>fix round 8 done (<code>68b0f5b2286</code>), with the fix for that blocker; round-9 reviews running</td>
+<td>round 9, locks half: safe for testnet, the mainnet blocker is closed, and a mainnet release may carry it dormant; wallet half under review</td>
+<td>fix round 9</td>
 </tr>
 <tr>
 <td>5</td>
@@ -110,7 +110,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>10</td>
 <td>The combined branch</td>
-<td>three independent reviews of the whole running</td>
+<td>two of three reviews of the whole are in: safe for a Core-only devnet with the masternode features (at least 15 masternodes); the outputs and the block-size limit must not be switched on together yet</td>
 <td>draft pull request dashpay/dash#8310, 21 commits, guix build running; its own test of lattice keys, BLS24-509 and certificates together found two faults that would have stopped a devnet, both fixed; the test now passes the whole sequence in both orders</td>
 </tr>
 </tbody>
@@ -860,6 +860,17 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.4 Funds (lane 4, v25.1)</h3>
 <ul>
+<li><strong>Round 9, locks half (5 December): safe for testnet. The blocker is closed</strong> for every lock signed by a quorum formed since the retirement was set, and a mainnet release may carry the code dormant. With nothing scheduled the branch again matched develop over develop's whole suite.
+<ul>
+<li><strong>What is still open, being fixed in round 9:</strong>
+<ul>
+<li><strong>Locks from a quorum older than the retirement:</strong> two honest nodes that receive the same block and lock in the same order can follow different chains until a ChainLock, depending on whether one more block arrived first. On mainnet it needs a locked payment left unmined for about six days or 13 failed DKGs in a row. <strong>On testnet it is one failed DKG away,</strong> because testnet's grace period is only two quorum cycles; the grace period there is being raised.</li>
+<li><strong>A node without a transaction index</strong> can have the places it keeps for waiting locks filled with old, already settled locks at no cost but bandwidth; it then drops new ones. Masternodes are not affected. Being fixed so that settled locks are refused on arrival.</li>
+<li><strong>A lock signed for an already mined transaction</strong> after a reorganisation across the retirement can make nodes give up a block for one block.</li>
+</ul>
+</li>
+</ul>
+</li>
 <li><strong>Fix round 8 is done and pushed (5 December, head <code>68b0f5b2286</code>, 107 commits) and is in the combined branch. Two round-9 reviews are running.</strong>
 <ul>
 <li><strong>The one blocker for mainnet is addressed.</strong> A lock that arrives after a block which already spent its input now makes nodes give that block up, as on develop, when the lock comes from a quorum formed since the retirement was set. On a 19-node devnet with two miners, seven of twelve quorum members had the payer's block first; each gave it up for the lock, and the ChainLock came on the block with the payment. Run twice.</li>

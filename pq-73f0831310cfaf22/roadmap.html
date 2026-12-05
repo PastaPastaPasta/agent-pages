@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 20, Saturday 5 December 2026, about 10:00 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 21, Saturday 5 December 2026, about 10:20 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -357,6 +357,15 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>An owner's transaction replaces a pending operator transaction</strong> in the mempool if it pays for it. The wallet's default fee is too low for that, so the operator has to raise it.</li>
 <li><strong>Lattice keys travel with a snapshot.</strong> Unit tests only: this base has no command that writes or loads that part of a snapshot.</li>
 <li><strong>Found by the lane's own sanitizer build and validator, all fixed:</strong> the first version did not compile under clang's stricter checks (CI would have failed), a use-after-free in the deadline scan that no ordinary test run showed, rotated quorums ignoring the new selection rule, and a BLS-only authentication displacing a fully verified peer.</li>
+</ul>
+</li>
+<li><strong>Second review, second half (5 December): devnet only, not testnet.</strong> The four main problems of the first review are closed, shown by the first review's own scripts. Two new major problems, both reproduced, now in fix round 2:
+<ul>
+<li><strong>The consent of the collateral's key cannot be checked by the person signing it.</strong> It names the lattice owner key as 64 hex characters, and no hardware wallet gives the holder anything to compare them with. Someone who holds the old owner key (a hosting service, or malware) can register a lattice owner key of their own first; the holder then follows the documented steps, signs, and the coins can only ever be paid to the attacker. <strong>Changed design, for Pasta to confirm (decision 31): the consent names the withdrawal address itself</strong>, which a device can show and the holder can check, and every change of address needs a fresh consent. A change still needs the lattice owner key as well, so after a break a forged collateral signature alone moves nothing.</li>
+<li><strong>A new way to pass key seeds leaks them.</strong> Seeds can now be given as a file path so they stay out of command history, but the node reads the file for any remote-control user allowed to call <code>protx</code>, and one command returned the seed. A monitoring dashboard's login would be enough to take a masternode's operator key.</li>
+<li><strong>Smaller:</strong> masternodes whose node never received its new key all lose their old-style connections at the same height, one day after registration, so bulk registrations by a hosting service would drop together; an operator can crowd its own owner's pending votes out of a cache (they are fetched again later).</li>
+<li><strong>Confirmed:</strong> a develop masternode next to branch masternodes still forms quorums and locks below and above activation; five fuzz targets ran 30 minutes each under sanitizers with no report.</li>
+<li><strong>Not covered:</strong> real hardware wallets (the reviewer read firmware and documentation), and a devnet re-run.</li>
 </ul>
 </li>
 <li><strong>Not done in fix round 1, being built while the reviews run:</strong> one operator lattice key per masternode list (specified, nothing enforces it yet); a test of a rotated quorum through both deadline heights; three of the lane's new tests fail now and then under parallel load, and for two the cause is not found.</li>
@@ -1325,7 +1334,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>31</td>
 <td>Lane 5: the collateral key's consent names the lattice owner key, not the address (built this way)</td>
 <td>Fri 11 Dec</td>
-<td>Keep, pending the round-2 review. Naming the address would need the hardware wallet for every change and would leave an elliptic-curve signature deciding after a break. The cost: a holder who signs a consent without checking the key identifier hands the collateral to whoever holds that key</td>
+<td><strong>Changed after the round-2 review: the consent names the address, and each change of address needs a new one.</strong> The review reproduced the capture: the key identifier cannot be checked on any device, so a holder following the documented steps hands the collateral to whoever registered an owner key first. Naming the address costs one device signature per change of address, and a change still needs the lattice owner key, so no elliptic-curve key decides alone after a break. The lane is building this unless you say otherwise</td>
 </tr>
 <tr>
 <td>32</td>

@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 16, Saturday 5 December 2026, about 09:05 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 17, Saturday 5 December 2026, about 09:40 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -703,9 +703,38 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h3>5.9 Bech32m addresses (lane 8, v25.1, started 5 December)</h3>
 <ul>
 <li><strong>Asked for by Pasta on 5 December.</strong> Lane 4's outputs have the form of a version-2 witness program, so the standard bech32m address format (BIP 350) applies as written. Existing P2PKH and P2SH addresses stay as they are.</li>
-<li><strong>One decision for Pasta comes out of it:</strong> the prefix. Platform's addresses already use <code>dash</code> and <code>tdash</code> in the same format. The lane will lay out whether the two can share them safely or Core needs its own, with example addresses, and build its recommendation so that changing it is one line.</li>
+<li><strong>State:</strong> built and pushed on the fork branch <code>feat/pq-bech32-addresses</code>, head <code>b3273854f49</code> (five commits on lane 4's head, 5 December, three days ahead of its date). Its first independent review is running. Design note: <code>dips/note-bech32-addresses.md</code>.</li>
+<li><strong>The decision for Pasta: the prefix.</strong> The lane built prefixes of Core's own: <code>ds</code> on mainnet, <code>tds</code> on testnet and devnets, <code>dsrt</code> on regtest. It is one chain parameter until a public network has such an output; after that it is final.</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Network</th>
+<th>Core, new output type</th>
+<th>Platform (DIP-18)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>mainnet</td>
+<td><code>ds1zqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sk4e462</code></td>
+<td><code>dash1krma5z3ttj75la4m93xcndna9ullamq9y5e9n5rs</code></td>
+</tr>
+<tr>
+<td>testnet</td>
+<td><code>tds1zqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0shvtjt9</code></td>
+<td><code>tdash1krma5z3ttj75la4m93xcndna9ullamq9y5fzq2j7</code></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Sharing <code>dash</code> would work today and is still the wrong choice, by the lane's argument.</strong> No string is valid in both layouts today, because the lengths differ. But a library that skips one check of the standard reads a Platform script-hash address as a Core output anyone can spend; a future Platform address type with a 32-byte hash would have exactly a Core address's length; and the public registry of prefixes lists <code>dash</code> as not for this format.</li>
+<li><strong>Why <code>ds</code>:</strong> rust-dashcore already prints and parses <code>ds1z…</code> for exactly this output form, and the lane's test addresses equal its output.</li>
+<li><strong>To do if <code>ds</code> stands:</strong> register the three prefixes in the public registry (SLIP-173) before a public testnet uses them, and add one sentence to DIP-18.</li>
+<li><strong>What works, by the lane's own tests:</strong> only the new output type decodes, in either case; every existing address decodes as before; a node on which lane 4's outputs are not scheduled refuses the new form with a reason; a QR code of the new address is the same size as a P2PKH one today; on a 19-node devnet a masternode moved its payout to a <code>tds1z…</code> address and was paid there.</li>
+<li><strong>What is missing:</strong> nothing outside Core reads the form yet except rust-dashcore (DashSync, dashj, dashcore-lib, Insight, Trezor and Ledger all refuse it); explorers cannot show a balance for such an address until Core's address index takes a 32-byte key; the wallet's GUI cannot yet create such an address.</li>
+<li><strong>Lane 4's earlier Base58 form</strong> is printed nowhere and still read on regtest only, to keep the other lanes' tests running until the branches are combined.</li>
 <li><strong>The format must be final before any public network has such an output.</strong></li>
-<li><strong>Dates:</strong> design note first, reviewable Tuesday 8 December. A small lane.</li>
 </ul>
 <h3>5.10 A block size limit that follows demand (lane 9, v25.1, started 5 December)</h3>
 <ul>
@@ -1235,7 +1264,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>28</td>
 <td>The bech32m prefix for Core's new addresses, given that Platform uses <code>dash</code> and <code>tdash</code></td>
 <td>Fri 11 Dec</td>
-<td>Wait for lane 8's layout of the options</td>
+<td><code>ds</code> / <code>tds</code> / <code>dsrt</code>, as lane 8 built it, pending its review. Not Platform's <code>dash</code>: collision-free today, but one skipped check in a third-party library or one new Platform address type would make a Platform address read as a Core output. rust-dashcore already uses <code>ds</code></td>
 </tr>
 <tr>
 <td>29</td>

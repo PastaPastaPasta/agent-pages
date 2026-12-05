@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 9, Saturday 5 December 2026, about 02:40 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 10, Saturday 5 December 2026, about 04:15 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -404,12 +404,21 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 6 is done and pushed (head <code>2ed2f646149</code>, 127 commits, 5 December). <strong>Round 7, curve half: safe for testnet with conditions</strong> (the first such verdict for this lane); the consensus half is still running, so the re-locking and participation points below are unchecked. Fix round 7 has started. Round 6 had said devnet only in both parts, for one major problem each.
+<li><strong>State:</strong> fix round 6 is done and pushed (head <code>2ed2f646149</code>, 127 commits, 5 December). <strong>Round 7: both halves say safe for testnet</strong>, the curve half with conditions (the first such verdict for this lane). Fix round 7 is running with both halves' findings. Round 6 had said devnet only in both parts, for one major problem each.
 <ul>
 <li><strong>False DKG complaints (the lane's answer):</strong> a complaint may name at most as many members as the quorum can lose, and the shares a dealer reveals in answer are checked in one equation instead of one by one. By the lane's model a member's DKG then costs at most 23% more with any number of lying members (240 of 400), and lying no longer lengthens a phase. Lying still costs the liar nothing.</li>
 <li><strong>Re-locking after the switch is decided (the lane's answer):</strong> no member's clock is in it any more; the order comes from the tip's hash. One limit remains: members whose mempools stay different lock more slowly.</li>
 <li><strong>New consensus rule:</strong> a registered key counts toward the switch only in proportion to the valid seats in the quorums in use, so masternodes that register but stay away from the DKGs hold the switch back.</li>
 <li><strong>Measured for the first time:</strong> one 100-member DKG on a devnet formed with all 100 members valid, at 0.84 to 0.93 of the model's cost. Nothing above 100 members, and nothing above 20 with lying members, has run.</li>
+</ul>
+</li>
+<li><strong>Round 7, consensus half (5 December): safe for testnet, nothing blocking.</strong> Nothing found splits the chain, makes a double spend cheaper than on develop, or changes behaviour while the deployment is inactive. Round 6's problems are closed, shown by round 6's own scripts run unchanged. Four small findings, all being fixed or documented in round 7:
+<ul>
+<li><strong>Re-locking now depends on each member's tip.</strong> Taking the clock out put the tip in. If a quarter of a quorum (16 of 60) gets every block more than about 65 seconds late, re-locking stops while that lasts: 11 of 20,000 transactions in an hour. Lags of seconds, bursts of blocks and a two-block fork cost at most 38% more time. Shown on the lane's real class in a harness, not on a network. The fix is to take the order from a block every member already has.</li>
+<li><strong>A payer can starve transactions that have no lock yet</strong> by grinding transaction ids against each new block (60 ground pairs a block leave 293 of 2,000 unlocked after four hours). Nothing shown as final is affected, and develop does not retry such transactions at all.</li>
+<li><strong>The participation rule's veto is smaller than a fifth.</strong> Seats that honest members lose in a DKG count against the switch too, so a minority needs a fifth minus the honest failure rate to hold the switch back. That rate is not known for BLS24-509. The lane will measure it on its devnet; the 80% figure is not frozen until then.</li>
+<li><strong>A transaction that a quarter of its quorum does not have is never locked again.</strong> The branch is no worse than develop here. The lane is adding a re-request for such transactions.</li>
+<li><strong>For mainnet, not testnet:</strong> whether a masternode that registers a key and then stays away from DKGs loses its place before the switch (a decision for Pasta, section 8); a measured failure rate of honest BLS24-509 DKGs; a run with 60-member quorums and a long list.</li>
 </ul>
 </li>
 <li><strong>What the round changed that matters here:</strong>

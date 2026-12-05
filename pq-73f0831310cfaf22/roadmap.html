@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 42, Saturday 5 December 2026, about 17:33 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 43, Saturday 5 December 2026, about 17:42 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>), the state of all nine lanes, and the order of work Pasta set on 5 December (next section).</li>
@@ -86,8 +86,8 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>6</td>
 <td>Small hardening for v25.0</td>
-<td>devnet only (round 1)</td>
-<td>fix round 1 finished (<code>1270265f84b</code>); round-2 review running</td>
+<td>devnet only (round 2): five of its seven changes are judged safe to switch on for everyone; the two policy defaults are not</td>
+<td>fix round 2</td>
 </tr>
 <tr>
 <td>7</td>
@@ -921,6 +921,16 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <p>Found by the audits; each is small and each was first reproduced by a test on develop. Fork branch <code>feat/pq-quorum-hardening</code>, head <code>6cdc6d90f8e</code>, all six built. Brief: <code>LANE6-quorum-hardening.md</code>.</p>
 <p><strong>First independent review (5 December): safe for a Core-only devnet, not testnet.</strong> Fix round 1 is running. Per item:</p>
 <ul>
+<li><strong>Review round 2 (5 December): safe for a Core-only devnet, not a testnet.</strong> This lane matters more per line than the others, because most of it is active on every network the day a node upgrades.
+<ul>
+<li><strong>Major, reproduced: the new defaults that stop relaying pay-to-public-key and bare multisig outputs stall ChainLocks while versions are mixed.</strong> Upgraded masternodes refuse such a transaction, first meet it inside a block, and then will not ChainLock that block or the next five for ten minutes. A miner that has not upgraded still mines them, so one small transaction per block keeps ChainLocks off. With all masternodes upgraded and one old miner, 0 of 5 blocks were ChainLocked.</li>
+<li><strong>My answer (decision 49):</strong> in v25.0 a node still accepts such a transaction into its mempool, and only stops relaying it, mining it and signing InstantSend locks for it. Refusing it outright can come in a later release, once miners have upgraded.</li>
+<li><strong>Round 1's InstantSend split is closed</strong> for connected nodes.</li>
+<li><strong>Judged safe to switch on for everyone at upgrade:</strong> locks only from a recent quorum; <code>platformban</code> only from an active quorum; the narrower <code>qwatch</code> (with one change so that honest observers are not penalised); mainnet spork messages not relayed; the warning in <code>signmessage</code>.</li>
+<li><strong>The rule for EHF signals</strong> stays gated off and is carried dormant.</li>
+<li><strong>For the individual pull requests:</strong> all seven the lane proposes apply alone to current develop, build and pass their tests. The reviewer's order: sporks, <code>signmessage</code>, <code>platformban</code>, <code>qwatch</code>, recent-quorum locks. The policy pair waits for the fix above; the EHF one waits for its activation to be decided.</li>
+</ul>
+</li>
 <li><strong>Items 3, 4, 5 and the <code>signmessage</code> warning</strong> can ship as they are, with two small additions (remember refused bans; serve DKG messages only to members and watchers).</li>
 <li><strong>Item 6, the two policy defaults: blocker.</strong> During any rollout an old-version quorum locks a transaction that pays to a public key, upgraded nodes refuse the transaction and so never bind the lock, and a conflicting spend mined by an upgraded miner is rejected by every old node. Reproduced 3 of 3. The fix is small: a transaction with a lock waiting for it passes the two new policy reasons. If that cannot be shown sound, the two defaults leave v25.0.</li>
 <li><strong>Item 1: major.</strong> The bound is off whenever the node's best ChainLock names a block it has not connected, and after every restart until the next ChainLock. A lock from a retired quorum taken in such a window binds that node for good. Reproduced. The fix keeps a floor that never moves backwards and seeds it from the tip's coinbase at start-up.</li>
@@ -1945,7 +1955,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>48</td>
 <td>Lane 5: the share of masternodes that must have registered before quorum selection requires lattice keys (the lane computes 0.88 for the 60-member type; the reviewer's text said about 0.75)</td>
 <td>Fri 11 Dec</td>
-<td>Wait: the round-3 reviewer is recomputing it for every quorum type</td>
+<td><strong>The lane's 0.88 stands</strong> (the reviewer recomputed 0.87 and withdrew the earlier 0.75). Still owed: the 400-member 85% type would need about 0.98 and needs its own rule, and with 3% of honest members offline even full registration misses the bound</td>
+</tr>
+<tr>
+<td>49</td>
+<td>Lane 6: pay-to-public-key and bare multisig outputs in v25.0: not relayed, not mined and not locked by upgraded nodes, but still accepted into the mempool (the alternative, refusing them outright, stalls ChainLocks while miners are on mixed versions)</td>
+<td>Fri 11 Dec</td>
+<td><strong>Yes, being built.</strong> Refusal can follow in a later release</td>
 </tr>
 </tbody>
 </table></div>

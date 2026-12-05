@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 12, Saturday 5 December 2026, about 05:20 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 13, Saturday 5 December 2026, about 06:10 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -527,11 +527,24 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.3 Lattice fallback for quorum signing (lane 3, dormant in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 4 is done and pushed (head <code>152e85cefa3</code>). Round 5, signer part: safe for testnet, three minor findings, all about liveness and delay and none about safety. Round 5, consensus part: safe for a Core-only devnet, nothing found in consensus, every round-4 finding closed, a develop masternode and branch masternodes form quorums and locks together. Fix round 5 is running with both parts' findings.</li>
+<li><strong>State:</strong> fix round 5 is done and pushed (head <code>ac6746cd3bb</code>, 94 commits, 5 December). Round 5 had said safe for testnet for the signer part and devnet only for the consensus part, with nothing found in consensus. The round-6 reviews of the new head started on 5 December; until they report, the points below are the lane's own claims.
+<ul>
+<li><strong>Mainnet and testnet parameters now name ML-DSA-65 alone.</strong> XMSS and SLH-DSA remain compiled and are the default only on devnets and regtest. Whether to remove them is a decision for Pasta (section 8).</li>
+<li><strong><code>pqcl authorize</code> now has to be told which action it approves</strong>, and refuses a mismatch before it signs.</li>
+<li><strong>The signer's clock rule was redesigned</strong> so that whoever sets a member's clock can no longer silence it for good. The lane names one new case in which a restarted signer keeps its protection on the word of its peers; that case is the first item of the review, because the signer's one safety rule is never to sign two blocks at one height.</li>
+<li><strong>Relay:</strong> the two-second delay for honest announcements is gone, and a peer that announces and withholds is counted by address, not by connection.</li>
+<li><strong>Not closed, by the lane's own account:</strong> a clock that is slewed (not stepped) back by more than five minutes still costs a signer its protection once; a time source that steps every few seconds keeps a member waiting for as long as it goes on.</li>
+</ul>
+</li>
 <li><strong>Before a mainnet release can carry it dormant:</strong> every node of the build announces protocol version 70243 even while dormant, and develop has not reserved that number. The combined branch will raise the protocol version once for the whole release; that number must be reserved in develop when the first pull request opens.</li>
-<li><strong>Before testnet:</strong> <code>pqcl authorize</code> must be told which action it approves (being fixed), DashSync and dashj must read the new simplified-list entry before the first key registration, and Platform.</li>
-<li><strong>Mainnet and testnet parameters still say XMSS</strong>, with both schemes registrable. The plan is ML-DSA-65 only; the lane is setting them, and will report what removing XMSS from the branch would take.</li>
-<li><strong>Sharing the operator key with lane 5 needs a seat rule</strong> (round-5 review). As lane 5 stands, a forged ECDSA owner key or BLS operator key could change the lattice operator key of a masternode that has no lattice owner key, and so move a seat in this lane's signer set. After the freeze a seat must follow an operator-key change only if a lattice key authorised it. Both lanes are writing it.</li>
+<li><strong>Before testnet:</strong> DashSync and dashj must read the new simplified-list entry before the first key registration, and Platform.</li>
+<li><strong>Sharing the operator key with lane 5 needs a seat rule, and the two lanes state it differently.</strong> After the freeze a seat follows a change of the operator lattice key only if a lattice key authorised it. Open: what happens to a seat whose key was changed by an old key after the freeze.
+<ul>
+<li><strong>Void</strong> (lane 5's wording): the seat is lost. A forger of ECDSA and BLS could then remove the seats of every masternode that has not migrated, which makes his own seats weigh more.</li>
+<li><strong>Stay</strong> (lane 3's rule today): the seat keeps its earlier key.</li>
+<li>Lane 3's position: void only if the freeze cannot come before lane 5's deadline. The round-6 reviewer has been asked to quantify both and to say whether a third rule is better. The two texts also differ by one block on which change counts.</li>
+</ul>
+</li>
 <li><strong>Scope:</strong> ChainLocks only, with ML-DSA-65. A 75-of-100 certificate is 248 kB.</li>
 <li><strong>To add:</strong> a trigger that does not depend on BLS. EHF cannot be it (audit A2): masternodes sign a signal automatically once its window opens, anyone who can forge BLS can produce one, a stalled quorum system cannot produce one after about four days, and activation still takes 14 to 21 days of miner voting.
 <ul>
@@ -995,6 +1008,48 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Ask QuantumExplorer for three Platform changes (section 6): the cap on instant asset-lock credits, the post-quantum signature on the emergency &quot;off&quot; vote, the ML-KEM wrapper for new notes and contact requests</td>
 <td>Mon 7 Dec</td>
 <td>Yes to all three; the first two before protocol 16 reaches mainnet</td>
+</tr>
+<tr>
+<td>19</td>
+<td>Lane 5: who may set a collateral's first withdrawal address</td>
+<td>Fri 11 Dec</td>
+<td>The collateral's own key signs once, naming the lattice owner key that may change the address afterwards. The alternative from the review: allow it only in a transaction that spends the collateral. The lane is building the first</td>
+</tr>
+<tr>
+<td>20</td>
+<td>The seat rule when lanes 3 and 5 share the operator lattice key: a seat whose key an old key changed after the freeze is void, or stays with its earlier key (section 5.3)</td>
+<td>Fri 18 Dec</td>
+<td>Wait for the round-6 review of lane 3, which is quantifying both</td>
+</tr>
+<tr>
+<td>21</td>
+<td>XMSS and SLH-DSA in lane 3: remove from the branch, or keep compiled and unreachable on mainnet</td>
+<td>Fri 18 Dec</td>
+<td>Remove if the plan stays one key type; the lane says the payload limit can then come down too</td>
+</tr>
+<tr>
+<td>22</td>
+<td>Lane 1: does a masternode that registers a BLS24-509 key and then stays away from DKGs lose its place before the switch</td>
+<td>Mon 14 Dec, with the shapes</td>
+<td>Yes in principle; wait for the lane's measured rate of honest DKG failures, since the same rule punishes them</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Lane 1: the 80% participation figure for the switch</td>
+<td>Mon 14 Dec</td>
+<td>Not frozen until the lane has measured honest BLS24-509 DKG failures on its devnet; the veto a minority holds is a fifth minus that rate</td>
+</tr>
+<tr>
+<td>24</td>
+<td>The combined branch for v25.0 and v25.1 leaves lane 2 out</td>
+<td>Fri 11 Dec</td>
+<td>Yes (follows from decision 13); lane 2 conflicts with lane 1 in 80 files</td>
+</tr>
+<tr>
+<td>25</td>
+<td>Lane 4: does the network name enter the post-quantum key derivation</td>
+<td>before any mainnet release</td>
+<td>Not now (the lane's answer); mainnet already has its own coin type, and it can be added later as a new derivation scheme</td>
 </tr>
 </tbody>
 </table></div>

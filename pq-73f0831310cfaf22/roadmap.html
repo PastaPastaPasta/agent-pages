@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 26, Saturday 5 December 2026, about 11:41 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 27, Saturday 5 December 2026, about 11:57 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -458,7 +458,14 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>Not covered:</strong> any DKG above 50 members.</li>
 </ul>
 </li>
-<li><strong>Every figure for the re-locking is from a test harness</strong>; regtest quorums have three and four members. I have asked the lane to run a 60-member quorum through it, and to check one input of the new order that is still each node's own (the height at which a transaction entered that node's mempool).</li>
+<li><strong>Round 8, switch half (5 December): safe for testnet.</strong> Nothing in the round changes what makes a block valid or makes a double spend cheaper, and a mainnet release may carry the code dormant: develop's test suite gives the same results on the branch as on develop in every inactive state.
+<ul>
+<li><strong>The re-locking design is kept.</strong> The lane's figures reproduce exactly, and it held in every case the reviewer added: very slow blocks with a quarter of the members a block behind, a 50-minute network partition, and members restarted in turn.</li>
+<li><strong>One finding, the one flagged above:</strong> the ordering still reads the height at which a transaction entered each node's own mempool, and a restart resets it. If a quarter of a quorum restarts while a payer games the ordering, transactions that have no lock yet take ten times longer to get one (about 25 blocks instead of two or three). Nothing shown as final is affected. The lane is replacing that input with one every member computes from the chain.</li>
+<li><strong>A condition before a testnet schedules the switch:</strong> measure over two DKG cycles what share of quorum seats honest masternodes lose. If it passes a fifth, honest failures alone block the switch. The reviewer's guess for mainnet operators is 2 to 5%, unmeasured.</li>
+<li><strong>Not covered:</strong> a 60-member network. Every re-locking figure is still from a test harness, because regtest quorums have three and four members; the lane owes that run.</li>
+</ul>
+</li>
 <li><strong>The state below is round 7's, kept for the record.</strong> Round 6 had said devnet only in both parts, for one major problem each.</li>
 <li><strong>False DKG complaints (the lane's answer):</strong> a complaint may name at most as many members as the quorum can lose, and the shares a dealer reveals in answer are checked in one equation instead of one by one. By the lane's model a member's DKG then costs at most 23% more with any number of lying members (240 of 400), and lying no longer lengthens a phase. Lying still costs the liar nothing.</li>
 <li><strong>Re-locking after the switch is decided (the lane's answer):</strong> no member's clock is in it any more; the order comes from the tip's hash. One limit remains: members whose mempools stay different lock more slowly.</li>

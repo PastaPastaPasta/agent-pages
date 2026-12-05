@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 17, Saturday 5 December 2026, about 09:40 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 18, Saturday 5 December 2026, about 09:50 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -624,8 +624,21 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.4 Funds (lane 4, v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 6 is done and pushed (head <code>6db3ca9a44a</code>, 78 commits, 5 December). <strong>Round 7: both halves say safe for testnet.</strong> The consensus half found one major problem that only exists after ECDSA is retired; it and the wallet half's five small findings are in fix round 7.
+<li><strong>State:</strong> fix round 7 is done and pushed (head <code>0d2f4c1a2d6</code>, 89 commits, 5 December), and two round-8 reviews of that head are running. Round 7 had said safe for testnet in both halves, with one major problem that only exists after ECDSA is retired.
 <ul>
+<li><strong>Fix round 7, what changed:</strong>
+<ul>
+<li><strong>The major problem is fixed for the case the review found.</strong> A lock that has waited 24 blocks for its transaction is no longer dropped: the node sets it aside, keeps it, and joins it to the transaction whenever that arrives, from a peer or in a block. Two nodes that saw the lock at different heights now hold the same lock.</li>
+<li><strong>One related case is still open, and the lane is building the fix as its own piece.</strong> With ECDSA retired, a lock that arrives after the node's chain already has a block spending one of its inputs for another transaction does nothing on that node until a ChainLock; develop gives that block up. Two nodes differ in the meantime. It must be closed before a retirement is rehearsed with more than one miner; it does not affect a release that carries the retirement rule inactive.</li>
+<li><strong>Packages:</strong> with ECDSA retired nothing in the mempool gives way for a member of a package, and the package code is develop's line for line again.</li>
+<li><strong><code>masternodelist</code> has <code>payee</code> in every entry again</strong> (the Platform gate below), and a dormant node's masternode commands gave the same answers as develop's in 204 calls.</li>
+<li><strong>The wallet half's five findings are fixed:</strong> a wallet finds its post-quantum seed after importing another seed's descriptors; coins it cannot sign are not picked; a payment dropped by a reorganisation at the retirement is asked about again; the memory bound a peer could defeat now only admits signatures under keys a loaded wallet has named.</li>
+<li><strong>A measurement that matters for merchants:</strong> a wallet paid at more addresses than it keeps ready signs most of those payments without a state, at about 4,500 bytes of signature against 550, until it has scanned the chain once.</li>
+<li><strong>Left open by the lane:</strong> three bounds that an attacker with many quorum-signed locks, or a miner, can push against; each costs a missed detection or an unlocked payment on one node until a ChainLock, not a double spend.</li>
+</ul>
+</li>
+<li><strong>No devnet run was made in fix round 7.</strong> The lane's validator is the only reader of its commits so far.</li>
+<li><strong>The state below is round 7's, kept for the record.</strong></li>
 <li><strong>The dormant-path fault is fixed by going back to develop's code.</strong> While ECDSA is not retired, mempool acceptance is line for line develop's again, and the lane now holds itself to that rule for every path a node runs while the deployment is inactive. Develop and the branch give the same transcript for the five ways of sending the affected transaction.</li>
 <li><strong>The two major findings in stateful signing are answered.</strong> Every node now checks a refused post-quantum spend itself, so the owner's node does nothing a stranger's node does not. A key made after stateful signing was allowed signs without a state until the wallet has looked through the chain for it.</li>
 <li><strong>The key derivation now has a version</strong>, so the wallet format can change later without stranding coins.</li>

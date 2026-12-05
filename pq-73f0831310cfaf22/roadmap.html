@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 13, Saturday 5 December 2026, about 06:10 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 14, Saturday 5 December 2026, about 06:55 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -82,7 +82,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>Consensus content</td>
 <td>Lane 5: lattice owner, voting and operator keys; collateral lock. Lane 1's key registration only (BLS24-509 operator key). Lane 6: age bounds on quorum signatures and other small hardening</td>
-<td>Lane 1: quorums on BLS24-509. Lane 4: post-quantum outputs, a witness section, the tripwire armed. Lane 3: lattice ChainLock certificates, dormant. Removal of masternodes without new keys</td>
+<td>Lane 1: quorums on BLS24-509. Lane 4: post-quantum outputs, the tripwire armed. Lane 7: the witness section for those outputs. Lane 8: bech32m addresses for them. Lane 9: a block size limit that follows demand (first to be cut). Lane 3: lattice ChainLock certificates, dormant. Removal of masternodes without new keys</td>
 </tr>
 <tr>
 <td>Also carries</td>
@@ -527,12 +527,15 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.3 Lattice fallback for quorum signing (lane 3, dormant in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 5 is done and pushed (head <code>ac6746cd3bb</code>, 94 commits, 5 December). Round 5 had said safe for testnet for the signer part and devnet only for the consensus part, with nothing found in consensus. The round-6 reviews of the new head started on 5 December; until they report, the points below are the lane's own claims.
+<li><strong>State:</strong> fix round 5 is done and pushed (head <code>ac6746cd3bb</code>, 94 commits, 5 December). Round 5 had said safe for testnet for the signer part and devnet only for the consensus part, with nothing found in consensus. <strong>Round 6, signer half: safe for testnet</strong>, three small findings now in fix round 6; the consensus half is still running.
 <ul>
 <li><strong>Mainnet and testnet parameters now name ML-DSA-65 alone.</strong> XMSS and SLH-DSA remain compiled and are the default only on devnets and regtest. Whether to remove them is a decision for Pasta (section 8).</li>
 <li><strong><code>pqcl authorize</code> now has to be told which action it approves</strong>, and refuses a mismatch before it signs.</li>
 <li><strong>The signer's clock rule was redesigned</strong> so that whoever sets a member's clock can no longer silence it for good. The lane names one new case in which a restarted signer keeps its protection on the word of its peers; that case is the first item of the review, because the signer's one safety rule is never to sign two blocks at one height.</li>
 <li><strong>Relay:</strong> the two-second delay for honest announcements is gone, and a peer that announces and withholds is counted by address, not by connection.</li>
+<li><strong>Round 6, signer half, confirmed:</strong> with honest peers there is no new way to make a member sign two different blocks at one height, and whoever controls a member's time source cannot do it alone.</li>
+<li><strong>Round 6, signer half, to fix or state:</strong> peers can fill one relay table and bring back a four-second delay; if every host's clock jumps forward at once (a time-service fault), certificates stop for about one cycle and come back on their own; a member loses the block that arrives while it waits after a clock change (to be built before a testnet that enforces certificates).</li>
+<li><strong>The reviewer recommends removing XMSS and SLH-DSA</strong> from the release branch (decision 21).</li>
 <li><strong>Not closed, by the lane's own account:</strong> a clock that is slewed (not stepped) back by more than five minutes still costs a signer its protection once; a time source that steps every few seconds keeps a member waiting for as long as it goes on.</li>
 </ul>
 </li>
@@ -617,6 +620,107 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <p>Also from the audits, outside the lane: an SLH-DSA signature over the release checksums from v25.0; the orphan-vote cache cap (lane 5).</p>
 <h3>5.7 The reactive stage</h3>
 <p>Built in lane 4 and armed in v25.1, fired only on proof: the tripwire (a bounty output that only a discrete-log solver can spend) and the retirement of ECDSA spending. Old funds are not locked before that.</p>
+<h3>5.8 Witness section (lane 7, v25.1, started 5 December)</h3>
+<ul>
+<li><strong>Asked for by Pasta on 5 December</strong> (&quot;dashified / modern segwit, needed because of the bigger signatures&quot;), after QuantumExplorer said on the call that Dash has to have it: a post-quantum payment must not cost twenty times today's, and nodes must be able to drop old signatures.</li>
+<li><strong>It has to activate together with lane 4's outputs.</strong> Added later it needs a new output version and a second migration.</li>
+<li><strong>My reading of the request, for Pasta to confirm:</strong> Bitcoin's wire format (BIP 144) so that existing libraries adapt easily; only for the new output types (no version-0 programs, no P2SH nesting, nothing changes for existing outputs); and every Dash rule that binds a transaction id stays as it is.</li>
+<li><strong>The first thing the lane settles is the shape</strong>, between three:
+<ul>
+<li>Bitcoin's: the signature is outside the transaction id, with a second identifier and a commitment in the coinbase.</li>
+<li>Lane 4's smaller one: the hash of the signature data stays in the transaction, so the transaction id still commits to it.</li>
+<li>The smaller one carried in Bitcoin's wire format. This is my lean: InstantSend, ChainLocks and light-client proofs stay untouched, and it still gives the fee discount and the pruning, at 33 extra bytes per input.</li>
+</ul>
+</li>
+<li><strong>Also in this lane:</strong> signature data above 520 bytes, which is what ML-DSA-44 needs, and then ML-DSA-44 as a key type (QuantumExplorer wants lattice, Pasta wants both ready).</li>
+<li><strong>Open numbers, as parameters until decided:</strong> the discount (a quarter, as in Bitcoin) and the cap on witness bytes per block (4 MB as a placeholder). The 3 MiB P2P message limit has to rise in the same activation.</li>
+<li><strong>Dates:</strong> design section Monday 7 December, reviewable Friday 11 December. Lane 4 estimated 10 to 14 days for its smaller shape and 20 to 30 for Bitcoin's.</li>
+</ul>
+<h3>5.9 Bech32m addresses (lane 8, v25.1, started 5 December)</h3>
+<ul>
+<li><strong>Asked for by Pasta on 5 December.</strong> Lane 4's outputs have the form of a version-2 witness program, so the standard bech32m address format (BIP 350) applies as written. Existing P2PKH and P2SH addresses stay as they are.</li>
+<li><strong>One decision for Pasta comes out of it:</strong> the prefix. Platform's addresses already use <code>dash</code> and <code>tdash</code> in the same format. The lane will lay out whether the two can share them safely or Core needs its own, with example addresses, and build its recommendation so that changing it is one line.</li>
+<li><strong>The format must be final before any public network has such an output.</strong></li>
+<li><strong>Dates:</strong> design note first, reviewable Tuesday 8 December. A small lane.</li>
+</ul>
+<h3>5.10 A block size limit that follows demand (lane 9, v25.1, started 5 December)</h3>
+<ul>
+<li><strong>Asked for by Pasta on 5 December</strong>, who expects it to be easy and named it the first thing to cut if the release needs cutting. QuantumExplorer answered &quot;no&quot; to the idea on the call without giving a reason, so the design note has to be good enough to put before him.</li>
+<li><strong>Why it belongs with this release:</strong> at 2 MB a block carries 334 to 517 post-quantum payments where it carries about 10,000 today.</li>
+<li><strong>The rule:</strong> the limit for a block is a function of the chain alone, with today's 2 MB as the floor and a hard ceiling the node is tested to. My lean is a port of Bitcoin Cash's adaptive limit, which has run on its mainnet since May 2024; the lane surveys the alternatives first.</li>
+<li><strong>What the lane must answer:</strong> what it costs a miner or a payer at the fee floor to push the limit up, where the algorithm's state is kept so that pruned and snapshot nodes know the limit, and every bound in the code that assumed 2 MB (the 3 MiB P2P message limit first).</li>
+<li><strong>Kept separable:</strong> nothing else may depend on it, so it can leave the combined branch cleanly.</li>
+<li><strong>Dates:</strong> design note first, reviewable Friday 11 December. Lowest priority for machine time.</li>
+</ul>
+<h3>5.11 Work the release needs that has no lane yet</h3>
+<p>From the call of 4 December, the five audits and the reviews. Slack was not read (this session has no access to it).</p>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Work</th>
+<th>Release</th>
+<th>Size</th>
+<th>Why it is needed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>The emergency trigger</strong> (decision 11): a BLS12-381 tripwire next to lane 4's, a release-set height as backup, and what firing does: lattice ChainLock certificates on, InstantSend off by consensus, asset unlocks paused</td>
+<td>v25.1</td>
+<td>a lane</td>
+<td>Lane 3's fallback ships dormant and nothing built can switch it on without trusting BLS. Without this the fallback cannot be used in the emergency it exists for</td>
+</tr>
+<tr>
+<td><strong>CoinJoin queue and broadcast messages</strong> (<code>dsq</code>, <code>dstx</code>) signed by the operator's lattice key</td>
+<td>v25.1</td>
+<td>small</td>
+<td>They are BLS-signed today; lane 5's DIP lists them as candidates and builds nothing</td>
+</tr>
+<tr>
+<td><strong>Lane 5's own listed gaps:</strong> wallet storage of lattice seeds, fetching lattice keys over P2P (snapshot and light nodes), the BLS24-509 key in lane 5's transaction</td>
+<td>v25.0</td>
+<td>in lane 5's next rounds</td>
+<td>Without the fetch a snapshot node misjudges superblocks (review 5A)</td>
+</tr>
+<tr>
+<td><strong>A way for operators and owners to register keys without the raw RPC</strong>, and the one-time signature by a collateral key held on a hardware wallet</td>
+<td>v25.0</td>
+<td>small to medium</td>
+<td>About 3,000 masternodes have to do this in a four-week window; most collaterals are on hardware wallets</td>
+</tr>
+<tr>
+<td><strong>An SLH-DSA signature over release checksums</strong> (decision 17)</td>
+<td>v25.0</td>
+<td>small, plus a key ceremony by Pasta</td>
+<td>Release signing is GPG today</td>
+</tr>
+<tr>
+<td><strong>The combined branch</strong>, the protocol number reserved in develop, Guix builds of every target with the new dependencies (RELIC, the vendored ML-DSA; 32-bit ARM is a release target and has not been built)</td>
+<td>v25.0</td>
+<td>mine, after the fix rounds</td>
+<td>Nothing ships from six separate branches</td>
+</tr>
+<tr>
+<td><strong>Outside review of the BLS24-509 code</strong> (RELIC with our glue) and a side-channel look at ML-DSA signing on masternode servers</td>
+<td>before mainnet</td>
+<td>outside this team</td>
+<td>Risk 8</td>
+</tr>
+<tr>
+<td><strong>Clients:</strong> DashSync, dashj, rust-dashcore and dashcore-lib must read the new masternode-list entries (v25.0), then the new transaction form, addresses and quorum signatures (v25.1); pool software must pay <code>getblocktemplate</code>'s <code>script</code></td>
+<td>both</td>
+<td>other teams</td>
+<td>Each lane lists what they need; nobody owns telling them</td>
+</tr>
+<tr>
+<td><strong>Platform:</strong> its side of BLS24-509, the three asks of decision 18, and reading a post-quantum payout script</td>
+<td>with v25.1</td>
+<td>QuantumExplorer's team</td>
+<td>Section 6</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not needed by March, by the audits: a hybrid ML-KEM key exchange for P2P transport and for DashPay contact requests, a post-quantum form of message signing, CoinJoin with post-quantum coins.</p>
 <h2>6. Platform consensus</h2>
 <p>From audit A5, which read Platform at <code>v5.1.0-rc.2</code> and <code>v5.2-dev</code>, Tenderdash, rust-dashcore and base-sdk. Nothing was built or run.</p>
 <div class="tw"><table>
@@ -1051,6 +1155,36 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>before any mainnet release</td>
 <td>Not now (the lane's answer); mainnet already has its own coin type, and it can be added later as a new derivation scheme</td>
 </tr>
+<tr>
+<td>26</td>
+<td>The witness section's shape (section 5.8)</td>
+<td>Fri 11 Dec</td>
+<td>The hash of the signature data stays in the transaction, carried in Bitcoin's wire format; wait for lane 7's comparison</td>
+</tr>
+<tr>
+<td>27</td>
+<td>The discount for witness bytes and the cap on witness bytes per block</td>
+<td>Fri 18 Dec</td>
+<td>A quarter and 4 MB as placeholders; both are parameters</td>
+</tr>
+<tr>
+<td>28</td>
+<td>The bech32m prefix for Core's new addresses, given that Platform uses <code>dash</code> and <code>tdash</code></td>
+<td>Fri 11 Dec</td>
+<td>Wait for lane 8's layout of the options</td>
+</tr>
+<tr>
+<td>29</td>
+<td>Variable block size: ship in v25.1, and its floor, ceiling and speed. QuantumExplorer said no on the call</td>
+<td>Fri 18 Dec</td>
+<td>Build it dormant and separable (lane 9); decide on the design note</td>
+</tr>
+<tr>
+<td>30</td>
+<td>Start a lane for the emergency trigger now (section 5.11, first row; decision 11 is not due until 8 January)</td>
+<td>Mon 7 Dec</td>
+<td>Yes: it is the largest piece of v25.1 nobody is building</td>
+</tr>
 </tbody>
 </table></div>
 <h2>9. Risks to the date</h2>
@@ -1082,7 +1216,8 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>The collateral key can replace the whole masternode today</strong>, which no one raised in the call. It has to be closed in v25.0 or the new keys protect nothing.</li>
 <li><strong>&quot;Short-lived, so probably fine&quot; is false today</strong> (23:05). Old quorum keys stay usable: InstantSend locks, EHF signals and <code>platformban</code> are accepted from quorums long gone. Lane 6 bounds them.</li>
 <li><strong>The operator key is not &quot;just the aggregation&quot;</strong> (21:21). It binds every quorum key to its members, so it is the key the lattice key has to guard.</li>
-<li><strong>SegWit as such stays out</strong> (a standing project decision). A witness section for the post-quantum output type alone gives the fee discount and the pruning QuantumExplorer asked for.</li>
+<li><strong>A witness section, for the new output types only.</strong> Pasta asked for &quot;dashified / modern segwit&quot; on 5 December and it is lane 7 (section 5.8). What stays out: version-0 programs (P2WPKH, P2WSH), P2SH nesting, and any change to existing outputs. The repository's guide for agents lists SegWit as permanently absent and has to be amended when this lands.</li>
+<li><strong>Variable block size.</strong> QuantumExplorer said no on the call (81:09); Pasta asked for it on 5 December as the first thing to cut. It is lane 9 (section 5.10).</li>
 </ol>
 
 </main></body></html>

@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 22, Saturday 5 December 2026, about 11:10 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 23, Saturday 5 December 2026, about 11:15 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -682,6 +682,14 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>The wallet half's five findings are fixed:</strong> a wallet finds its post-quantum seed after importing another seed's descriptors; coins it cannot sign are not picked; a payment dropped by a reorganisation at the retirement is asked about again; the memory bound a peer could defeat now only admits signatures under keys a loaded wallet has named.</li>
 <li><strong>A measurement that matters for merchants:</strong> a wallet paid at more addresses than it keeps ready signs most of those payments without a state, at about 4,500 bytes of signature against 550, until it has scanned the chain once.</li>
 <li><strong>Left open by the lane:</strong> three bounds that an attacker with many quorum-signed locks, or a miner, can push against; each costs a missed detection or an unlocked payment on one node until a ChainLock, not a double spend.</li>
+</ul>
+</li>
+<li><strong>Round 8, consensus half (5 December): safe for testnet, not yet for a mainnet release.</strong> Round 7's major problem is closed, and every path the round touched behaves exactly like develop while the deployment is inactive.
+<ul>
+<li><strong>Blocker for a mainnet release, even with the rule inactive: the open case named above, now reproduced by the reviewer.</strong> With ECDSA retired, a node that receives a double-spending block before the lock keeps the block and builds on it, while a node that had the lock first refuses it; only a ChainLock ends the split. Worse, traced but not run: a miner who is also the payer can deliver the block to the ChainLock quorum's members before the lock reaches them, they sign the double spend, and a merchant who was shown the lock loses the payment. Develop prevents this. The lane was already building the fix; the reviewer judges its design sound and offers a simpler one, which the lane is comparing first.</li>
+<li><strong>A testnet is unaffected</strong> until it rehearses a retirement: it may schedule and activate the output type and fire the tripwire as an experiment.</li>
+<li><strong>Two small findings:</strong> a payment with many inputs is cheaper to push out of a node's set-aside locks than the lane's text claimed (the payment then shows as unlocked on that node until a ChainLock; not a double spend); and a void lock is now kept without limit.</li>
+<li><strong>Not run by the reviewer:</strong> sanitizers, a devnet, a pruned node in the open case.</li>
 </ul>
 </li>
 <li><strong>Round 8, wallet half (5 December): safe for testnet, for the seventh time.</strong> All five wallet findings are closed and the new filter works: a flood of a stranger's signatures now costs the node almost nothing, and the reviewer could not measure any difference between the owner's node and another. A public testnet may let users create post-quantum addresses and turn on stateful signing. The Platform gate on <code>masternodelist</code> is closed: the Rust client parses the new answer.

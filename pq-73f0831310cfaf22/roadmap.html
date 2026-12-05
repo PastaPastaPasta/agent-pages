@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 40, Saturday 5 December 2026, about 16:24 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 41, Saturday 5 December 2026, about 16:59 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>), the state of all nine lanes, and the order of work Pasta set on 5 December (next section).</li>
@@ -56,8 +56,8 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>1</td>
 <td>Quorums on BLS24-509</td>
-<td>safe for testnet, both halves (round 8)</td>
-<td>fix round 8 code pushed (<code>9b6ab85aaa6</code>); round-9 reviews running</td>
+<td>round 9, consensus half: devnet only (lowered from testnet: the new relay of conflicting spends can be abused); curve half still under review</td>
+<td>fixing; nothing blocks the devnet build</td>
 </tr>
 <tr>
 <td>2</td>
@@ -116,6 +116,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tbody>
 </table></div>
 <ul>
+<li><strong>The combined branch is a draft pull request, dashpay/dash#8310,</strong> opened 5 December so a guix build can produce a devnet image. The guix build is started on the head that has every lane.</li>
 <li><strong>Every lane is good enough for a devnet.</strong> Lane 5's chain split (removing a withdrawal address) is fixed in the head now being merged: the operation no longer exists.</li>
 <li><strong>What the devnet is for, in Pasta's words (5 December): &quot;as discussed w/ sam, lattice on chain, and bigbls&quot;.</strong> The combined branch's devnet defaults and its operator notes lead with those: ML-DSA masternode keys on chain (lane 5), BLS24-509 quorums (lane 1), and certificates with ML-DSA-65 (lane 3). XMSS and SLH-DSA are not removed from lane 3, but a devnet no longer uses XMSS unless asked to.</li>
 <li><strong>The pull request will be a draft on dashpay/dash</strong> from the fork branch (Pasta, 5 December), opened when the first cut builds. Current develop is merged in before that so CI can run.</li>
@@ -530,6 +531,15 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
 <ul>
+<li><strong>Round 9, consensus half (5 December): safe for a Core-only devnet, not a testnet. This is lower than round 8's verdict,</strong> because of what fix round 8 added. Nothing in it must be fixed before the devnet build, and a mainnet release may still carry the code dormant.
+<ul>
+<li><strong>What fix round 8 did:</strong> to stop a restart from changing the order in which members lock waiting transactions again, a node now marks a transaction &quot;contested&quot; when it sees a second spend of the same coin, relays that second spend once, and members sign last for contested transactions.</li>
+<li><strong>Major, reproduced: the relay costs the sender almost nothing.</strong> For a 168-byte transaction paying the minimum fee, a 92,569-byte conflicting spend reached every neighbour and was never mined: 275 times the bytes paid for, with no limit per peer or per second. The window in which this applies can last months on mainnet.</li>
+<li><strong>Reproduced: a payer can choose which members never learn that a pair is contested,</strong> with one message per member. With 16 of 60 members kept ignorant, most waiting transactions stay unlocked after four hours. The lane's text said this needed a network partition.</li>
+<li><strong>My answer:</strong> the full spend is no longer relayed; a small fixed-size proof of the conflict is, limited per peer, and members must be able to learn it later. If that still lets one message per member decide the order, the order must stop depending on what a member was shown and depend on the chain alone. The lane is working on it.</li>
+<li><strong>On a devnet:</strong> load or spam measurements should avoid conflicting spends, or the numbers will include this traffic.</li>
+</ul>
+</li>
 <li><strong>State:</strong> fix round 7 is done and pushed (head <code>83f4417d575</code>, 140 commits, 5 December), and two round-8 reviews of that head are running. Round 7 had said safe for testnet in both halves, the curve half with conditions.
 <ul>
 <li><strong>Fix round 7, what changed:</strong>

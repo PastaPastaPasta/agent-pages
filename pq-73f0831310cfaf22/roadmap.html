@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 25, Saturday 5 December 2026, about 11:13 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 26, Saturday 5 December 2026, about 11:41 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -445,6 +445,17 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>A member now asks peers for a transaction it holds a lock for and lacks,</strong> which closes the round-7 finding for restarts and for locks that arrived without their transaction.</li>
 <li><strong>Honest DKG failures on the devnet: none</strong> in 1,800 and 1,920 seats. That is the lane's nodes, not operators; the 80% participation figure still waits for a testnet (decision 23).</li>
 <li><strong>32-bit ARM:</strong> a whole node built and passed 1,244 unit tests under emulation. It is too slow for a masternode, and the release notes will have to say so.</li>
+</ul>
+</li>
+<li><strong>Round 8, curve and DKG half (5 December): safe for testnet, with conditions</strong>, for a testnet set of three quorum types with 25, 50 and 60 members.
+<ul>
+<li><strong>The phase-length model stands up to an independent check.</strong> The reviewer measured real DKGs with 25 and 50 members and got 0.66 to 0.94 of the model's work. &quot;Six-block phases fail none&quot; survives any one of the model's assumptions being wrong by a factor of two. It breaks only when six blocks arrive within a minute, on slow nodes.</li>
+<li><strong>But the model is fitted to one number.</strong> It does not reproduce a second measured figure (120 late sessions predicted, 139 seen), and the devnet's &quot;none of 32 failed&quot; is one sample.</li>
+<li><strong>The reviewer's advice on the 400-member types (decision 2): freeze none in v25.0.</strong> For v25.1 it would take 200 members with a threshold of 134 and phases of about 9 to 12 blocks, measured first, and keep 400 only if a measured replay comes in well under the model. Phase lengths should stay changeable until each type has run a cycle on testnet's own nodes. A minimum time per phase is the right long-term design but cannot be built safely by 18 December.</li>
+<li><strong>Four small findings:</strong> one inbound peer can use up a node's whole budget for fetching unannounced quorum commitments at every block, without penalty; the fuzz test does not reach the sizes the node really uses; a cleanup job now overlaps part of a DKG; one test still fails now and then for a reason not yet found.</li>
+<li><strong>ARM:</strong> the draft release-note text told operators to use 64-bit ARM, which has had no test run at all. The lane now has to run one before the text can say so.</li>
+<li><strong>For the outside review of the curve code,</strong> the reviewer says to start with the lane's own code around the library, not the library.</li>
+<li><strong>Not covered:</strong> any DKG above 50 members.</li>
 </ul>
 </li>
 <li><strong>Every figure for the re-locking is from a test harness</strong>; regtest quorums have three and four members. I have asked the lane to run a 60-member quorum through it, and to check one input of the new order that is still each node's own (the height at which a transaction entered that node's mempool).</li>

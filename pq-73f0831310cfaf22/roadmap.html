@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 37, Saturday 5 December 2026, about 16:01 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 38, Saturday 5 December 2026, about 16:04 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -914,7 +914,29 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li>No release notes.</li>
 </ul>
 </li>
-<li><strong>Review round 1, second half (ML-DSA-44, script, wallet, fees, RPC; 5 December): safe for testnet for its area, and a mainnet release may carry the code dormant.</strong> The first half (transaction format, consensus, storage, P2P) is still running.
+<li><strong>Review round 1, first half (transaction format, consensus, storage, P2P; 5 December): safe for a Core-only devnet, not yet a testnet.</strong> The lane is in fix round 1 with both halves.
+<ul>
+<li><strong>The design holds.</strong> The reviewer found no chain split and no remote crash, and could not make a copy of a transaction without its witness, or with a different one, count as the transaction anywhere: mempool, blocks, caches, compact blocks, storage, reindex. The reviewer recommends keeping this shape over Bitcoin's (decision 26).</li>
+<li><strong>With nothing scheduled, it is develop:</strong> develop's whole suite passes on it, and the only differences are the protocol version and about 5% more memory per mempool entry.</li>
+<li><strong>Lane 4's lock rules still hold on it:</strong> lane 4's five hardest test cases pass on this branch.</li>
+<li><strong>Two problems that would bite on a testnet as soon as people use the new outputs, both reproduced, both small fixes:</strong>
+<ul>
+<li>A transaction that arrives before the unconfirmed post-quantum payment it spends cannot fetch that parent: the node asks for it in a form that comes back without signatures, throws the answer away, and does not ask again.</li>
+<li>Ordinary transactions between 100 kB and about 370 kB (for example, combining 13 or more post-quantum coins) are dropped if they arrive before their parent, because one older limit still counts signature bytes at full size.</li>
+</ul>
+</li>
+<li><strong>Three things stand before a release that schedules the deployment on mainnet:</strong>
+<ul>
+<li><strong>How the deployment activates.</strong> The code decides whether the new rules apply to a block when the block arrives, which is only safe if that can be known from headers. The plan activates by a masternode signal (EHF), where it cannot always be known that early; a valid block over 2 MB could then be marked invalid for good on the nodes that received it early. <strong>My answer (decision 44):</strong> the code is being made right under either mechanism: when the answer is not yet known a block is never marked invalid and is judged when it connects.</li>
+<li><strong>A peer can make a node allocate about 280 MB with one message</strong> once the deployment is scheduled. Being fixed with a limit that can never reject a valid block.</li>
+<li><strong>Below a very old activation height</strong> a kind of transaction that is valid on develop cannot be decoded by a scheduled node. Not reachable on mainnet or testnet, reachable on a new devnet. One-line fix.</li>
+</ul>
+</li>
+<li><strong>The first commit should be split</strong> into seven parts before anyone outside reviews it. It will be done when the branch is rebased onto lane 4's next round.</li>
+<li><strong>For decision 41 (should a node that has not upgraded be able to follow the chain):</strong> this reviewer leans yes, by a one-byte change to the form, because in an emergency rollout exchanges and explorers that are late would keep following the chain instead of stopping at the first post-quantum payment. It holds only if every other new rule is also a restriction from an old node's point of view, and if no existing output is frozen by it. The lane has been asked to establish both facts. What is built stays as it is until you decide.</li>
+</ul>
+</li>
+<li><strong>Review round 1, second half (ML-DSA-44, script, wallet, fees, RPC; 5 December): safe for testnet for its area, and a mainnet release may carry the code dormant.</strong>
 <ul>
 <li><strong>The ML-DSA code is sound.</strong> The vendored library is byte for byte the upstream release and links next to lane 3's copy. 176,341 verifications, valid and deliberately damaged, gave the same verdicts as an independent implementation. rust-dashcore at Platform's pinned version was built and reads both example transactions correctly.</li>
 <li><strong>Major, a claim in the design note is wrong: an <code>mldsa</code> address is only as strong as the weaker of its two schemes.</strong> The output can be spent with ML-DSA-44 or with SLH-DSA. If ML-DSA-44 is broken, a forger spends every such coin through the ML-DSA branch, whatever the owner's wallet prefers. Lane 4's ECDSA-or-SHRINCS address is safe only because lane 4 builds a consensus rule that retires ECDSA; nothing retires ML-DSA-44.
@@ -1672,7 +1694,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>41</td>
 <td>Lane 7: should a node that has not upgraded be able to follow the chain after activation</td>
 <td>Fri 18 Dec</td>
-<td>No, as built and as under lane 4. The alternative costs one byte less per input and lets old nodes follow a chain whose new rules they do not check</td>
+<td><strong>Open; built as no.</strong> The first review leans yes (one byte of the form changes): late exchanges and explorers keep following the chain in an emergency rollout. It works only if every other new rule is also a restriction for an old node and no existing output is frozen. The lane is establishing both facts; I will recommend once they are in</td>
 </tr>
 <tr>
 <td>42</td>
@@ -1685,6 +1707,12 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Lane 7: signature checks inside the new scripts count against the block's existing limit, so a block's worst case stays develop's</td>
 <td>Fri 18 Dec</td>
 <td><strong>Yes, being built.</strong> The alternative is to accept about three times develop's ceiling, as Bitcoin does. The number is a parameter</td>
+</tr>
+<tr>
+<td>44</td>
+<td>Lanes 4 and 7: the new rules must be judged correctly whether the deployment activates by miner signalling or by masternode signal (EHF)</td>
+<td>Fri 11 Dec</td>
+<td><strong>Yes, being built in lane 7.</strong> Today the code assumes the answer is known when a block arrives, which holds only for miner signalling. The plan uses EHF. Until it is fixed, the deployment must not be scheduled with EHF</td>
 </tr>
 </tbody>
 </table></div>

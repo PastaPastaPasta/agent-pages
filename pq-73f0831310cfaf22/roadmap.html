@@ -30,10 +30,94 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 38, Saturday 5 December 2026, about 16:04 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 39, Saturday 5 December 2026, about 16:11 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
-<li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
+<li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>), the state of all nine lanes, and the order of work Pasta set on 5 December (next section).</li>
+</ul>
+<h2>0. Order of work from 5 December, and where each lane stands</h2>
+<p>Pasta set the order on 5 December: first a combined branch (&quot;mega PR&quot;) ready to build for a real devnet, then updated roadmap and plan documents, then DIPs for everything, then the individual pull requests.</p>
+<ol>
+<li><strong>The combined branch (lane 10, started 5 December).</strong> One branch, <code>feat/pq-combined</code>, with every lane except the parked P-384 lane, joined by merges so that each lane's later fixes can be folded in. Section 5.12 has what it must do and what &quot;ready to build&quot; means.</li>
+<li><strong>Roadmap and plan documents:</strong> this document is current. The decision log, the Platform impact note and the blog draft are brought up to date once the combined branch's first cut exists, since several of their statements depend on what the join decides.</li>
+<li><strong>DIPs:</strong> each lane has a draft; they are finalised after the lanes' current fix rounds, with one shared note for what the lanes have in common (payload layout, protocol version, deployments, limits).</li>
+<li><strong>Individual pull requests:</strong> cut from the combined branch once it has run on a devnet. Lane 6's small hardening changes are the likeliest to go first.</li>
+</ol>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Lane</th>
+<th>What</th>
+<th>Latest independent verdict</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Quorums on BLS24-509</td>
+<td>safe for testnet, both halves (round 8)</td>
+<td>fix round 8</td>
+</tr>
+<tr>
+<td>2</td>
+<td>P-384 threshold VRF</td>
+<td>parked</td>
+<td>left out of the combined branch</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Lattice certificates for ChainLocks</td>
+<td>safe for testnet, both halves (round 8)</td>
+<td>fix round 8</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Post-quantum outputs, tripwire, ECDSA retirement</td>
+<td>safe for testnet; one blocker for mainnet (round 8)</td>
+<td>fix round 8</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Masternode keys and withdrawal address</td>
+<td>devnet only (round 2); the fixes are built, not yet pushed</td>
+<td>fix round 2</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Small hardening for v25.0</td>
+<td>devnet only (round 1)</td>
+<td>fix round 1 pushed, second review owed</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Witness section, ML-DSA-44</td>
+<td>devnet only for the format half, safe for testnet for the script half (round 1)</td>
+<td>fix round 1</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Bech32m addresses</td>
+<td>safe for testnet (round 2)</td>
+<td>fix round 2 pushed</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Variable block size</td>
+<td>devnet only for switching it on; dormant code may ship (round 1)</td>
+<td>fix round 1</td>
+</tr>
+<tr>
+<td>10</td>
+<td>The combined branch</td>
+<td>not yet reviewed as a whole</td>
+<td>started</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Every lane is good enough for a devnet.</strong> One caution for the first cut: lane 5's pushed head can split the chain if an owner removes a withdrawal address. The fix is built and is merged as soon as the lane pushes it; until then that one operation must not be run on the devnet.</li>
+<li><strong>Nothing has been reviewed in combination.</strong> Each verdict above is for a lane alone. The combined branch gets its own reviews once its first cut exists.</li>
 <li><strong>Dates:</strong> all dates are Mondays to Fridays in UTC. 15 March 2027 is a Monday.</li>
 </ul>
 <h2>1. What &quot;safe on 15 March&quot; means</h2>
@@ -1096,6 +1180,39 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>What must come first, by the lane's account:</strong> a relay-fee floor (dashpay/dash#8303 or an equivalent), since a limit that follows demand is only as safe as the price of demand; and every other reader of the coinbase payload (DashSync, dashj, rust-dashcore and so Platform, explorers) must accept the new payload version. Light clients also refuse proofs for blocks larger than 2 MB allows, each with its own constant.</li>
 <li><strong>A clash to settle in the combined branch:</strong> lanes 1 and 2 use the same new coinbase payload version number.</li>
 <li><strong>Kept separable:</strong> the review's first question is whether a release can carry the code with the rule absent, or leave it out, without touching anything else.</li>
+</ul>
+<h3>5.12 The combined branch (lane 10, started 5 December)</h3>
+<ul>
+<li><strong>Asked for by Pasta on 5 December</strong> as the first priority: a single branch ready to build, so that testing can move to a real devnet.</li>
+<li><strong>Branch:</strong> <code>feat/pq-combined</code> on the fork, started from the same develop commit as the lanes. Lanes are merged in the order 6, 4, 7, 8, 3, 1, 5, 9; lane 2 stays out. Current develop is merged last so that a pull request applies cleanly.</li>
+<li><strong>Joined by merges, and the lanes no longer rewrite their branches,</strong> so each lane's later fixes are merged again without redoing the join. Lanes 7 and 8 stay on the lane 4 commit they were built on.</li>
+<li><strong>&quot;Ready to build&quot; means, in order:</strong>
+<ol>
+<li>it builds as a release builds, with both of CI's compilers, and the unit tests pass;</li>
+<li>it cross-builds for the ARM, Windows and macOS targets. The lanes only ever built natively on one machine, so this is where the vendored cryptography is most likely to need work;</li>
+<li>with nothing scheduled it behaves as develop over develop's whole test suite;</li>
+<li>with everything scheduled together on regtest and on the local 19-node harness, every lane's feature works and every lane's own tests pass;</li>
+<li>a devnet operator has one documented set of options, heights and things to watch.</li>
+</ol>
+</li>
+<li><strong>Work that belongs to no single lane and is done here:</strong>
+<ul>
+<li>one coinbase payload layout (decision 37) and one protocol version for everything;</li>
+<li>distinct deployment bits, transaction types, message types and status bits;</li>
+<li>one copy of the ML-DSA library, shared by lanes 3, 5 and 7;</li>
+<li>one P2P message size limit, from lanes 7 and 9, and one answer to what the variable block size counts once witnesses exist;</li>
+<li>lanes 1 and 5 both changing the operator key and the peer handshake.</li>
+</ul>
+</li>
+<li><strong>Deliberately not in the first cut:</strong> the seat rule that makes lane 3's attestation key and lane 5's operator key one key. The first cut keeps both mechanisms side by side; the rule's smallest piece follows once the first cut runs.</li>
+<li><strong>Devnet cautions for the first cut:</strong>
+<ul>
+<li>activate the output deployment by height or miner signalling, not by masternode signal, until lane 7's fix for decision 44 is merged;</li>
+<li>do not remove a withdrawal address until lane 5's fix is merged.</li>
+</ul>
+</li>
+<li><strong>The pull request itself is not opened by the lane.</strong> Where it is opened is your decision (question put to you on 5 December). The lane writes its description.</li>
+<li><strong>Reviews:</strong> the combination has never been reviewed. Once the first cut exists it gets its own independent reviews, aimed at the places where two lanes meet.</li>
 </ul>
 <h3>5.11 Work the release needs that has no lane yet</h3>
 <p>From the call of 4 December, the five audits and the reviews. Slack was not read (this session has no access to it).</p>

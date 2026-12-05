@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 35, Saturday 5 December 2026, about 15:56 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 36, Saturday 5 December 2026, about 15:57 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -604,8 +604,18 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </li>
 <li><strong>One spork dependence remains, and I have told the lane to remove it.</strong> A member does not attest a block containing a transaction that InstantSend has not locked and that is under ten minutes old, and every node refuses a block that conflicts with an InstantSend lock. InstantSend locks are BLS signatures, switched by a spork. On the day BLS is broken a forger could use forged locks to hold back certificates or to make nodes refuse honest blocks.
 <ul>
-<li><strong>My answer (decision 36):</strong> from the enforcement height no BLS InstantSend lock is read. This is what this section already says the emergency trigger does. The height is its own parameter, equal to the enforcement height unless set otherwise, so a testnet rehearsal can enforce certificates and keep InstantSend.</li>
-<li>The round-8 reviewer has been asked to judge this against the alternatives before it is merged.</li>
+<li><strong>My answer (decision 36):</strong> from the enforcement height no BLS InstantSend lock is read. This is what this section already says the emergency trigger does. The round-8 review endorsed it and advised against a separate height, so there is none.</li>
+</ul>
+</li>
+<li><strong>Round 8, consensus half (5 December): safe for testnet. Both halves of round 8 now say so,</strong> and a mainnet release may carry the code dormant once the protocol number is reserved.
+<ul>
+<li><strong>The logic that decides which lock binds holds.</strong> The reviewer ran the real code through 757,008 sequences of events; in none does the final decision depend on the order in which a node learned of a lock and of its block.</li>
+<li><strong>A node restarted while holding a certificate still enforces it,</strong> with the spork on or off and at any tip.</li>
+<li><strong>Switched off, it is develop:</strong> develop's whole suite showed nothing the branch causes.</li>
+<li><strong>Major, and it confirms decision 36: InstantSend must end at the enforcement height.</strong> With InstantSend still on after BLS is broken, a forger signs two conflicting InstantSend locks and sends them in opposite orders to two halves of the network. Each half then refuses the other's blocks for good, and with more than a quarter of the members on each side no certificate can form to repair it. It costs the forger one coin and no hash power. The reviewer endorses ending InstantSend at that height, judged by each block's own height, and argues against a separate height for it; I have dropped the separate parameter. A testnet rehearsal therefore loses InstantSend at that height as mainnet would.</li>
+<li><strong>It is not needed for a testnet or a dormant release,</strong> but the reviewer advises building it into the dormant code now so that the emergency release is only a parameter change. It is being built.</li>
+<li><strong>Seat rule text:</strong> three places where the two lanes' specifications disagreed or were silent are settled (how the peer handshake learns that a successor set the key; a masternode's own key is exempt from the uniqueness check; a revocation does not change a seat).</li>
+<li><strong>The branch that removes XMSS and SLH-DSA is fit to merge</strong> after one message is corrected, by this reviewer's reading. Four reviewers have now said to remove them. Still your decision (21).</li>
 </ul>
 </li>
 <li><strong>Round 8, signer half (5 December): safe for testnet again. The signer's one safety rule is intact</strong> now that two threads can reach the signing step: 13 runs at the head, no height attested twice.
@@ -1533,7 +1543,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>21</td>
 <td>XMSS and SLH-DSA in lane 3: remove from the branch, or keep compiled and unreachable on mainnet</td>
 <td>Fri 18 Dec</td>
-<td>Remove. Three reviewers in rounds 6 and 7 now say to remove them before the combined branch is cut: nothing from a peer or a block reaches them on mainnet. The lane keeps the removal ready as a separate branch, one command to take</td>
+<td>Remove. Four reviewers in rounds 6, 7 and 8 now say to remove them before the combined branch is cut: nothing from a peer or a block reaches them on mainnet. The lane keeps the removal ready as a separate branch, one command to take</td>
 </tr>
 <tr>
 <td>22</td>
@@ -1623,7 +1633,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>36</td>
 <td>Lane 3: from the height at which certificates are enforced, BLS InstantSend locks are no longer read (InstantSend ends there until it has a post-quantum form)</td>
 <td>Fri 18 Dec</td>
-<td><strong>Yes, being built as its own commit.</strong> It is what section 5.3 already says the emergency trigger does, and without it a forger of BLS can hold back certificates with forged InstantSend locks. The height is a separate parameter that defaults to the enforcement height. Waiting on the round-8 reviewer's judgement before it is merged</td>
+<td><strong>Yes, being built into the dormant code.</strong> The round-8 review traced what happens otherwise: two forged conflicting InstantSend locks split the network for good and no certificate can form to repair it. It is what section 5.3 already says the emergency trigger does. The height is the enforcement height itself, with no separate setting (changed on the reviewer's advice), so a testnet rehearsal loses InstantSend there too</td>
 </tr>
 <tr>
 <td>37</td>

@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 7, Saturday 5 December 2026, about 01:50 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 8, Saturday 5 December 2026, about 02:30 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -346,12 +346,34 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h2>5. Workstreams</h2>
 <h3>5.1 Masternode keys and the collateral lock (lane 5, v25.0)</h3>
 <ul>
-<li><strong>State:</strong> built and pushed on the fork branch <code>feat/pq-masternode-keys</code>, head <code>b840cdb16ec</code> (26 commits, 5 December). Two independent reviews started 5 December. Brief: <code>LANE5-masternode-keys.md</code>; DIP: <code>dips/dip-pq-masternode-keys.md</code>; report: <code>reports/lane5-pq-masternode-keys.md</code>.
+<li><strong>State:</strong> built and pushed on the fork branch <code>feat/pq-masternode-keys</code>, head <code>b840cdb16ec</code> (26 commits, 5 December). Brief: <code>LANE5-masternode-keys.md</code>; DIP: <code>dips/dip-pq-masternode-keys.md</code>; report: <code>reports/lane5-pq-masternode-keys.md</code>.
 <ul>
 <li><strong>Works by the lane's own tests:</strong> the three keys and the predefined withdrawal address, the attacker cases (somebody with only the collateral key cannot replace the masternode, spend elsewhere, or change its keys), <code>mnauth</code> with both operator keys, votes by the lattice voting key, dormancy next to a develop binary, and a 19-node devnet that activated while running, where all 16 masternodes registered and ChainLocks stayed at 0.28 s.</li>
 <li><strong>Missing before a public testnet (the lane's own list):</strong> wallet storage and derivation of the owner and voting seeds (they are hex arguments today); a P2P fetch of lattice keys, without which a node started from a snapshot cannot check <code>mnauth</code> or votes of earlier registrations; uniqueness of the operator lattice key (lane 3 needs one key per seat); shared masternodes beyond their operator key; the BLS24-509 key in the same transaction (specified, not built); activation parameters.</li>
 <li><strong>Sizes:</strong> the usual registration (three keys and a withdrawal address) is 16,590 bytes; the whole network registering once is about 50 MB of chain. A funding vote grows from 150 to 2,507 bytes: 120,000 votes are 301 MB against 18 MB, in memory and on disk. That is the cost to decide about.</li>
 <li><strong>At the deadline</strong> masternodes without keys are banned, not removed, and come back by registering.</li>
+</ul>
+</li>
+<li><strong>First independent review, second half (5 December): safe for a Core-only devnet, not testnet.</strong> The lattice constructions hold (all 480 NIST test cases, no signature verifying for another purpose, role, network or masternode, four fuzz targets clean). The key life cycle does not yet. Fix round 1 is running with both halves' findings.
+<ul>
+<li><strong>Blocker: the old owner key alone can capture the collateral.</strong> The first registration is signed only by the ECDSA owner key, and it may set the withdrawal address to anything. From the next block every spend of the collateral must pay that address, and the collateral's holder can no longer replace the registration. Today the owner key never controls the coins. This needs no break of any cryptography: malware on the wallet that holds the owner key, or a service that holds owners' keys, is enough. Reproduced.
+<ul>
+<li><strong>Fix being built (a change to the decided design, for Pasta to confirm):</strong> the first time a collateral gets a withdrawal address, the collateral's own key must sign for it once, naming the lattice owner key that controls the address from then on. A hardware wallet can produce that signature today, in the form an external-collateral registration already uses. Later changes need only the lattice owner key.</li>
+</ul>
+</li>
+<li><strong>Major: whoever holds the operator's BLS key can hold off the owner's registration,</strong> round after round, by keeping another provider transaction of that masternode pending. After a break of BLS that is anyone.</li>
+<li><strong>Major: an honest masternode can be banned without a word in its log</strong> when the owner registers an operator lattice key the node was never given: one DKG takes its penalty from 0 to 100.</li>
+<li><strong>Major: a peer can make a node verify BLS signatures for free,</strong> by repeating an <code>mnauth</code> without the lattice signature.</li>
+<li><strong>After a BLS break, with all three keys and an address registered,</strong> the coins are safe, but a forger can still keep a masternode banned by sending conflicting DKG messages in its name. That ends only when DKG messages move off BLS12-381 (v25.1).</li>
+</ul>
+</li>
+<li><strong>First independent review, consensus half (5 December): safe for a Core-only devnet, not testnet.</strong> Dormant, it found no consensus difference from develop: 40 crafted payloads judged alike by develop and by the branch with the deployment absent and scheduled, and develop's functional suite passes in both states. A mainnet release can carry the code with the deployment absent. Active, it found:
+<ul>
+<li><strong>Blocker: setting a withdrawal address can undo an InstantSend-locked payment.</strong> A payment from a 1,000 or 4,000 DASH coin is locked; a later block registers the coin as a collateral or sets an address on it and leaves the payment out; that block conflicts with no lock, so every node accepts it, drops the payment and its lock, and a second spend confirms. It takes the payer and one miner. Reproduced three ways. This is the tenth time in this project that a new rule and InstantSend have met this way. Fix being built: such a transaction conflicts with a known lock exactly as a spend of a locked input does.</li>
+<li><strong>Major: the deadline can stop InstantSend.</strong> Masternodes banned at the deadline stop signing in quorums that already exist. With about a quarter of masternodes unregistered, mainnet's InstantSend quorums would fail for up to 12 hours. Fix being built: two heights, the first ending selection into new quorums, the ban a full quorum lifetime later.</li>
+<li><strong>Major: a node started from a snapshot would misjudge superblocks,</strong> because it lacks the lattice keys of earlier registrations and drops triggers signed with them. The keys must travel with the snapshot or be fetched before the node judges a superblock.</li>
+<li><strong>An address protects only if it is mined before the collateral key can be forged.</strong> Set afterwards it loses the race: the transaction waits about ten minutes for a miner, and the forger makes a locked spend elsewhere in that time.</li>
+<li><strong>Smaller:</strong> seeds on the command line end up in shell and console history; the vendored ML-DSA code makes CI's fuzz job abort until a sanitizer suppression is added (lane 3 carries the same code).</li>
 </ul>
 </li>
 <li><strong>Keys (decided):</strong> owner ML-DSA-87, voting ML-DSA-44, operator ML-DSA-65 next to the BLS key.</li>

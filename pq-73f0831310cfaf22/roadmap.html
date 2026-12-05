@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 34, Saturday 5 December 2026, about 15:26 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 35, Saturday 5 December 2026, about 15:56 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -904,6 +904,20 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li>No release notes.</li>
 </ul>
 </li>
+<li><strong>Review round 1, second half (ML-DSA-44, script, wallet, fees, RPC; 5 December): safe for testnet for its area, and a mainnet release may carry the code dormant.</strong> The first half (transaction format, consensus, storage, P2P) is still running.
+<ul>
+<li><strong>The ML-DSA code is sound.</strong> The vendored library is byte for byte the upstream release and links next to lane 3's copy. 176,341 verifications, valid and deliberately damaged, gave the same verdicts as an independent implementation. rust-dashcore at Platform's pinned version was built and reads both example transactions correctly.</li>
+<li><strong>Major, a claim in the design note is wrong: an <code>mldsa</code> address is only as strong as the weaker of its two schemes.</strong> The output can be spent with ML-DSA-44 or with SLH-DSA. If ML-DSA-44 is broken, a forger spends every such coin through the ML-DSA branch, whatever the owner's wallet prefers. Lane 4's ECDSA-or-SHRINCS address is safe only because lane 4 builds a consensus rule that retires ECDSA; nothing retires ML-DSA-44.
+<ul>
+<li><strong>My answer:</strong> the claim is removed now. A rule that retires a key type is being specified as a generalisation of lane 4's ECDSA retirement, and built only if it really is that generalisation, because what happens to InstantSend locks at such a boundary is the hardest part of lane 4 and is still open there.</li>
+<li><strong>For decision 42:</strong> ML-DSA-44 goes into the first activation only with a built way to retire it. It is separable; leaving it out is a parameter.</li>
+</ul>
+</li>
+<li><strong>One block could make a node do about three times the signature checks develop allows</strong> (about 120,000 against 40,000), because checks inside the new scripts can be repeated cheaply and are not counted against the block's limit. Measured: 2.7 seconds of one core for the worst block, no slower than develop's own worst block, and Bitcoin accepts the same figure. <strong>My answer (decision 43):</strong> keep develop's ceiling by counting these checks against the existing block limit. No honest full block of any payment type comes near it.</li>
+<li><strong>Smaller, all being fixed:</strong> signing a transaction again from the form the node gives out by default silently makes a second, conflicting transaction (and uses up a one-time key state for SHRINCS), so that will be refused with a message; the key derivation for the new address type is not written down fully; the signing randomness should be 32 bytes.</li>
+<li><strong>The reviewer's recommendations on your open questions:</strong> keep the 4 MB witness cap and the quarter discount; masternodes keep all witnesses; transactions over RPC stay without witnesses by default, with a matching option for ZMQ. These agree with what was built.</li>
+</ul>
+</li>
 <li><strong>Passed to lane 4:</strong> two places where CI's sanitizer job would stop in lane 4's code (neither is undefined behaviour).</li>
 </ul>
 <h3>5.9 Bech32m addresses (lane 8, v25.1, started 5 December)</h3>
@@ -1645,7 +1659,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>42</td>
 <td>Lane 7: ML-DSA-44 in the first activation, as its own address type with an SLH-DSA fallback inside the same output</td>
 <td>Fri 18 Dec</td>
-<td>Wait for the review. It is built and separable: QuantumExplorer wants a lattice scheme and you want both ready, and the output survives the fall of either scheme without moving coins</td>
+<td><strong>Only with a built way to retire it by consensus</strong> (the reviewer's recommendation, and mine). Without one, a break of ML-DSA-44 lets a forger spend every such coin and the fallback inside the output does not help. The code is sound and separable: QuantumExplorer wants a lattice scheme and you want both ready</td>
+</tr>
+<tr>
+<td>43</td>
+<td>Lane 7: signature checks inside the new scripts count against the block's existing limit, so a block's worst case stays develop's</td>
+<td>Fri 18 Dec</td>
+<td><strong>Yes, being built.</strong> The alternative is to accept about three times develop's ceiling, as Bitcoin does. The number is a parameter</td>
 </tr>
 </tbody>
 </table></div>

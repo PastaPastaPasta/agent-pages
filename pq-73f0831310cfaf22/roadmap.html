@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 11, Saturday 5 December 2026, about 04:25 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 12, Saturday 5 December 2026, about 05:20 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -544,12 +544,17 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.4 Funds (lane 4, v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 6 is done and pushed (head <code>6db3ca9a44a</code>, 78 commits, 5 December). Round 6 had said safe for testnet in both parts; the round-7 reviews of the new head started on 5 December. Until they report, the points below are the lane's own claims.
+<li><strong>State:</strong> fix round 6 is done and pushed (head <code>6db3ca9a44a</code>, 78 commits, 5 December). <strong>Round 7: both halves say safe for testnet.</strong> The consensus half found one major problem that only exists after ECDSA is retired; it and the wallet half's five small findings are in fix round 7.
 <ul>
 <li><strong>The dormant-path fault is fixed by going back to develop's code.</strong> While ECDSA is not retired, mempool acceptance is line for line develop's again, and the lane now holds itself to that rule for every path a node runs while the deployment is inactive. Develop and the branch give the same transcript for the five ways of sending the affected transaction.</li>
 <li><strong>The two major findings in stateful signing are answered.</strong> Every node now checks a refused post-quantum spend itself, so the owner's node does nothing a stranger's node does not. A key made after stateful signing was allowed signs without a state until the wallet has looked through the chain for it.</li>
 <li><strong>The key derivation now has a version</strong>, so the wallet format can change later without stranding coins.</li>
-<li><strong>New in this round and not yet reviewed:</strong> with ECDSA retired a lock waits at most 24 blocks for its transaction, counted from when each node first saw it. That is a rule that depends on when a node learned of a lock, the kind that has failed ten times in this project, so it is the first item of the review.</li>
+<li><strong>Round 7, wallet half, confirmed:</strong> no way for a stateful key to sign twice with one state, and no way for a peer to tell which node holds an address. A public testnet may let users create post-quantum addresses and turn on stateful signing.</li>
+<li><strong>Round 7, wallet half, to fix:</strong> importing another seed's descriptors leaves the wallet unable to sign its own post-quantum coins without saying so; coins the build cannot sign are still picked for payments; a payment mined in the last block before the retirement can be left in limbo by a one-block reorganisation; one memory bound in the node can be defeated by a peer.</li>
+<li><strong>A gate for Platform found by the review:</strong> <code>masternodelist json</code> no longer has a <code>payee</code> field for a masternode paid only at a post-quantum address, and the Rust client Platform uses fails on the whole response without it. The lane is putting the field back. Masternode payouts to post-quantum addresses stay off until Platform can read them.</li>
+<li><strong>The dormant path, confirmed by the review:</strong> with the deployment not scheduled, defined, started or locked in, the branch behaves like develop on everything the reviewer tried.</li>
+<li><strong>The major problem (reproduced):</strong> with ECDSA retired, a lock now waits at most 24 blocks for its transaction, counted from when each node first saw it, and is then refused until a restart. Two honest nodes that saw the lock at different heights end up disagreeing, and one accepts a block with a conflicting spend that the other refuses, until a ChainLock settles it. A payer cannot aim this, which is why it is not a blocker. It is the eleventh time in this project that an InstantSend rule depended on something of a node's own. <strong>It must be fixed before a mainnet release carries this code, even inactive</strong>, because the retirement rule ships in that release.</li>
+<li><strong>A testnet may still</strong> schedule and activate the output type, and fire the tripwire or the lockdown as an experiment.</li>
 <li><strong>A correction by the lane:</strong> one devnet step in rounds 5 and 6 claimed more than it showed (14 of 19 nodes had not taken the replayed lock message). The step is fixed and the run repeated.</li>
 </ul>
 </li>

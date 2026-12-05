@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 44, Saturday 5 December 2026, about 18:04 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 45, Saturday 5 December 2026, about 18:14 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>), the state of all nine lanes, and the order of work Pasta set on 5 December (next section).</li>
@@ -61,9 +61,9 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tr>
 <tr>
 <td>2</td>
-<td>P-384 threshold VRF</td>
-<td>parked</td>
-<td>left out of the combined branch</td>
+<td>Quorum shapes on BLS24-509</td>
+<td>answered 5 Dec</td>
+<td><strong>ChainLocks move to a new, separate 100-member type with a threshold of 67</strong>, with its own type number (not Platform's Evo-only type), drawn from all masternodes, with about today's ChainLock cadence (Pasta, 5 December). <strong>The EHF role also gets a smaller shape</strong> if 400 members is not workable for BLS24-509 DKGs, which the round-9 review says it is not; Pasta's lean is 100 members with a threshold of 85. Lane 1 is specifying both, and will put 100/85 next to 200/170 with measured numbers, because 16 absent members stop a 100/85 quorum. Still open: whether ChainLocks move to the new type at the BLS24-509 switch (my recommendation: one hard fork, one change for Platform and light clients) or earlier on BLS12-381</td>
 </tr>
 <tr>
 <td>3</td>
@@ -531,6 +531,15 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
 <ul>
+<li><strong>Quorum shapes decided (5 December, decision 2): ChainLocks get their own new 100-member, 67% quorum type; the EHF role gets a smaller shape too.</strong>
+<ul>
+<li><strong>Why 67% and not today's 60%:</strong> the worst ChainLock failure is two conflicting locks at one height, when two blocks split the honest members and some members sign both. At 240 of 400 that takes 80 colluding members, a fifth of the quorum; at 67 of 100 it takes 34, a third. The smaller quorum is safer against that case because of the threshold.</li>
+<li><strong>What it costs:</strong> less margin for absent members, so the DKG's minimum size and its bad-vote threshold have to be chosen for this type and not copied from Platform's; stalling every ChainLock takes far fewer nodes (34 per active quorum); and this type covers fewer masternodes with proof-of-service checks.</li>
+<li><strong>What it makes possible:</strong> a lattice certificate for 67 of 100 is about 222 kB where 240 of 400 would be about 794 kB, so the fallback in lane 3 and the BLS ChainLock role can have the same size.</li>
+<li><strong>To do:</strong> lane 1 writes the types into its DIP with the reasons for each parameter, drafts the additions to DIP-6 and DIP-8, builds them and measures a 100-member DKG with misbehaving members. Lane 3 either aligns its 100/75 certificate shape or argues for it. Platform and light clients need the new type numbers before activation (section 6).</li>
+<li>The security figures above were computed in a side discussion and are being recomputed by the lane before any DIP is published.</li>
+</ul>
+</li>
 <li><strong>Round 9, consensus half (5 December): safe for a Core-only devnet, not a testnet. This is lower than round 8's verdict,</strong> because of what fix round 8 added. Nothing in it must be fixed before the devnet build, and a mainnet release may still carry the code dormant.
 <ul>
 <li><strong>What fix round 8 did:</strong> to stop a restart from changing the order in which members lock waiting transactions again, a node now marks a transaction &quot;contested&quot; when it sees a second spend of the same coin, relays that second spend once, and members sign last for contested transactions.</li>

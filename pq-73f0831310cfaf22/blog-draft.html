@@ -57,6 +57,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <p>Long-lived public keys sitting out in the open for years are the most exposed, so we are addressing them first. Keys used for only a few days and then discarded are a much harder target. Dash's quorum keys fall into that second group: none stays in use for more than about four days.</p>
 <p>That follows the same reasoning as Google Chrome's guidance for web certificates, where long-lived intermediate certificates may not use the P-256 curve while short-lived site certificates still may.</p>
 <h2>What you can do today</h2>
+<p>Dash already provides every tool needed for a user's funds to be quantum safe.</p>
 <p>An ordinary Dash address hides its public key behind a hash until you spend from it. Coins at an address that has never been spent from are already protected.</p>
 <p>Today's advice is simple: do not reuse addresses, and move coins off any address you have spent from before to a fresh one. Dash wallets already hand out a new receiving address each time and send change to a fresh one.</p>
 <h2>The upgrade plan</h2>
@@ -83,7 +84,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h3>Dash Platform</h3>
 <p>Platform follows its own release cycle, coordinated with Core's quorum change. Its validator sets come from the same quorums and move to the larger curve too, while Platform identities gain ML-DSA keys. A PQAI design for Platform's shielded pool is in planning; we are following the research closely, particularly the work of the Zcash developers.</p>
 <h2>Timeline</h2>
-<p>These dates are targets that depend on review and testnet testing, and we will say so if one moves.</p>
+<p>These dates are targets that depend on review and testnet testing.</p>
 <div class="tw"><table>
 <thead>
 <tr>

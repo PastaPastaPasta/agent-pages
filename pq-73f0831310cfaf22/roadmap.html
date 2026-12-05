@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 33, Saturday 5 December 2026, about 14:44 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 34, Saturday 5 December 2026, about 15:26 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -838,6 +838,73 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>Also in this lane:</strong> signature data above 520 bytes, which is what ML-DSA-44 needs, and then ML-DSA-44 as a key type (QuantumExplorer wants lattice, Pasta wants both ready).</li>
 <li><strong>Open numbers, as parameters until decided:</strong> the discount (a quarter, as in Bitcoin) and the cap on witness bytes per block (4 MB as a placeholder). The 3 MiB P2P message limit has to rise in the same activation.</li>
 <li><strong>Dates:</strong> design section Monday 7 December, reviewable Friday 11 December. Lane 4 estimated 10 to 14 days for its smaller shape and 20 to 30 for Bitcoin's.</li>
+<li><strong>State:</strong> built end to end and pushed on the fork branch <code>feat/pq-witness</code>, head <code>31f8ff2ff12</code> (nine commits on lane 4's head, 5 December, six days ahead of its date), with ML-DSA-44 added as a second stage. Two first independent reviews are running. DIP: <code>dips/dip-witness.md</code>. Nothing is active anywhere: the witness is part of lane 4's deployment and has no switch of its own.</li>
+<li><strong>The shape that was built</strong> (decision 26): the signature data moves to a witness carried in Bitcoin's wire format, and each such input carries a 34-byte hash of its witness, so the transaction id still covers the signatures. There is no second transaction id and no commitment in the coinbase. InstantSend, ChainLocks and lane 4's lock rules work unchanged, and lane 4's tests pass with the data moved.</li>
+<li><strong>What it buys:</strong></li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Payment, one input and one ordinary output</th>
+<th>Total bytes</th>
+<th>Bytes that count toward the fee</th>
+<th>Fee at 100 duffs per byte (DASH)</th>
+<th>Payments per 2 MB-equivalent block</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P2PKH today</td>
+<td>191</td>
+<td>191</td>
+<td>0.000191</td>
+<td>8,888</td>
+</tr>
+<tr>
+<td>SHRINCS, first use (stateful)</td>
+<td>728</td>
+<td>272</td>
+<td>0.000272</td>
+<td>6,552</td>
+</tr>
+<tr>
+<td>ML-DSA-44 (new)</td>
+<td>3,900</td>
+<td>1,065</td>
+<td>0.001065</td>
+<td>1,057</td>
+</tr>
+<tr>
+<td>SHRINCS, stateless (the wallet's default)</td>
+<td>5,957</td>
+<td>1,579</td>
+<td>0.001579</td>
+<td>685</td>
+</tr>
+<tr>
+<td>SLH-DSA</td>
+<td>8,020</td>
+<td>2,095</td>
+<td>0.002095</td>
+<td>506</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>Without the witness a block carried 335 stateless SHRINCS payments or 249 SLH-DSA ones.</li>
+<li>Witness bytes count a quarter, as in Bitcoin. A block may carry 4 MB of them, so the largest block is about 5 MB.</li>
+<li>Worst-case growth is 2.9 GB a day, of which 2.3 GB is witnesses that a node which is not a masternode may delete once they are old.</li>
+<li><strong>What works, by the lane's own tests:</strong> the whole unit and functional suites; two comparisons against develop showing no difference while nothing is scheduled, except the protocol version; a 19-node devnet that crossed the activation while running, with every address type funded, spent, relayed and InstantSend-locked, a node offline across the activation, a fresh node synced from genesis, and a node that deleted old witnesses and kept agreeing. Under CI's sanitizers the lane's own code is clean.</li>
+<li><strong>What blocks deployment, by the lane's own account:</strong>
+<ul>
+<li><strong>A new node still downloads and checks every witness</strong> from the activation on. Witnesses can be deleted after validation, not skipped; skipping below a checkpoint is not built.</li>
+<li><strong>No independent review yet</strong> (running now), and the first commit is large.</li>
+<li><strong>The GUI is not built or tested</strong> with this branch.</li>
+<li><strong>Other software:</strong> everyone who makes post-quantum spends needs new code. dashcore-lib misreads the new transaction form without an error, which is why the node gives transactions without witnesses over RPC by default.</li>
+<li>No release notes.</li>
+</ul>
+</li>
+<li><strong>Passed to lane 4:</strong> two places where CI's sanitizer job would stop in lane 4's code (neither is undefined behaviour).</li>
 </ul>
 <h3>5.9 Bech32m addresses (lane 8, v25.1, started 5 December)</h3>
 <ul>
@@ -1482,13 +1549,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>26</td>
 <td>The witness section's shape (section 5.8)</td>
 <td>Fri 11 Dec</td>
-<td>The hash of the signature data stays in the transaction, carried in Bitcoin's wire format; wait for lane 7's comparison</td>
+<td>The hash of the signature data stays in the transaction, carried in Bitcoin's wire format; wait for lane 7's comparison. <strong>Built this way</strong> (section 5.8); the review is asked to judge it against Bitcoin's form</td>
 </tr>
 <tr>
 <td>27</td>
 <td>The discount for witness bytes and the cap on witness bytes per block</td>
 <td>Fri 18 Dec</td>
-<td>A quarter and 4 MB as placeholders; both are parameters</td>
+<td>A quarter and 4 MB as placeholders; both are parameters. Built with these numbers: the largest block is about 5 MB</td>
 </tr>
 <tr>
 <td>28</td>
@@ -1555,6 +1622,30 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Lane 8: the one-time conversion of wallets written by lane 4's experimental builds</td>
 <td>Fri 11 Dec</td>
 <td><strong>Removed from the branch, on the reviewer's advice.</strong> No public network can have such a wallet, and on mainnet the code would do nothing except add a way for a full disk to abort a node at wallet load. It stays in the branch history if a devnet ever needs it</td>
+</tr>
+<tr>
+<td>39</td>
+<td>Lane 7: may masternodes delete old witnesses</td>
+<td>Fri 18 Dec</td>
+<td>No, as built. Somebody has to keep them for new nodes, and masternodes are the nodes the network already pays to serve data</td>
+</tr>
+<tr>
+<td>40</td>
+<td>Lane 7: transactions over RPC, REST and ZMQ without witnesses by default</td>
+<td>Fri 18 Dec</td>
+<td>Yes, as built, until dashcore-lib and the services built on it read the new form; an option gives the full form</td>
+</tr>
+<tr>
+<td>41</td>
+<td>Lane 7: should a node that has not upgraded be able to follow the chain after activation</td>
+<td>Fri 18 Dec</td>
+<td>No, as built and as under lane 4. The alternative costs one byte less per input and lets old nodes follow a chain whose new rules they do not check</td>
+</tr>
+<tr>
+<td>42</td>
+<td>Lane 7: ML-DSA-44 in the first activation, as its own address type with an SLH-DSA fallback inside the same output</td>
+<td>Fri 18 Dec</td>
+<td>Wait for the review. It is built and separable: QuantumExplorer wants a lattice scheme and you want both ready, and the output survives the fall of either scheme without moving coins</td>
 </tr>
 </tbody>
 </table></div>

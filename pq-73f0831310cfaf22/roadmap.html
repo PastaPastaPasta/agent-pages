@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 39, Saturday 5 December 2026, about 16:11 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 40, Saturday 5 December 2026, about 16:24 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>), the state of all nine lanes, and the order of work Pasta set on 5 December (next section).</li>
@@ -57,7 +57,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>1</td>
 <td>Quorums on BLS24-509</td>
 <td>safe for testnet, both halves (round 8)</td>
-<td>fix round 8</td>
+<td>fix round 8 code pushed (<code>9b6ab85aaa6</code>); round-9 reviews running</td>
 </tr>
 <tr>
 <td>2</td>
@@ -75,19 +75,19 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>4</td>
 <td>Post-quantum outputs, tripwire, ECDSA retirement</td>
 <td>safe for testnet; one blocker for mainnet (round 8)</td>
-<td>fix round 8</td>
+<td>fix round 8 pushed (<code>68b0f5b2286</code>) with the fix for that blocker; reviews start when its report is in</td>
 </tr>
 <tr>
 <td>5</td>
 <td>Masternode keys and withdrawal address</td>
-<td>devnet only (round 2); the fixes are built, not yet pushed</td>
-<td>fix round 2</td>
+<td>devnet only (round 2)</td>
+<td>fix round 2 pushed (<code>5cabbd63bd4</code>); round-3 reviews running</td>
 </tr>
 <tr>
 <td>6</td>
 <td>Small hardening for v25.0</td>
 <td>devnet only (round 1)</td>
-<td>fix round 1 pushed, second review owed</td>
+<td>fix round 1 finished (<code>1270265f84b</code>); round-2 review running</td>
 </tr>
 <tr>
 <td>7</td>
@@ -116,7 +116,9 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tbody>
 </table></div>
 <ul>
-<li><strong>Every lane is good enough for a devnet.</strong> One caution for the first cut: lane 5's pushed head can split the chain if an owner removes a withdrawal address. The fix is built and is merged as soon as the lane pushes it; until then that one operation must not be run on the devnet.</li>
+<li><strong>Every lane is good enough for a devnet.</strong> Lane 5's chain split (removing a withdrawal address) is fixed in the head now being merged: the operation no longer exists.</li>
+<li><strong>What the devnet is for, in Pasta's words (5 December): &quot;as discussed w/ sam, lattice on chain, and bigbls&quot;.</strong> The combined branch's devnet defaults and its operator notes lead with those: ML-DSA masternode keys on chain (lane 5), BLS24-509 quorums (lane 1), and certificates with ML-DSA-65 (lane 3). XMSS and SLH-DSA are not removed from lane 3, but a devnet no longer uses XMSS unless asked to.</li>
+<li><strong>The pull request will be a draft on dashpay/dash</strong> from the fork branch (Pasta, 5 December), opened when the first cut builds. Current develop is merged in before that so CI can run.</li>
 <li><strong>Nothing has been reviewed in combination.</strong> Each verdict above is for a lane alone. The combined branch gets its own reviews once its first cut exists.</li>
 <li><strong>Dates:</strong> all dates are Mondays to Fridays in UTC. 15 March 2027 is a Monday.</li>
 </ul>
@@ -430,6 +432,16 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h2>5. Workstreams</h2>
 <h3>5.1 Masternode keys and the collateral lock (lane 5, v25.0)</h3>
 <ul>
+<li><strong>Fix round 2 is pushed (5 December, head <code>5cabbd63bd4</code>, 61 commits), and two round-3 reviews of it are running.</strong>
+<ul>
+<li><strong>The blocker is closed by removing the operation:</strong> a withdrawal address can be set, replaced or spent to, never removed.</li>
+<li><strong>The consent now names the address,</strong> so a hardware device shows what is being agreed to. It names no owner key and never expires; the review is checking whether an old consent can be replayed.</li>
+<li><strong>A defect no review had found, found by the lane's own test about once in fifty runs and fixed:</strong> a collateral spent to its withdrawal address could be locked by InstantSend just after its block, and a node one block behind then read that lock the wrong way. It is the same class as most of this project's findings, so the reviewers are asked to look for its siblings.</li>
+<li><strong>Seed files</strong> are confined to one directory for RPC callers.</li>
+<li><strong>At the pushed head:</strong> the unit suite and the lane's 16 functional tests pass (one is skipped because this base has no snapshot loading); develop's suite in the three inactive states, the devnet and the sanitizer runs were last complete three commits earlier and are being rerun.</li>
+<li><strong>The lane's four choices for you</strong> (decisions 45 to 48 in section 8).</li>
+</ul>
+</li>
 <li><strong>State:</strong> fix round 1 is done and pushed on the fork branch <code>feat/pq-masternode-keys</code>, head <code>cff1dc64908</code> (41 commits, 5 December). Both blockers and every major finding of the first review are fixed by the lane's account, and two second-round reviews of that head are running.
 <ul>
 <li><strong>Fix round 1, what changed:</strong>
@@ -1208,10 +1220,9 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>Devnet cautions for the first cut:</strong>
 <ul>
 <li>activate the output deployment by height or miner signalling, not by masternode signal, until lane 7's fix for decision 44 is merged;</li>
-<li>do not remove a withdrawal address until lane 5's fix is merged.</li>
 </ul>
 </li>
-<li><strong>The pull request itself is not opened by the lane.</strong> Where it is opened is your decision (question put to you on 5 December). The lane writes its description.</li>
+<li><strong>The pull request is a draft on dashpay/dash</strong> (your answer of 5 December). I open it when the lane reports the first cut; the lane writes its description. It is public, so the description says only what the branch contains, that nothing is scheduled on any public network, how it was tested and what is missing.</li>
 <li><strong>Reviews:</strong> the combination has never been reviewed. Once the first cut exists it gets its own independent reviews, aimed at the places where two lanes meet.</li>
 </ul>
 <h3>5.11 Work the release needs that has no lane yet</h3>
@@ -1690,8 +1701,8 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>21</td>
 <td>XMSS and SLH-DSA in lane 3: remove from the branch, or keep compiled and unreachable on mainnet</td>
-<td>Fri 18 Dec</td>
-<td>Remove. Four reviewers in rounds 6, 7 and 8 now say to remove them before the combined branch is cut: nothing from a peer or a block reaches them on mainnet. The lane keeps the removal ready as a separate branch, one command to take</td>
+<td>answered 5 Dec</td>
+<td><strong>Not removed</strong> (Pasta: &quot;no; for devnet testing; I want it as discussed w/ sam, lattice on chain, and bigbls&quot;). The devnet runs ML-DSA-65 for certificates; XMSS stays in the code and is no longer a devnet default. Four reviewers recommended removal; the removal stays one ready commit if this is revisited before a release branch</td>
 </tr>
 <tr>
 <td>22</td>
@@ -1830,6 +1841,30 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Lanes 4 and 7: the new rules must be judged correctly whether the deployment activates by miner signalling or by masternode signal (EHF)</td>
 <td>Fri 11 Dec</td>
 <td><strong>Yes, being built in lane 7.</strong> Today the code assumes the answer is known when a block arrives, which holds only for miner signalling. The plan uses EHF. Until it is fixed, the deployment must not be scheduled with EHF</td>
+</tr>
+<tr>
+<td>45</td>
+<td>Lane 5: the collateral key's consent names the address and nothing else, and never expires</td>
+<td>Fri 11 Dec</td>
+<td>Wait for the round-3 review, which is testing whether an old consent can be replayed after the address was changed</td>
+</tr>
+<tr>
+<td>46</td>
+<td>Lane 5: seed files stay available over RPC, confined to one directory (the alternative: removed from RPC)</td>
+<td>Fri 11 Dec</td>
+<td>Keep confined, if the round-3 review finds the confinement holds</td>
+</tr>
+<tr>
+<td>47</td>
+<td>Lane 5: each masternode gets its own height from which peers require its operator lattice key, spread out so that not all change at once</td>
+<td>Fri 11 Dec</td>
+<td>Keep, pending the review's check that the height is a function of the chain alone</td>
+</tr>
+<tr>
+<td>48</td>
+<td>Lane 5: the share of masternodes that must have registered before quorum selection requires lattice keys (the lane computes 0.88 for the 60-member type; the reviewer's text said about 0.75)</td>
+<td>Fri 11 Dec</td>
+<td>Wait: the round-3 reviewer is recomputing it for every quorum type</td>
 </tr>
 </tbody>
 </table></div>

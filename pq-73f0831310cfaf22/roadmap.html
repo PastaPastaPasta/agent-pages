@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 19, Saturday 5 December 2026, about 09:55 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 20, Saturday 5 December 2026, about 10:00 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -553,8 +553,25 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.3 Lattice fallback for quorum signing (lane 3, dormant in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 5 is done and pushed (head <code>ac6746cd3bb</code>, 94 commits, 5 December). Round 5 had said safe for testnet for the signer part and devnet only for the consensus part, with nothing found in consensus. <strong>Round 6, signer half: safe for testnet</strong>, three small findings. <strong>Round 6, consensus half: devnet only</strong>, for reasons outside the lane's code plus one small finding; nothing in consensus changed since round 5, and the inactive branch matched develop across develop's whole test suite (2,088 runs). Both halves are in fix round 6.
+<li><strong>State:</strong> fix round 6 is done and pushed (head <code>95f6be2173f</code>, 101 commits, 5 December), and two round-7 reviews of that head are running. Round 6 had said safe for testnet for the signer half and devnet only for the consensus half, the latter for reasons outside the lane's code plus one small finding; nothing in consensus changed since round 5, and the inactive branch matched develop across develop's whole test suite (2,088 runs).
 <ul>
+<li><strong>Fix round 6, what changed:</strong>
+<ul>
+<li><strong>The exit command names the key that leaves,</strong> and a rotation to a key the node does not hold names the masternode too. The round-6 reproduction is now refused.</li>
+<li><strong>A node refuses to start</strong> with certificates enforced fewer than eight blocks after a version-bit activation.</li>
+<li><strong>A member that had to wait after a clock change now attests the block that arrived during the wait,</strong> once the wait ends. This was the piece the round-6 reviewer wanted before a testnet enforces certificates. It is new code on the signing path and is the first item of the round-7 review.</li>
+<li><strong>The relay table a peer could keep full is gone</strong>; the mark it held is now part of the request's own record.</li>
+<li><strong>Every clock stepping forward at once</strong> (a time-service fault) still costs about one cycle of certificates. The lane argues that any mitigation would weaken the signer's one safety rule, and its validator agreed; the cost is documented.</li>
+<li><strong>No payload, message, stored form or consensus rule changed.</strong></li>
+</ul>
+</li>
+<li><strong>Two problems the lane found itself and has not fixed; it is fixing them now:</strong>
+<ul>
+<li><strong>The fallback still leans on a spork in one place.</strong> With the ChainLocks spork not set to &quot;sign&quot;, a block that was not yet safe to lock when it arrived is never attested. The fallback is meant for the day BLS is broken, when that spork may be off and its ECDSA key forgeable, so I have told the lane to make attesting and enforcing independent of every spork.</li>
+<li><strong>A node whose chain is rolled back below the activation</strong> treats a certificate lock it holds as a BLS lock. Reachable only by an operator's command as far as the lane can tell; the review is checking that.</li>
+</ul>
+</li>
+<li><strong>The state below is round 6's, kept for the record.</strong></li>
 <li><strong>Mainnet and testnet parameters now name ML-DSA-65 alone.</strong> XMSS and SLH-DSA remain compiled and are the default only on devnets and regtest. Whether to remove them is a decision for Pasta (section 8).</li>
 <li><strong><code>pqcl authorize</code> now has to be told which action it approves</strong>, and refuses a mismatch before it signs.</li>
 <li><strong>The signer's clock rule was redesigned</strong> so that whoever sets a member's clock can no longer silence it for good. The lane names one new case in which a restarted signer keeps its protection on the word of its peers; that case is the first item of the review, because the signer's one safety rule is never to sign two blocks at one height.</li>

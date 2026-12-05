@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 28, Saturday 5 December 2026, about 12:53 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 29, Saturday 5 December 2026, about 13:00 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -609,6 +609,14 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>Not covered:</strong> thread-sanitizer runs (the machine was too loaded), real hypervisors and time services, XMSS.</li>
 </ul>
 </li>
+<li><strong>Round 7, consensus half (5 December): devnet only, for the spork problem below.</strong> Nothing in consensus changed; the inactive branch again matched develop across develop's whole suite; a mainnet release may carry it dormant once the protocol number is reserved.
+<ul>
+<li><strong>Major, reproduced: the spork dependence named below.</strong> With the ChainLocks spork off, a block that was not yet safe to lock when it arrived is certified only when the next block comes. The spork is signed by an ECDSA key, so on the day this fallback is needed a forger could switch that retry off on every node. The fix is one condition, and the lane was already told to remove every spork from this path.</li>
+<li><strong>The exit and rotation command now holds:</strong> 25 of 25 attempts to make it sign something the holder did not state were refused.</li>
+<li><strong>The seat rule's open question is answered:</strong> when a seat's key names its successor, the masternode's operator key follows, but only if the two were still the same key. Both lanes are writing that down.</li>
+<li><strong>Before a testnet, outside the lane:</strong> the protocol number, light clients, Platform, and the seat rule in the combined branch.</li>
+</ul>
+</li>
 <li><strong>Two problems the lane found itself and has not fixed; it is fixing them now:</strong>
 <ul>
 <li><strong>The fallback still leans on a spork in one place.</strong> With the ChainLocks spork not set to &quot;sign&quot;, a block that was not yet safe to lock when it arrived is never attested. The fallback is meant for the day BLS is broken, when that spork may be off and its ECDSA key forgeable, so I have told the lane to make attesting and enforcing independent of every spork.</li>
@@ -855,7 +863,55 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>The rule:</strong> the limit for a block is a function of the chain alone, with today's 2 MB as the floor and a hard ceiling the node is tested to. My lean is a port of Bitcoin Cash's adaptive limit, which has run on its mainnet since May 2024; the lane surveys the alternatives first.</li>
 <li><strong>What the lane must answer:</strong> what it costs a miner or a payer at the fee floor to push the limit up, where the algorithm's state is kept so that pruned and snapshot nodes know the limit, and every bound in the code that assumed 2 MB (the 3 MiB P2P message limit first).</li>
 <li><strong>Kept separable:</strong> nothing else may depend on it, so it can leave the combined branch cleanly.</li>
-<li><strong>Dates:</strong> design note first, reviewable Friday 11 December. Lowest priority for machine time.</li>
+<li><strong>State:</strong> built and pushed on the fork branch <code>feat/adaptive-block-size</code>, head <code>f0dbdaa3eb5</code> (17 commits on develop, 5 December, six days ahead of its date). Its first independent review is running. DIP: <code>dips/dip-adaptive-block-size.md</code>.</li>
+<li><strong>What was built:</strong> a port of Bitcoin Cash's adaptive limit with Dash's numbers.</li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th></th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Floor (and starting point)</td>
+<td>2 MB, today's limit</td>
+</tr>
+<tr>
+<td>Ceiling</td>
+<td>8 MB</td>
+</tr>
+<tr>
+<td>Fastest rise, with every block full</td>
+<td>0.85% a day: 2 MB to 8 MB takes 361 days</td>
+</tr>
+<tr>
+<td>Fastest fall, with blocks not full</td>
+<td>0.38% a day</td>
+</tr>
+<tr>
+<td>What a miner can do</td>
+<td>with under 20% of blocks, nothing; with half of them the limit settles at 3.5 MB</td>
+</tr>
+<tr>
+<td>What a payer needs to reach the ceiling</td>
+<td>1,029 GB of transactions, about a million DASH at 100 duffs per byte</td>
+</tr>
+<tr>
+<td>Cost per block</td>
+<td>20 bytes in the coinbase</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>What works, by the lane's own tests:</strong> on a 19-node devnet the rule was switched on while the network ran; 15 full blocks took the limit from 2 MB to 8 MB (the rates were set 250 times faster for the test); an 8 MB block reached all 19 nodes in 0.3 s and was ChainLocked 0.15 s later; a fresh node synced through all of it; every node's limit matched a separate implementation at every block.</li>
+<li><strong>What an 8 MB block costs a node:</strong> four times a 2 MB block's validation work; 1.68 TB of disk a year if every block were full, against 420 GB.</li>
+<li><strong>Inactive, it matches develop</strong> in the lane's runs of develop's test suite. The lane's own validator found one difference those tests cannot see and it is fixed.</li>
+<li><strong>A network that has scheduled the rule, before it is active, already behaves differently in two ways:</strong> nodes accept P2P messages up to 12 MB (3 MiB today), and one check on blocks moves from arrival to connection. The review is judging both.</li>
+<li><strong>What must come first, by the lane's account:</strong> a relay-fee floor (dashpay/dash#8303 or an equivalent), since a limit that follows demand is only as safe as the price of demand; and every other reader of the coinbase payload (DashSync, dashj, rust-dashcore and so Platform, explorers) must accept the new payload version. Light clients also refuse proofs for blocks larger than 2 MB allows, each with its own constant.</li>
+<li><strong>A clash to settle in the combined branch:</strong> lanes 1 and 2 use the same new coinbase payload version number.</li>
+<li><strong>Kept separable:</strong> the review's first question is whether a release can carry the code with the rule absent, or leave it out, without touching anything else.</li>
 </ul>
 <h3>5.11 Work the release needs that has no lane yet</h3>
 <p>From the call of 4 December, the five audits and the reviews. Slack was not read (this session has no access to it).</p>
@@ -1334,7 +1390,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>21</td>
 <td>XMSS and SLH-DSA in lane 3: remove from the branch, or keep compiled and unreachable on mainnet</td>
 <td>Fri 18 Dec</td>
-<td>Remove if the plan stays one key type; the lane says the payload limit can then come down too</td>
+<td>Remove. Three reviewers in rounds 6 and 7 now say to remove them before the combined branch is cut: nothing from a peer or a block reaches them on mainnet. The lane keeps the removal ready as a separate branch, one command to take</td>
 </tr>
 <tr>
 <td>22</td>

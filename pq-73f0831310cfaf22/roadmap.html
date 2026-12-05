@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 30, Saturday 5 December 2026, about 14:27 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 31, Saturday 5 December 2026, about 14:36 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -884,7 +884,31 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>The rule:</strong> the limit for a block is a function of the chain alone, with today's 2 MB as the floor and a hard ceiling the node is tested to. My lean is a port of Bitcoin Cash's adaptive limit, which has run on its mainnet since May 2024; the lane surveys the alternatives first.</li>
 <li><strong>What the lane must answer:</strong> what it costs a miner or a payer at the fee floor to push the limit up, where the algorithm's state is kept so that pruned and snapshot nodes know the limit, and every bound in the code that assumed 2 MB (the 3 MiB P2P message limit first).</li>
 <li><strong>Kept separable:</strong> nothing else may depend on it, so it can leave the combined branch cleanly.</li>
-<li><strong>State:</strong> built and pushed on the fork branch <code>feat/adaptive-block-size</code>, head <code>f0dbdaa3eb5</code> (17 commits on develop, 5 December, six days ahead of its date). Its first independent review is running. DIP: <code>dips/dip-adaptive-block-size.md</code>.</li>
+<li><strong>State:</strong> built and pushed on the fork branch <code>feat/adaptive-block-size</code>, head <code>f0dbdaa3eb5</code> (17 commits on develop, 5 December, six days ahead of its date). Its first independent review is in, and the lane is in fix round 1. DIP: <code>dips/dip-adaptive-block-size.md</code>.</li>
+<li><strong>Review round 1 (5 December): safe for a Core-only devnet, not yet a testnet, for switching it on. A mainnet release may carry the code with the deployment absent.</strong>
+<ul>
+<li><strong>The rule is right.</strong> The reviewer wrote the algorithm again from the Bitcoin Cash specification and Bitcoin Cash Node v28.0.1; it gave the same result as the lane's code over more than three million steps. The reviewer found no way for two honest nodes to disagree.</li>
+<li><strong>Switched off, it is develop.</strong> Every changed line outside the algorithm gives develop's value when the deployment cannot activate, and develop's whole test suite showed no difference between the two binaries over two runs each.</li>
+<li><strong>The numbers hold:</strong> 0.85% a day up, 0.38% a day down, 361 days from floor to ceiling, about 1,029 GB of paid-for block space to get there.</li>
+<li><strong>What stands before a testnet:</strong>
+<ul>
+<li><strong>The coinbase payload layout</strong> (decision 37). Lanes 1, 2 and 9 each add fields under payload version 5. Stacked as versions, this lane could not activate without the other two. The reviewer proposes one version 5 with a one-byte mask, one bit per deployment, and I have told the lane to build that.</li>
+<li><strong>A node that has only scheduled the deployment stores and relays a block over 2 MB before refusing it.</strong> Develop refuses it on arrival. Being fixed.</li>
+<li><strong>Platform and rust-dashcore</strong> must accept the new payload and Merkle proofs for blocks of more than 16,666 transactions.</li>
+</ul>
+</li>
+<li><strong>Smaller findings, all being fixed:</strong> the larger P2P message limit applies before a peer's handshake (about 1.4 GB of buffers across inbound peers where today's bound is about 0.36 GB); one check has no test; no fuzz target reads the new payload; the minimum prune target still assumes 2 MB.</li>
+<li><strong>Two claims in the design note were too strong.</strong>
+<ul>
+<li>&quot;A miner with under 20% of blocks cannot move the limit&quot; holds only while everyone else's blocks are nearly empty. With other blocks a third full, a miner with half the hash rate reaches 6.5 MB after six years.</li>
+<li>The cost to a payer was argued from coin age earned each day, but old coins carry years of banked age. The real bound is about ten million aged outputs prepared in advance. The reviewer thinks the conclusion still stands.</li>
+</ul>
+</li>
+<li><strong>Not measured by anyone:</strong> InstantSend when 8 MB blocks are full of ordinary payments (about 35,000 a block, about 236 locks a second). The lane's devnet filled its blocks with 789 large transactions. The lane has been asked for this measurement; it is the cost of the ceiling nobody has a number for.</li>
+<li><strong>The reviewer's strongest case against shipping it:</strong> a post-quantum hard fork is planned anyway and could set a new fixed limit chosen from measured sizes, with every operator deciding it then. Against that, this adds a consensus rule, a payload field that pools must maintain, and changes in light clients and explorers.</li>
+<li><strong>A middle option the reviewer offers:</strong> ship the same code with the ceiling at 2 MB, so nothing moves, and raise the ceiling by one parameter in a later fork. The lane is writing up both for decision 29.</li>
+</ul>
+</li>
 <li><strong>What was built:</strong> a port of Bitcoin Cash's adaptive limit with Dash's numbers.</li>
 </ul>
 <div class="tw"><table>
@@ -1502,6 +1526,12 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Lane 3: from the height at which certificates are enforced, BLS InstantSend locks are no longer read (InstantSend ends there until it has a post-quantum form)</td>
 <td>Fri 18 Dec</td>
 <td><strong>Yes, being built as its own commit.</strong> It is what section 5.3 already says the emergency trigger does, and without it a forger of BLS can hold back certificates with forged InstantSend locks. The height is a separate parameter that defaults to the enforcement height. Waiting on the round-8 reviewer's judgement before it is merged</td>
+</tr>
+<tr>
+<td>37</td>
+<td>The coinbase payload when several deployments each add fields: one version 5 with a one-byte mask (one bit per deployment), or one version per deployment in a fixed order</td>
+<td>Fri 11 Dec</td>
+<td><strong>The mask, being built in lane 9 first.</strong> With one version per deployment, a later one cannot activate without every earlier one, and removing a lane leaves a gap. It fixes bytes a public testnet will carry for good, so it must be settled before one schedules any of these deployments. Lane 1 takes the same layout in the combined branch</td>
 </tr>
 </tbody>
 </table></div>

@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 18, Saturday 5 December 2026, about 09:50 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 19, Saturday 5 December 2026, about 09:55 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -417,8 +417,21 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 6 is done and pushed (head <code>2ed2f646149</code>, 127 commits, 5 December). <strong>Round 7: both halves say safe for testnet</strong>, the curve half with conditions (the first such verdict for this lane). Fix round 7 is running with both halves' findings. Round 6 had said devnet only in both parts, for one major problem each.
+<li><strong>State:</strong> fix round 7 is done and pushed (head <code>83f4417d575</code>, 140 commits, 5 December), and two round-8 reviews of that head are running. Round 7 had said safe for testnet in both halves, the curve half with conditions.
 <ul>
+<li><strong>Fix round 7, what changed:</strong>
+<ul>
+<li><strong>DKG phases of three blocks were too short, and this was measured for the first time.</strong> On a devnet of 150 masternodes with realistic block timing, 2 of 32 DKGs of the 60-member InstantSend type failed with three-block phases, and none of 32 with six. The devnet's nodes ran at about a quarter of the reference speed, so the failure rates for real hardware come from a simulation fitted to those two failures: three blocks fail 2 to 4 DKGs in a thousand at any network size, six fail none. The 60-member type now has six-block phases.</li>
+<li><strong>The 400-member types are unchanged, with a limit stated:</strong> a phase counted in blocks can be sized to survive a doubled hash rate (34 and 44 blocks a phase) and no more than that. What would not depend on hash rate is a minimum time per phase; that is not designed yet, and I have asked the lane for a one-page design before 14 December (decision 2).</li>
+<li><strong>Re-locking after the switch is in its fifth form.</strong> The order now comes from a block eight or more below the tip, which every member has, and a member moves on only when locks arrive. With a quarter of a quorum seeing every block two minutes late, 20,000 transactions are locked again in 10% more time than with nobody late; the form before it stalled. A payer grinding transaction ids no longer starves others in the lane's tests.</li>
+<li><strong>What the re-locking still cannot do, by the lane's own rows:</strong> when a quarter of a quorum lacks a third of the transactions, one lockable transaction still waits after 24 hours; and transactions that only a quarter of the members have are locked at about a quarter of a transaction a second.</li>
+<li><strong>A member now asks peers for a transaction it holds a lock for and lacks,</strong> which closes the round-7 finding for restarts and for locks that arrived without their transaction.</li>
+<li><strong>Honest DKG failures on the devnet: none</strong> in 1,800 and 1,920 seats. That is the lane's nodes, not operators; the 80% participation figure still waits for a testnet (decision 23).</li>
+<li><strong>32-bit ARM:</strong> a whole node built and passed 1,244 unit tests under emulation. It is too slow for a masternode, and the release notes will have to say so.</li>
+</ul>
+</li>
+<li><strong>Every figure for the re-locking is from a test harness</strong>; regtest quorums have three and four members. I have asked the lane to run a 60-member quorum through it, and to check one input of the new order that is still each node's own (the height at which a transaction entered that node's mempool).</li>
+<li><strong>The state below is round 7's, kept for the record.</strong> Round 6 had said devnet only in both parts, for one major problem each.</li>
 <li><strong>False DKG complaints (the lane's answer):</strong> a complaint may name at most as many members as the quorum can lose, and the shares a dealer reveals in answer are checked in one equation instead of one by one. By the lane's model a member's DKG then costs at most 23% more with any number of lying members (240 of 400), and lying no longer lengthens a phase. Lying still costs the liar nothing.</li>
 <li><strong>Re-locking after the switch is decided (the lane's answer):</strong> no member's clock is in it any more; the order comes from the tip's hash. One limit remains: members whose mempools stay different lock more slowly.</li>
 <li><strong>New consensus rule:</strong> a registered key counts toward the switch only in proportion to the valid seats in the quorums in use, so masternodes that register but stay away from the DKGs hold the switch back.</li>

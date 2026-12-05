@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 21, Saturday 5 December 2026, about 10:20 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 22, Saturday 5 December 2026, about 11:10 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -368,6 +368,14 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>Not covered:</strong> real hardware wallets (the reviewer read firmware and documentation), and a devnet re-run.</li>
 </ul>
 </li>
+<li><strong>Second review, consensus half (5 December): devnet only, one blocker.</strong> A mainnet release may carry the code dormant: no difference from develop in any inactive state. The first review's InstantSend blocker is closed, and the two-height deadline holds, also for rotated quorums (the reviewer wrote and ran that test).
+<ul>
+<li><strong>Blocker, reproduced: removing a withdrawal address breaks InstantSend for nodes that are one block behind.</strong> Once an address is removed, quorums may lock a spend of that collateral. A node that has not yet seen the removal thinks the lock conflicts with the older block that set the address. It then either abandons that honest block and stays off the chain, or throws the lock away for good and later accepts and mines a second spend that every other node refuses. With ChainLocks working, the ordinary lag of block propagation is enough. This is the twelfth time in this project that a lock rule depended on when a node learned of something.</li>
+<li><strong>Decision taken, for Pasta to confirm (decision 35): an address can be changed but never removed.</strong> The owner never needs a removal: the coins can always go to the address, which is the owner's, and a lost address is replaced by a change. With no removal the case above cannot be constructed.</li>
+<li><strong>Smaller:</strong> an honest node that relays a valid key registration to a node one block behind is disconnected as misbehaving (reproduced); the three unreliable tests fail on races in the tests, not in the branch; between the two deadline heights a holder of 10% of masternodes can block about 13% of InstantSend quorums when only half the network has registered.</li>
+<li><strong>Not covered:</strong> the devnet, light clients, fuzzing, and a reorganisation across the first deadline height (read, not run).</li>
+</ul>
+</li>
 <li><strong>Not done in fix round 1, being built while the reviews run:</strong> one operator lattice key per masternode list (specified, nothing enforces it yet); a test of a rotated quorum through both deadline heights; three of the lane's new tests fail now and then under parallel load, and for two the cause is not found.</li>
 <li><strong>The state below is the first review's, kept for the record.</strong> Original head <code>b840cdb16ec</code> (26 commits). Brief: <code>LANE5-masternode-keys.md</code>; DIP: <code>dips/dip-pq-masternode-keys.md</code>; report: <code>reports/lane5-pq-masternode-keys.md</code>.</li>
 <li><strong>Works by the lane's own tests:</strong> the three keys and the predefined withdrawal address, the attacker cases (somebody with only the collateral key cannot replace the masternode, spend elsewhere, or change its keys), <code>mnauth</code> with both operator keys, votes by the lattice voting key, dormancy next to a develop binary, and a 19-node devnet that activated while running, where all 16 masternodes registered and ChainLocks stayed at 0.28 s.</li>
@@ -676,7 +684,14 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>Left open by the lane:</strong> three bounds that an attacker with many quorum-signed locks, or a miner, can push against; each costs a missed detection or an unlocked payment on one node until a ChainLock, not a double spend.</li>
 </ul>
 </li>
-<li><strong>No devnet run was made in fix round 7.</strong> The lane's validator is the only reader of its commits so far.</li>
+<li><strong>Round 8, wallet half (5 December): safe for testnet, for the seventh time.</strong> All five wallet findings are closed and the new filter works: a flood of a stranger's signatures now costs the node almost nothing, and the reviewer could not measure any difference between the owner's node and another. A public testnet may let users create post-quantum addresses and turn on stateful signing. The Platform gate on <code>masternodelist</code> is closed: the Rust client parses the new answer.
+<ul>
+<li><strong>Two small findings:</strong> evidence of a second signer can be lost when a queue of 4,096 is full (it needs a wallet locked for a long time and thousands of replayable signatures); and anyone, not only a miner, can crowd a larger payment out of what the node keeps of a block, for a few hundredths of a DASH per block.</li>
+<li><strong>Decision taken: the channel that tells wallets of a second signer is rebuilt in a simpler shape</strong> that the reviewer proposed. It has been redesigned in every round since the fourth, and each bound added to protect it became the next finding. The new shape keeps one record per key and state, so nothing that was verified is dropped and nothing a stranger sends makes it grow.</li>
+<li><strong>For merchants:</strong> with default settings 35 of 40 payments to a busy wallet were signed the large way (5.8 kB against 0.55 kB). The lane is making the wallet scan in the background so that this stops by itself.</li>
+</ul>
+</li>
+<li><strong>No devnet run was made in fix round 7.</strong> The lane's validator and the two round-8 reviewers are the readers of its commits.</li>
 <li><strong>The state below is round 7's, kept for the record.</strong></li>
 <li><strong>The dormant-path fault is fixed by going back to develop's code.</strong> While ECDSA is not retired, mempool acceptance is line for line develop's again, and the lane now holds itself to that rule for every path a node runs while the deployment is inactive. Develop and the branch give the same transcript for the five ways of sending the affected transaction.</li>
 <li><strong>The two major findings in stateful signing are answered.</strong> Every node now checks a refused post-quantum spend itself, so the owner's node does nothing a stranger's node does not. A key made after stateful signing was allowed signs without a state until the wallet has looked through the chain for it.</li>
@@ -1347,6 +1362,12 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>Lane 5: one day of grace in which a newly registered operator key is not yet required for <code>mnauth</code> (built this way)</td>
 <td>Fri 11 Dec</td>
 <td>Keep, pending the round-2 review of what a BLS forger can do inside that day</td>
+</tr>
+<tr>
+<td>35</td>
+<td>Lane 5: a withdrawal address can be changed but never removed while the collateral is unspent</td>
+<td>Fri 11 Dec</td>
+<td>Yes, being built. The round-2 review reproduced a chain split and a double spend of a locked payment that follow from removal; the owner never needs one</td>
 </tr>
 <tr>
 <td>34</td>

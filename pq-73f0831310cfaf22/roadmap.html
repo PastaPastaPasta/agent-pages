@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 8, Saturday 5 December 2026, about 02:30 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 9, Saturday 5 December 2026, about 02:40 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -404,7 +404,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.2 Quorums on BLS24-509 (lane 1, key registration in v25.0, switch in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 6 is done and pushed (head <code>2ed2f646149</code>, 127 commits, 5 December). Round 7 reviews of both parts are running; none of what follows has been checked independently yet. Round 6 had said devnet only in both parts, for one major problem each.
+<li><strong>State:</strong> fix round 6 is done and pushed (head <code>2ed2f646149</code>, 127 commits, 5 December). <strong>Round 7, curve half: safe for testnet with conditions</strong> (the first such verdict for this lane); the consensus half is still running, so the re-locking and participation points below are unchecked. Fix round 7 has started. Round 6 had said devnet only in both parts, for one major problem each.
 <ul>
 <li><strong>False DKG complaints (the lane's answer):</strong> a complaint may name at most as many members as the quorum can lose, and the shares a dealer reveals in answer are checked in one equation instead of one by one. By the lane's model a member's DKG then costs at most 23% more with any number of lying members (240 of 400), and lying no longer lengthens a phase. Lying still costs the liar nothing.</li>
 <li><strong>Re-locking after the switch is decided (the lane's answer):</strong> no member's clock is in it any more; the order comes from the tip's hash. One limit remains: members whose mempools stay different lock more slowly.</li>
@@ -491,7 +491,17 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </table></div>
 <p>Reference node: 4 cores, two workers, times doubled for margin. Every figure is modelled; measured in <code>dashd</code> are only 20 members with and without liars, and 50 and 100 members honest. On two cores add one block a phase at 200/170 and at both 400-member shapes. The 400-member shapes fit their cycles on the portable code (108 of 288 and 158 of 576 blocks). Security and availability columns are in the lane's report under &quot;Mainnet shapes&quot;.</p>
 <ul>
-<li><strong>Lying members no longer decide between the shapes,</strong> by the lane's account (round 6 had found that ten lying members made every 400-member DKG fail). The round-7 reviewer is checking the new complaint bound, the one-equation check and the phase lengths, and is asked to measure a phase on fixed block times.</li>
+<li><strong>Lying members no longer decide between the shapes: confirmed by the round-7 review.</strong> The one-equation check is sound and members cannot disagree on it; the complaint bound is the right one; a 50-member DKG with 30 lying members formed with all 50 valid at 34% more work. The cost of liars at 240 of 400 is 23 to 30%, not 23%.</li>
+<li><strong>What now limits the shapes is phase length under real conditions</strong> (round-7 review, from the model and a simulation, not from a run):
+<ul>
+<li>The phase lengths assume one DKG per node. On a testnet-sized network (150 to 250 masternodes) the rotating InstantSend type puts four to six heavy phases on one node at once.</li>
+<li>The 20- and 26-block phases of the 400-member shapes miss 66 to 79% of the time on a node at half the reference speed during a sustained doubling of hash rate.</li>
+<li>Short phases are hit by block-time variance, long ones by hash-rate changes. A 24-block cycle for Platform would force 3-block phases, which miss 1% of the time by the model and 6% with the usual margin.</li>
+<li><strong>The reviewer would not put either 400-member shape, or the Platform type at its placeholder cycle, on a testnet as they are.</strong> The 60/45, 50/30 and 25/17 types are fine once the rotating type has been measured on a devnet of testnet's size with random block times. The lane is making that measurement.</li>
+</ul>
+</li>
+<li><strong>The Platform vectors are right:</strong> 85 of 85 values match an implementation the reviewer wrote independently from the specification.</li>
+<li><strong>Still to do before testnet:</strong> a budget for commitments nobody asked for (limits by address do nothing against IPv6 or Tor), and a whole 32-bit ARM build, which is a release target.</li>
 <li><strong>Otherwise the model holds:</strong> the reviewer found its terms match the code and its numbers are within 10% of a measured run. The 400-member shapes do fit their cycles on the portable code with longer phases, absent liars.</li>
 <li><strong>The lane's earlier recommendation</strong> (before the complaint fix): 200 members for both the ChainLock and the EHF role on the portable code, with the assembly as a later improvement. With the fix the 400-member shapes fit their cycles too, so the choice is now between keeping today's sizes with 20- and 26-block phases and halving them. Sizing phases for the assembly would make it mandatory, and ARM hosts and older processors would then fail those DKGs.</li>
 <li><strong>RELIC's assembly backend</strong> is about 3 times faster (the reviewer reproduced 2.0 to 3.4 under load). It excludes every ARM host and older x86 processors, needs two builds or runtime dispatch, and the two backends must refuse exactly the same inputs or host types split. Nothing of this work has been built or tested on it.</li>
@@ -872,7 +882,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>2</td>
 <td>Quorum shapes on BLS24-509 for ChainLocks and for EHF signals (section 5.2)</td>
 <td>Mon 14 Dec (was 11 Dec)</td>
-<td>Lane 1's table with lying members is in section 5.2: with its complaint fix, liars no longer decide between shapes, and both 400-member shapes fit their cycles on the portable code. Wait for the round-7 review of that fix and of the phase lengths before choosing; provisionally keep today's sizes (400/240 and 400/340) if the review confirms, else 200 members. New quorum type numbers follow from the choice, and Platform needs them by 18 December</td>
+<td>Lane 1's table with lying members is in section 5.2: with its complaint fix, liars no longer decide between shapes, and both 400-member shapes fit their cycles on the portable code. The round-7 review confirms the fix but not the long phases: 20- and 26-block phases fail often when hash rate surges on slower nodes (model, not a run). Wait for lane 1's devnet measurement with random block times; provisionally 200 members for both roles, since today's 400-member sizes are the shapes the reviewer would not put on a testnet. New quorum type numbers follow from the choice, and Platform needs them by 18 December</td>
 </tr>
 <tr>
 <td>3</td>

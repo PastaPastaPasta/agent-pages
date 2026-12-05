@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 23, Saturday 5 December 2026, about 11:15 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 24, Saturday 5 December 2026, about 11:35 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -580,6 +580,15 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>The relay table a peer could keep full is gone</strong>; the mark it held is now part of the request's own record.</li>
 <li><strong>Every clock stepping forward at once</strong> (a time-service fault) still costs about one cycle of certificates. The lane argues that any mitigation would weaken the signer's one safety rule, and its validator agreed; the cost is documented.</li>
 <li><strong>No payload, message, stored form or consensus rule changed.</strong></li>
+</ul>
+</li>
+<li><strong>Round 7, signer half (5 December): safe for testnet.</strong> A public testnet may let members attest and enforce certificates with this build.
+<ul>
+<li><strong>The signer's one safety rule is intact after the new retry.</strong> The reviewer traced every state in which a block can be tried twice and built the case the lane had no test for (a certificate for a competing block arriving during the wait): the member did not sign, with the spork on and off.</li>
+<li><strong>One small finding:</strong> a chosen peer that announces first and then withholds can still delay the next peer by five seconds, and the specification claimed otherwise.</li>
+<li><strong>Every clock stepping forward at once</strong> costs about an hour without certificates, network-wide, with no safety cost. The reviewer agrees with not mitigating it. That question is closed unless Pasta reopens it.</li>
+<li><strong>What operators must be told before running a member:</strong> use a time service that adjusts gradually, with several independent sources; expect a cycle of silence after a large clock step, a suspend or a snapshot restore; never restore a member from a snapshot while its earlier self may still be running.</li>
+<li><strong>Not covered:</strong> thread-sanitizer runs (the machine was too loaded), real hypervisors and time services, XMSS.</li>
 </ul>
 </li>
 <li><strong>Two problems the lane found itself and has not fixed; it is fixing them now:</strong>

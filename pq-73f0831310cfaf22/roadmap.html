@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 14, Saturday 5 December 2026, about 06:55 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 15, Saturday 5 December 2026, about 08:35 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -527,7 +527,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <h3>5.3 Lattice fallback for quorum signing (lane 3, dormant in v25.1)</h3>
 <ul>
-<li><strong>State:</strong> fix round 5 is done and pushed (head <code>ac6746cd3bb</code>, 94 commits, 5 December). Round 5 had said safe for testnet for the signer part and devnet only for the consensus part, with nothing found in consensus. <strong>Round 6, signer half: safe for testnet</strong>, three small findings now in fix round 6; the consensus half is still running.
+<li><strong>State:</strong> fix round 5 is done and pushed (head <code>ac6746cd3bb</code>, 94 commits, 5 December). Round 5 had said safe for testnet for the signer part and devnet only for the consensus part, with nothing found in consensus. <strong>Round 6, signer half: safe for testnet</strong>, three small findings. <strong>Round 6, consensus half: devnet only</strong>, for reasons outside the lane's code plus one small finding; nothing in consensus changed since round 5, and the inactive branch matched develop across develop's whole test suite (2,088 runs). Both halves are in fix round 6.
 <ul>
 <li><strong>Mainnet and testnet parameters now name ML-DSA-65 alone.</strong> XMSS and SLH-DSA remain compiled and are the default only on devnets and regtest. Whether to remove them is a decision for Pasta (section 8).</li>
 <li><strong><code>pqcl authorize</code> now has to be told which action it approves</strong>, and refuses a mismatch before it signs.</li>
@@ -535,19 +535,70 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>Relay:</strong> the two-second delay for honest announcements is gone, and a peer that announces and withholds is counted by address, not by connection.</li>
 <li><strong>Round 6, signer half, confirmed:</strong> with honest peers there is no new way to make a member sign two different blocks at one height, and whoever controls a member's time source cannot do it alone.</li>
 <li><strong>Round 6, signer half, to fix or state:</strong> peers can fill one relay table and bring back a four-second delay; if every host's clock jumps forward at once (a time-service fault), certificates stop for about one cycle and come back on their own; a member loses the block that arrives while it waits after a clock change (to be built before a testnet that enforces certificates).</li>
+<li><strong>Round 6, consensus half, to fix:</strong> the command that signs a masternode's exit does not name which key leaves, so a node that holds the keys of two seats can be handed the wrong exit and sign it (it will take the key's identifier); and a devnet configured with enforcement fewer than eight blocks after activation lets a syncing node keep one stale BLS lock until it restarts (a start-up check will refuse that configuration).</li>
 <li><strong>The reviewer recommends removing XMSS and SLH-DSA</strong> from the release branch (decision 21).</li>
 <li><strong>Not closed, by the lane's own account:</strong> a clock that is slewed (not stepped) back by more than five minutes still costs a signer its protection once; a time source that steps every few seconds keeps a member waiting for as long as it goes on.</li>
 </ul>
 </li>
 <li><strong>Before a mainnet release can carry it dormant:</strong> every node of the build announces protocol version 70243 even while dormant, and develop has not reserved that number. The combined branch will raise the protocol version once for the whole release; that number must be reserved in develop when the first pull request opens.</li>
 <li><strong>Before testnet:</strong> DashSync and dashj must read the new simplified-list entry before the first key registration, and Platform.</li>
-<li><strong>Sharing the operator key with lane 5 needs a seat rule, and the two lanes state it differently.</strong> After the freeze a seat follows a change of the operator lattice key only if a lattice key authorised it. Open: what happens to a seat whose key was changed by an old key after the freeze.
+<li><strong>Sharing the operator key with lane 5 needs a seat rule. The round-6 reviewer's answer is &quot;stay&quot;, and both lanes are now writing it.</strong>
 <ul>
-<li><strong>Void</strong> (lane 5's wording): the seat is lost. A forger of ECDSA and BLS could then remove the seats of every masternode that has not migrated, which makes his own seats weigh more.</li>
-<li><strong>Stay</strong> (lane 3's rule today): the seat keeps its earlier key.</li>
-<li>Lane 3's position: void only if the freeze cannot come before lane 5's deadline. The round-6 reviewer has been asked to quantify both and to say whether a third rule is better. The two texts also differ by one block on which change counts.</li>
+<li><strong>The rule:</strong> at the freeze, every masternode whose operator lattice key was last set under a lattice key gets a seat with that key. After the freeze the seat's key changes only when the seat's own key signs, or when a lattice owner key signs. No seat is created after the freeze. The rule reads only the masternode list at a block.</li>
+<li><strong>Why not &quot;void&quot;</strong> (a seat is lost when an old key changes the operator key after the freeze): a forger of ECDSA and BLS could remove the seat of every masternode that has not migrated, and of every shared masternode at any time, which makes the forger's own seats weigh more. The reviewer's numbers for a 100-member quorum with a threshold of 75:</li>
 </ul>
 </li>
+</ul>
+<div class="tw"><table>
+<thead>
+<tr>
+<th>Seats a forger can remove</th>
+<th>Seats the forger holds</th>
+<th>Void: stalled cycles</th>
+<th>Void: forged lock</th>
+<th>Stay: stalled cycles</th>
+<th>Stay: forged lock</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30%</td>
+<td>10%</td>
+<td>one in 900 (about every 37 days)</td>
+<td>never in practice</td>
+<td>never in practice</td>
+<td>never in practice</td>
+</tr>
+<tr>
+<td>50%</td>
+<td>10%</td>
+<td>8% (about two a day)</td>
+<td>never in practice</td>
+<td>never in practice</td>
+<td>never in practice</td>
+</tr>
+<tr>
+<td>50%</td>
+<td>30%</td>
+<td>all</td>
+<td>about every seven weeks</td>
+<td>84%</td>
+<td>never in practice</td>
+</tr>
+<tr>
+<td>70%</td>
+<td>20%</td>
+<td>all</td>
+<td>about one a day</td>
+<td>8%</td>
+<td>never in practice</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>What &quot;stay&quot; costs:</strong> when an owner without a lattice key appoints a new operator after the freeze, the old operator keeps the seat until it names the new operator's key as successor or exits. With a cooperative old operator that is one transaction; without one the seat is lost, like a lost key.</li>
+<li><strong>What lane 5 has to add:</strong> the same boundary in its text (the two lanes differed by one block), one operator lattice key per masternode list as a consensus rule, and what a move to the withdrawal address does to the seat (the old record keeps it; the new record has none and brings a new key).</li>
+<li>Nothing of the seat rule is built in either lane yet; it is specification text in this round.</li>
 <li><strong>Scope:</strong> ChainLocks only, with ML-DSA-65. A 75-of-100 certificate is 248 kB.</li>
 <li><strong>To add:</strong> a trigger that does not depend on BLS. EHF cannot be it (audit A2): masternodes sign a signal automatically once its window opens, anyone who can forge BLS can produce one, a stalled quorum system cannot produce one after about four days, and activation still takes 14 to 21 days of miner voting.
 <ul>
@@ -1123,7 +1174,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>20</td>
 <td>The seat rule when lanes 3 and 5 share the operator lattice key: a seat whose key an old key changed after the freeze is void, or stays with its earlier key (section 5.3)</td>
 <td>Fri 18 Dec</td>
-<td>Wait for the round-6 review of lane 3, which is quantifying both</td>
+<td><strong>Stay.</strong> The round-6 review of lane 3 quantified both: under &quot;void&quot; a forger of the old curves who holds 10% of seats stalls about two quorum cycles a day when half the network has not migrated; under &quot;stay&quot; the forger holds only its own seats. Both lanes are writing &quot;stay&quot; as specification text unless you say otherwise</td>
 </tr>
 <tr>
 <td>21</td>

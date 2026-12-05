@@ -30,7 +30,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <nav><a href="./">All documents</a></nav>
 <div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
-<p><strong>Draft 31, Saturday 5 December 2026, about 14:36 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
+<p><strong>Draft 32, Saturday 5 December 2026, about 14:43 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
 <li><strong>Rests on:</strong> the call of 4 December (<code>meeting/2026-12-04-qe-call-transcript.md</code>), Pasta's four answers after it, the five build lanes in <code>DECISION.md</code>, and the earlier release plan (<code>&lt;scratch&gt;/dash-releases-plan/PLAN.md</code>, whose 24.1 dates this replaces).</li>
 <li><strong>In this draft:</strong> all five subsystem audits (<code>audit/a1</code> to <code>a5</code>). <strong>Still to come:</strong> lane 5's DIP.</li>
@@ -837,6 +837,15 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>State:</strong> built and pushed on the fork branch <code>feat/pq-bech32-addresses</code>, head <code>b3273854f49</code> (five commits on lane 4's head, 5 December, three days ahead of its date). <strong>First independent review (5 December): safe for testnet</strong>, with no consensus or dormancy defect. <strong>Fix round 1 is done and pushed</strong> (head <code>1e24f588080</code>, seven commits, rebased onto lane 4's latest pushed head), and a second review is running.
 <ul>
 <li><strong>Fix round 1:</strong> the older Base58 form is gone on every network. A wallet made by lane 4's build is converted when it loads, in one step, and cannot go back to that build afterwards. A governance proposal that names one of the new addresses in upper case is now refused, because the same address typed in upper and in lower case gave two different proposals. Develop's whole test suite passed against the build apart from the one message the branch changes and lane 4's own additions.</li>
+<li><strong>Review round 2 (5 December): safe for testnet</strong>, as an addition to lane 4 and bounded by lane 4's own verdict. The lane is in fix round 2, which is small.
+<ul>
+<li><strong>The address reader is clean.</strong> The reviewer ran 1.1 million strings through 18 nodes. Where lane 4's outputs are not scheduled, the build accepts exactly what develop accepts. Where they are, the only new valid addresses are the new form with a 32-byte program. Nothing in the tree still knows the older form.</li>
+<li><strong>Wallets made by develop load record for record as develop loads them,</strong> on mainnet, testnet and regtest.</li>
+<li><strong>The one-time wallet conversion comes out (decision 38).</strong> It existed only to carry wallets from lane 4's experimental builds. The reviewer showed that a full disk during it aborts the node, and advised keeping it out of any release: no public network has or can have such a wallet. A wallet from those builds will be refused with a message that says why.</li>
+<li><strong>The form may be treated as final for a public testnet once the prefix is confirmed,</strong> for Core. Two things outside Core must happen first: rust-dashcore must stop accepting the other program versions and lengths under this prefix, and the prefix must be registered.</li>
+<li><strong>A mainnet release may carry the address code with lane 4 dormant.</strong></li>
+</ul>
+</li>
 <li><strong>The main test:</strong> about 1.1 million strings through address validation on 18 nodes (this branch, lane 4 and develop, on four networks). Where lane 4's outputs are not scheduled, the branch accepts and refuses exactly what develop does. Where they are, only the new form differs.</li>
 <li><strong>The reviewer would choose the same prefix</strong> (<code>ds</code>, <code>tds</code>, <code>dsrt</code>). It checked the no-collision argument against DIP-18's text and Platform's decoder, and the public registry has none of the three taken.</li>
 <li><strong>A gate for a public testnet, outside Core:</strong> rust-dashcore, unmodified, also accepts four other address shapes under <code>ds</code>, each of which is an output anyone can spend on Dash. It must be narrowed to the one shape before a public testnet uses these addresses.</li>
@@ -1532,6 +1541,12 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>The coinbase payload when several deployments each add fields: one version 5 with a one-byte mask (one bit per deployment), or one version per deployment in a fixed order</td>
 <td>Fri 11 Dec</td>
 <td><strong>The mask, being built in lane 9 first.</strong> With one version per deployment, a later one cannot activate without every earlier one, and removing a lane leaves a gap. It fixes bytes a public testnet will carry for good, so it must be settled before one schedules any of these deployments. Lane 1 takes the same layout in the combined branch</td>
+</tr>
+<tr>
+<td>38</td>
+<td>Lane 8: the one-time conversion of wallets written by lane 4's experimental builds</td>
+<td>Fri 11 Dec</td>
+<td><strong>Removed from the branch, on the reviewer's advice.</strong> No public network can have such a wallet, and on mainnet the code would do nothing except add a way for a full disk to abort a node at wallet load. It stays in the branch history if a devnet ever needs it</td>
 </tr>
 </tbody>
 </table></div>

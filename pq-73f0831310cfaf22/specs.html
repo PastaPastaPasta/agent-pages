@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>Dash PQAI Specifications & PR Tracker</title>
+<style>
+:root {
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --surface-subtle: #f1f4f9;
+  --fg: #121826;
+  --fg-secondary: #344054;
+  --muted: #5c667a;
+  --border: #dde3ec;
+  --border-strong: #c5cfde;
+  --accent: #0066cc;
+  --accent-hover: #004f9e;
+  --accent-soft: #eaf3ff;
+  --ok-fg: #0b6e42;
+  --ok-bg: #e7f7ef;
+  --ok-border: #a7e0c2;
+  --warn-fg: #8f4f00;
+  --warn-bg: #fff5e0;
+  --warn-border: #f0cc80;
+  --bad-fg: #a61d24;
+  --bad-bg: #fdecec;
+  --bad-border: #f3b2b6;
+  --neutral-fg: #3e4c63;
+  --neutral-bg: #edf1f7;
+  --neutral-border: #d0d8e5;
+  --code-bg: #eef2f7;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1117;
+    --surface: #151b23;
+    --surface-subtle: #1c2430;
+    --fg: #eaf0f8;
+    --fg-secondary: #cbd5e1;
+    --muted: #93a1b7;
+    --border: #273244;
+    --border-strong: #394860;
+    --accent: #5ca4ff;
+    --accent-hover: #8cc0ff;
+    --accent-soft: #13253d;
+    --ok-fg: #58d69a;
+    --ok-bg: #0f291e;
+    --ok-border: #1e593e;
+    --warn-fg: #f6c453;
+    --warn-bg: #2c210b;
+    --warn-border: #5c4314;
+    --bad-fg: #ff8589;
+    --bad-bg: #321518;
+    --bad-border: #69282e;
+    --neutral-fg: #c2cddc;
+    --neutral-bg: #1e2736;
+    --neutral-border: #334157;
+    --code-bg: #1e2633;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1117;
+  --surface: #151b23;
+  --surface-subtle: #1c2430;
+  --fg: #eaf0f8;
+  --fg-secondary: #cbd5e1;
+  --muted: #93a1b7;
+  --border: #273244;
+  --border-strong: #394860;
+  --accent: #5ca4ff;
+  --accent-hover: #8cc0ff;
+  --accent-soft: #13253d;
+  --ok-fg: #58d69a;
+  --ok-bg: #0f291e;
+  --ok-border: #1e593e;
+  --warn-fg: #f6c453;
+  --warn-bg: #2c210b;
+  --warn-border: #5c4314;
+  --bad-fg: #ff8589;
+  --bad-bg: #321518;
+  --bad-border: #69282e;
+  --neutral-fg: #c2cddc;
+  --neutral-bg: #1e2736;
+  --neutral-border: #334157;
+  --code-bg: #1e2633;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15.5px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); text-decoration: underline; }
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--fg);
+  letter-spacing: -0.01em;
+}
+.brand:hover { text-decoration: none; color: var(--accent); }
+.brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  display: inline-block;
+  flex-shrink: 0;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.nav-links a {
+  color: var(--fg-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.nav-links a:hover {
+  background: var(--surface-subtle);
+  color: var(--fg);
+  text-decoration: none;
+}
+.nav-links a.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.theme-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.theme-btn:hover { border-color: var(--border-strong); color: var(--fg); }
+
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 20px 80px;
+}
+main.prose {
+  max-width: 780px;
+}
+
+.hero {
+  margin-bottom: 24px;
+}
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+h1 {
+  font-size: clamp(1.65rem, 2.8vw, 2.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+}
+.lead {
+  font-size: 16.5px;
+  color: var(--fg-secondary);
+  max-width: 74ch;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.32rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  margin: 34px 0 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 68px;
+}
+h2.no-rule { border-top: 0; padding-top: 0; margin-top: 24px; }
+h3 {
+  font-size: 1.06rem;
+  line-height: 1.35;
+  margin: 22px 0 8px;
+  scroll-margin-top: 68px;
+}
+p { margin: 0 0 12px; }
+ul, ol { margin: 0 0 14px; padding-left: 1.35em; }
+li { margin: 5px 0; }
+code {
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font: 0.86em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: break-word;
+}
+td:first-child code, td:nth-child(2) code, .nowrap {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.banner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 12px 15px;
+  margin: 0 0 22px;
+  font-size: 14px;
+  color: var(--fg-secondary);
+  box-shadow: var(--shadow);
+}
+.banner.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  border-left-color: var(--warn-fg);
+  color: var(--fg);
+}
+.banner.bad {
+  background: var(--bad-bg);
+  border-color: var(--bad-border);
+  border-left-color: var(--bad-fg);
+  color: var(--fg);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0 24px;
+}
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 15px 16px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.kpi-val {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 5px;
+}
+.kpi-sub {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+.card-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card.ok-tint { border-top: 3px solid var(--ok-fg); }
+.card.warn-tint { border-top: 3px solid var(--warn-fg); }
+.card.bad-tint { border-top: 3px solid var(--bad-fg); }
+.card-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--fg);
+}
+.card-desc {
+  font-size: 14.5px;
+  color: var(--fg-secondary);
+  margin: 0;
+  flex: 1;
+}
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--neutral-border);
+  background: var(--neutral-bg);
+  color: var(--neutral-fg);
+  white-space: nowrap;
+}
+.pill.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-border); }
+.pill.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-border); }
+.pill.bad { background: var(--bad-bg); color: var(--bad-fg); border-color: var(--bad-border); }
+.pill.accent { background: var(--accent-soft); color: var(--accent); border-color: var(--border-strong); }
+
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 22px;
+}
+.toc a {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg-secondary);
+}
+.toc a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.timeline-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 24px;
+}
+.stage {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.stage-date {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stage h3 { margin: 4px 0 6px; font-size: 0.98rem; }
+.stage p { margin: 0 0 12px; font-size: 13.5px; color: var(--fg-secondary); flex: 1; }
+.bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+  margin-top: auto;
+}
+.bar > span { display: block; height: 100%; border-radius: 999px; }
+.bar-ok > span { background: var(--ok-fg); }
+.bar-accent > span { background: var(--accent); }
+.bar-bad > span { background: var(--bad-fg); }
+.bar-warn > span { background: var(--warn-fg); }
+
+.tw {
+  overflow-x: auto;
+  margin: 14px 0 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+th, td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: 0; }
+th {
+  background: var(--surface-subtle);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.audit-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 20px;
+}
+.audit-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 13px 15px;
+  min-width: 0;
+}
+.audit-item a { font-weight: 600; display: inline-block; margin-bottom: 4px; }
+.audit-item p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+.footer {
+  margin-top: 48px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .kpi-grid, .timeline-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .topbar-inner { padding: 9px 14px; gap: 8px; }
+  .nav-links { gap: 3px; }
+  .nav-links a { padding: 5px 8px; font-size: 13px; }
+  .theme-btn { padding: 4px 8px; font-size: 12.5px; }
+  main { padding: 20px 14px 64px; }
+  .kpi-grid, .timeline-strip, .card-grid, .card-grid.three, .audit-list {
+    grid-template-columns: 1fr;
+  }
+  th, td { padding: 8px 10px; font-size: 13.5px; }
+}
+</style>
+<script>
+(function(){
+  var root = document.documentElement;
+  try {
+    var saved = localStorage.getItem('pqai-theme');
+    if (saved === 'light' || saved === 'dark') root.setAttribute('data-theme', saved);
+  } catch (e) {}
+  window.togglePqaiTheme = function(){
+    var cur = root.getAttribute('data-theme');
+    var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var next = cur ? (cur === 'dark' ? 'light' : 'dark') : (sysDark ? 'light' : 'dark');
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('pqai-theme', next); } catch (e) {}
+    var btn = document.getElementById('theme-toggle');
+    if (btn) btn.textContent = next === 'dark' ? 'Light mode' : 'Dark mode';
+  };
+  document.addEventListener('DOMContentLoaded', function(){
+    var btn = document.getElementById('theme-toggle');
+    if (!btn) return;
+    var cur = root.getAttribute('data-theme');
+    var isDark = cur ? cur === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    btn.textContent = isDark ? 'Light mode' : 'Dark mode';
+  });
+})();
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span>Dash PQAI Program</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="./">Overview</a><a href="roadmap.html">Roadmap</a><a href="specs.html" class="active">Specs & PRs</a><a href="blog-draft.html">Blog Draft</a>
+      <button id="theme-toggle" class="theme-btn" type="button" onclick="togglePqaiTheme()">Dark mode</button>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="hero">
+  <div class="eyebrow"><span class="pill ok">Live Inventory · 7 December 2026</span><span>Public DIPs, PRs &amp; Wire Constants</span></div>
+  <h1>Specifications, Wire Formats &amp; PR Tracker</h1>
+  <p class="lead">Single reference for every public <code>dashpay/dips</code> draft, Dash Core &amp; SDK pull request, frozen wire constant, and ecosystem readiness milestone.</p>
+</div>
+
+<nav class="toc" aria-label="On this page">
+  <a href="#dips">Public DIPs</a>
+  <a href="#core-prs">Dash Core PRs</a>
+  <a href="#ecosystem">Downstream &amp; Platform</a>
+  <a href="#mn-keys">ProUpPqTx Roles</a>
+  <a href="#addresses">DIP-0018 Addresses</a>
+  <a href="#quorums">BLS24-509 Quorums</a>
+  <a href="#outputs">PQ Outputs &amp; Witness</a>
+</nav>
+
+<h2 id="dips" class="no-rule">1. Public DIP Drafts (<code>dashpay/dips</code>)</h2>
+<div class="tw">
+<table>
+  <thead>
+    <tr><th>DIP PR</th><th>Target</th><th>State</th><th>Specification &amp; Current Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="nowrap"><a href="https://github.com/dashpay/dips/pull/199"><code>dips#199</code></a></td>
+      <td class="nowrap">v25.0 (<code>pqai</code>)</td>
+      <td><span class="pill warn">Draft</span></td>
+      <td><strong>Adaptive Block Size Limit</strong> — flat <code>cbTx</code> v5 (+20 B), 2 MB floor, 8 MB ceiling (4 MB vs 8 MB open), +0.85%/day rise from floor, −0.38%/day fall, flat 9 MiB P2P message cap.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/200"><code>dips#200</code></a></td>
+      <td>v25.0 (<code>pqai</code>)</td>
+      <td><span class="pill warn">Draft</span></td>
+      <td><strong>PQ Masternode Keys &amp; Predefined Withdrawal Address</strong> — single <code>ProUpPqTx</code> (type 19) + <code>ProRegTx</code> section, ML-DSA-65 owner/operator, ML-DSA-44 voting, BLS24-509 role 4, <code>K=576</code> withdrawal enforcement, MNAUTH grace.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/205"><code>dips#205</code></a></td>
+      <td>v25.0 (<code>pqai</code>)</td>
+      <td><span class="pill warn">Draft</span></td>
+      <td><strong>DIP-0023 Amendment: Recent Quorum for EHF</strong> — requires EHF activation signals to come from a recent quorum once <code>pqai</code> activates.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/201"><code>dips#201</code></a></td>
+      <td>v25.1 (<code>pqai2</code>)</td>
+      <td><span class="pill warn">Draft</span></td>
+      <td><strong>Long-Living Masternode Quorums on BLS24-509</strong> — curve encoding, flat <code>cbTx</code> v6, SML <code>extFlags</code>, 80% switch, 4-block BLS12 IS pause, <code>isdlock</code> v3, <code>clsigbls24</code>, <code>mnlistdiff</code> v2.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/202"><code>dips#202</code></a></td>
+      <td>v25.1 (<code>pqai2</code>)</td>
+      <td><span class="pill warn">Draft</span></td>
+      <td><strong>PQ Outputs &amp; Dormant <code>ecdsa_freeze</code> (&gt;100 DASH)</strong> — <code>OP_2 &lt;32B&gt;</code> MAST, SHRINCS/SLH-DSA/ML-DSA/hybrid, dormant EHF freeze. <em>Note: PR title still reads "ECDSA Tripwire" (pending owner title update); AssumeUTXO snapshot refusal post-<code>pqai2</code> open.</em></td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/203"><code>dips#203</code></a></td>
+      <td>v25.1 (<code>pqai2</code>)</td>
+      <td><span class="pill warn">Draft</span></td>
+      <td><strong>Witnesses for Post-Quantum Spends</strong> — BIP-144 per-input witness, <code>OP_RETURN &lt;32B&gt;</code> commitment, 1/4 weight discount, protocol <code>70243</code>. <em>Note: P2P limit wording needs harmonization with <code>#8334</code> flat 9 MiB.</em></td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/204"><code>dips#204</code></a></td>
+      <td>v25.1 (<code>pqai2</code>)</td>
+      <td><span class="pill warn">Draft</span></td>
+      <td><strong>Bech32m Addresses for Post-Quantum Outputs</strong> — unified DIP-0018 <code>dash1x…</code> / <code>tdash1x…</code> (type <code>0x30</code>) and address/spent index type 3.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/208"><code>dips#208</code></a></td>
+      <td>v25.1 (<code>pqai2</code>)</td>
+      <td><span class="pill accent">Open</span></td>
+      <td><strong>DIP-0018 Core L1 Type-Byte Reservations</strong> — reserves <code>0x30–0x37</code> PQAI (<code>dash1x…</code>), <code>0x38–0x7f</code> future Core L1, and <code>0xc0–0xc7</code> reserved legacy/ECDSA (<code>dash1c…</code>).</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/206"><code>dips#206</code></a></td>
+      <td>Cross-ecosystem</td>
+      <td><span class="pill accent">Open</span></td>
+      <td><strong>PQ &amp; P-384 HD Wallet Key Derivation</strong> (QuantumExplorer) — Core requested key-type numbers <code>12'</code> SHRINCS, <code>13'</code> ML_DSA_44, <code>14'</code> BLS24_509.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/207"><code>dips#207</code></a></td>
+      <td>Platform</td>
+      <td><span class="pill warn">Draft</span></td>
+      <td><strong>Segregated Witness on Dash Platform</strong> — Platform-side segwit coordination.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dips/pull/175"><code>dips#175</code></a></td>
+      <td>Post-<code>#8334</code></td>
+      <td><span class="pill accent">Open</span></td>
+      <td><strong>Compact Mining-Transaction Snapshot Proofs</strong> — Merkle bound bump (100k/17 → 262,144/18) deferred until <code>#8334</code> merges.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="core-prs">2. Dash Core Pull Requests (<code>dashpay/dash</code>)</h2>
+<div class="tw">
+<table>
+  <thead>
+    <tr><th>PR</th><th>Status</th><th>Milestone</th><th>Scope &amp; Verification State</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><a href="https://github.com/dashpay/dash/pull/8317"><code>dash#8317</code></a></td>
+      <td><span class="pill ok">Merged</span></td>
+      <td><code>24.1</code></td>
+      <td>Adds <code>relay_fee</code> (bit 15) and <code>pqai</code> (bit 16) EHF deployments (merged 6 Dec 2026).</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dash/pull/8303"><code>dash#8303</code></a></td>
+      <td><span class="pill ok">Merged</span></td>
+      <td><code>24.1</code></td>
+      <td>Coin-age discounted relay fee floor prerequisite (merged 7 Dec 2026).</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dash/pull/8349"><code>dash#8349</code></a></td>
+      <td><span class="pill accent">Open</span></td>
+      <td><code>24.1</code></td>
+      <td>Accept <code>platformban</code> only from a recent Platform quorum. 54/54 CI green; pending 1-commit reorg-refusal fix &amp; human review.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dash/pull/8334"><code>dash#8334</code></a></td>
+      <td><span class="pill accent">Open</span></td>
+      <td><em>None set</em></td>
+      <td>Adaptive block size limit (<code>cbTx</code> v5, 8 MB ceiling, flat 9 MiB, <code>getblockchaininfo.blocksizelimit</code>). Mainnet &amp; testnet <code>-assumevalid=0</code> syncs passed; needs milestone &amp; human review.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dash/pull/8313"><code>dash#8313</code></a></td>
+      <td><span class="pill bad">Needs Fix</span></td>
+      <td><code>25</code></td>
+      <td>Refuse InstantSend locks signed by retired quorums. Failing <code>Validate PR title</code> check; awaits split-brain design decision.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/dash/pull/8310"><code>dash#8310</code></a></td>
+      <td><span class="pill warn">Draft (Devnet)</span></td>
+      <td><em>None</em></td>
+      <td>Combined prototype branch for devnet integration testing (47/47 CI green; +215k lines across 838 files). <strong>Devnet vehicle only — features ship via clean standalone PRs.</strong></td>
+    </tr>
+    <tr>
+      <td><em>Pending v25.0 PRs</em></td>
+      <td><span class="pill">Unopened</span></td>
+      <td>v25.0</td>
+      <td>(1) Remaining 5 quorum/policy hardening PRs; (2) <code>src/bls24</code> C subtree (needs <code>dashpay/bls24</code> repo + macOS/Guix builds); (3) <code>ProUpPqTx</code> type 19 + withdrawal address (after moving <code>mldsa-native</code> out of legacy directory).</td>
+    </tr>
+    <tr>
+      <td><em>Pending v25.1 PRs</em></td>
+      <td><span class="pill">Unopened</span></td>
+      <td>v25.1</td>
+      <td><code>pqai2</code> (bit 17), dormant <code>ecdsa_freeze</code> (bit 18), BLS24-509 quorums, witness section, PQ outputs, and DIP-0018 <code>dash1x…</code> addresses &amp; indexes.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="ecosystem">3. Downstream Libraries &amp; Dash Platform Readiness</h2>
+<div class="tw">
+<table>
+  <thead>
+    <tr><th>Repository</th><th>Status</th><th>Current State &amp; Required Work</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>dashpay/relic</code></td>
+      <td><span class="pill warn">Subtree Ready</span></td>
+      <td>Trimmed RELIC 0.8.0 portable C branch (233 files + 2 patches) pushed; unaudited alpha, non-constant-time.</td>
+    </tr>
+    <tr>
+      <td><code>dashpay/bls24</code></td>
+      <td><span class="pill bad">Repo Missing</span></td>
+      <td>C wrapper and KAT vectors built locally; repository needs to be created under <code>dashpay</code> before Core subtree PR can pin it.</td>
+    </tr>
+    <tr>
+      <td><a href="https://github.com/dashpay/base-sdk/pull/144"><code>dashpay/base-sdk#144</code></a></td>
+      <td><span class="pill bad">Re-scoping</span></td>
+      <td>Pure-Rust BLS24-509 verifier drafted inside <code>dash-pkc</code>, blocked by repository scope policy and CI check; migrating to a standalone auditable Rust crate.</td>
+    </tr>
+    <tr>
+      <td><code>dashpay/rust-dashcore</code></td>
+      <td><span class="pill warn">Partial</span></td>
+      <td>PQ HD key derivation merged (<code>#1613–#1620</code>, draft <code>#1621</code>). <strong>0 PRs yet</strong> for <code>cbTx</code> v5/v6, type-19, <code>dash1x…</code>, or BLS24-509 CL/IS verification.</td>
+    </tr>
+    <tr>
+      <td><code>dashpay/platform</code></td>
+      <td><span class="pill bad">Hard Gate</span></td>
+      <td>Protocol Version 16 identity PQ keys &amp; emergency switch UI merged (<code>#6612–#6614</code>). <strong>0 PRs yet</strong> for BLS24-509 CL/IS verification, <code>cbTx</code> v5/v6, or dashmate PQ key wiring.</td>
+    </tr>
+    <tr>
+      <td><code>dashpay/tenderdash</code></td>
+      <td><span class="pill bad">Not Started</span></td>
+      <td>Needs BLS24-509 ChainLock/InstantSend verification and <code>cbTx</code> v5/v6 support for Platform.</td>
+    </tr>
+    <tr>
+      <td><code>dashj</code> / <code>dashcore-lib</code></td>
+      <td><span class="pill">Not Started</span></td>
+      <td>Needs <code>cbTx</code> v5/v6, <code>dash1x…</code> encoding, <code>isdlock</code> v3, and <code>clsigbls24</code> parsing ahead of v25.1 rc.1.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="mn-keys">4. Masternode PQ Keys — <code>ProUpPqTx</code> (Type 19)</h2>
+<div class="tw">
+<table>
+  <thead>
+    <tr><th>Role ID</th><th>Role Name</th><th>Algorithm</th><th>Alg ID</th><th>Public Key</th><th>Signature</th><th>Consensus Rules</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>1</code></td><td><code>owner</code></td><td><strong>ML-DSA-65</strong></td><td><code>1</code></td><td>1,952 B</td><td>3,309 B</td><td>Replaces ML-DSA-87 (alg id <code>4</code> removed). Must differ from Role 3 operator key (<code>bad-protx-pq-key-reuse</code>).</td></tr>
+    <tr><td><code>2</code></td><td><code>voting</code></td><td><strong>ML-DSA-44</strong></td><td><code>3</code></td><td>1,312 B</td><td>2,420 B</td><td>Authorizes masternode governance votes post-<code>pqai</code>.</td></tr>
+    <tr><td><code>3</code></td><td><code>operator</code></td><td><strong>ML-DSA-65</strong></td><td><code>1</code></td><td>1,952 B</td><td>3,309 B</td><td>Bootstrap allowed via existing BLS12-381 operator key iff neither Role 3 nor Role 4 is already set. MNAUTH grace applies.</td></tr>
+    <tr><td><code>4</code></td><td><code>operatorBls24</code></td><td><strong>BLS24-509 G2</strong></td><td><code>5</code></td><td>256 B</td><td>64 B (G1)</td><td>Registration &amp; PoP validated in v25.0; active quorum signing starts at switch height <code>S</code> in v25.1. MNAUTH grace applies prior to <code>S</code>.</td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Predefined withdrawal address:</strong> Optional single payout destination consented by the collateral key and enforced at consensus after <code>K=576</code> blocks on mainnet/testnet (lock epochs and instant conflict resolver removed). Earlier split transaction types 13 and 17 are deleted.</p>
+
+<h2 id="addresses">5. Unified DIP-0018 Bech32m Address Registry (<code>dips#204</code> &amp; <code>dips#208</code>)</h2>
+<p>Human-readable parts: <code>dash</code> (mainnet) and <code>tdash</code> (testnet, devnets, regtest). Encoding: <code>bech32m(hrp, convertbits(type_byte || payload))</code>. Legacy prefixes (<code>ds1z…</code>, <code>tds1z…</code>, <code>dsrt1z…</code>) and experimental Base58 PQ encodings are retired and refused.</p>
+<div class="tw">
+<table>
+  <thead>
+    <tr><th>Type Byte Range</th><th>Owner / Domain</th><th>Status</th><th>Prefix &amp; Example Format</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>0x30</code></td><td>Dash Core L1 — PQAI <code>OP_2 &lt;32B&gt;</code></td><td><span class="pill ok">Active in v25.1</span></td><td><code>dash1x…</code> (64 chars mainnet) · <code>tdash1x…</code> (65 chars testnet/devnet/regtest)</td></tr>
+    <tr><td><code>0x31–0x37</code></td><td>Dash Core L1 — Future PQAI outputs</td><td><span class="pill accent">Reserved</span></td><td>Refused until allocated by a future DIP</td></tr>
+    <tr><td><code>0x38–0x7f</code></td><td>Dash Core L1 — Future extensions</td><td><span class="pill accent">Reserved</span></td><td>Refused until allocated by a future DIP</td></tr>
+    <tr><td><code>0xc0–0xc7</code></td><td>Dash Core L1 — Reserved legacy/ECDSA Bech32m</td><td><span class="pill">Reserved</span></td><td><code>dash1c…</code> — reserved, not currently accepted</td></tr>
+    <tr><td><code>0x00, 0x10, 0x80, 0xb0, 0xd8</code></td><td>Dash Platform addresses</td><td><span class="pill neutral">Platform</span></td><td>Refused as Core L1 destinations</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="quorums">6. BLS24-509 Curve &amp; Quorum Types (<code>dips#201</code>)</h2>
+<p>Curve seed <code>x = −2<sup>51</sup> − 2<sup>28</sup> + 2<sup>11</sup> − 1</code> · G1 signature <code>64 B</code> · G2 public key <code>256 B</code> (<code>c3||c2||c1||c0</code>) · HKDF-SHA-384 <code>KeyGen</code> · 32 B <code>m_pop</code> · Switch height <code>S</code> at 80% active keyed MNs with 4-block BLS12 InstantSend pause before <code>S</code>. Earlier types <code>140</code> and <code>141</code> are retired.</p>
+<div class="tw">
+<table>
+  <thead>
+    <tr><th>Type ID</th><th>Network &amp; Role</th><th>Size / Threshold</th><th>Interval / Active</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>143</code></td><td>Mainnet ChainLocks</td><td>100 / 67</td><td>288 blocks · 4 active</td><td>Replaces BLS12-381 CL quorum at switch <code>S</code></td></tr>
+    <tr><td><code>144</code></td><td>Mainnet EHF (provisional)</td><td>100 / 85</td><td>576 blocks · 4 active</td><td>Type <code>145</code> reserved for 200/170 pending owner call</td></tr>
+    <tr><td><code>118</code></td><td>Mainnet &amp; Testnet InstantSend</td><td>60 / 75 (rotating)</td><td>288 blocks · 32 active</td><td>Uses <code>isdlock</code> v3 (v1 layout + 64 B sig, no epoch)</td></tr>
+    <tr><td><code>117</code></td><td>Testnet ChainLocks &amp; EHF</td><td>50 / 60</td><td>Standard testnet</td><td>Testnet CL/EHF quorum</td></tr>
+    <tr><td><code>119</code></td><td>Testnet Platform</td><td>25 / 67</td><td>Platform cadence</td><td>Testnet Platform quorum</td></tr>
+    <tr><td><code>142</code></td><td>Mainnet Platform (placeholder)</td><td>100 / 67</td><td>48 blocks</td><td>Mainnet Platform quorum allocation</td></tr>
+    <tr><td><code>110–116</code></td><td>Devnet / Regtest</td><td>Test shapes</td><td>Short intervals</td><td>Devnet &amp; functional test quorum suite</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="outputs">7. PQ Outputs, Witness Section &amp; <code>ecdsa_freeze</code></h2>
+<div class="card-grid">
+  <div class="card">
+    <h3 class="card-title">PQ Outputs (<code>dips#202</code>)</h3>
+    <ul>
+      <li><strong>ScriptPubKey:</strong> <code>OP_2 &lt;32-byte Merkle root&gt;</code> (BIP-341-style MAST, leaf version <code>0xd0</code>, tagged hashes <code>DashPQ/leaf</code> and <code>DashPQ/branch</code>).</li>
+      <li><strong>Supported schemes:</strong> SHRINCS (<code>0x01</code>, wallet signs stateless by default), SLH-DSA-SHA2-128s (<code>0x10</code>), ML-DSA-44 (<code>0x20</code>), ML-DSA-65 (<code>0x21</code>), hybrid ECDSA+PQ (<code>0x02</code> / <code>0x03</code>).</li>
+      <li><strong>Key derivation:</strong> Hardened <code>"PQ seed"</code> aligned with <code>key-wallet</code> and <code>dips#206</code>.</li>
+      <li><strong>Address/spent index:</strong> Type <code>3</code> (32-byte key) protected by a <code>'Q'</code> guard record.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3 class="card-title">Witness &amp; <code>ecdsa_freeze</code> (<code>dips#203</code> &amp; <code>dips#202</code>)</h3>
+    <ul>
+      <li><strong>Witness encoding:</strong> BIP-144 per-input witness with <code>scriptSig = OP_RETURN &lt;32B witness hash&gt;</code> so txid still commits to witness (no wtxid).</li>
+      <li><strong>Weight &amp; caps:</strong> Weight = <code>3×base + total</code> (1/4 witness discount); block weight = <code>4×S</code>; witness cap = <code>min(2×S, 4 MB)</code>; protocol <code>70243</code>; <code>MSG_WITNESS_FLAG = 1&lt;&lt;30</code>; stored in <code>blk?????.dat</code>.</li>
+      <li><strong>Dormant <code>ecdsa_freeze</code> (bit 18):</strong> Follow-only in v25.1; once activated by a future release, blocks ECDSA-only spends of UTXOs strictly <strong>&gt; 100 DASH</strong> and legacy ProTx, exempts registered PQ withdrawal spends, keeps ≤ 100 DASH spendable, and never burns frozen coins.</li>
+    </ul>
+  </div>
+</div>
+
+<footer class="footer">
+  <span>Dash PQAI Working Hub · Shared by link (unlisted)</span>
+  <span>Last updated: 7 December 2026</span>
+</footer>
+</main>
+</body>
+</html>

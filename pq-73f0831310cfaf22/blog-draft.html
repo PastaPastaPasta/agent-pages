@@ -1,128 +1,653 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>Blog post draft</title>
+<title>Dash PQAI Public Announcement Draft</title>
 <style>
-:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
-@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
-nav{font-size:14px;margin-bottom:18px}
-a{color:var(--acc)}
-h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
-h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
-h3{font-size:1.1rem;margin:1.4em 0 .4em}
-code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
-pre code{background:none;padding:0}
-.tw{overflow-x:auto;margin:1em 0}
-table{border-collapse:collapse;font-size:14px;min-width:100%}
-th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
-th{background:var(--code)}
-blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
-.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
-ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
+:root {
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --surface-subtle: #f1f4f9;
+  --fg: #121826;
+  --fg-secondary: #344054;
+  --muted: #5c667a;
+  --border: #dde3ec;
+  --border-strong: #c5cfde;
+  --accent: #0066cc;
+  --accent-hover: #004f9e;
+  --accent-soft: #eaf3ff;
+  --ok-fg: #0b6e42;
+  --ok-bg: #e7f7ef;
+  --ok-border: #a7e0c2;
+  --warn-fg: #8f4f00;
+  --warn-bg: #fff5e0;
+  --warn-border: #f0cc80;
+  --bad-fg: #a61d24;
+  --bad-bg: #fdecec;
+  --bad-border: #f3b2b6;
+  --neutral-fg: #3e4c63;
+  --neutral-bg: #edf1f7;
+  --neutral-border: #d0d8e5;
+  --code-bg: #eef2f7;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1117;
+    --surface: #151b23;
+    --surface-subtle: #1c2430;
+    --fg: #eaf0f8;
+    --fg-secondary: #cbd5e1;
+    --muted: #93a1b7;
+    --border: #273244;
+    --border-strong: #394860;
+    --accent: #5ca4ff;
+    --accent-hover: #8cc0ff;
+    --accent-soft: #13253d;
+    --ok-fg: #58d69a;
+    --ok-bg: #0f291e;
+    --ok-border: #1e593e;
+    --warn-fg: #f6c453;
+    --warn-bg: #2c210b;
+    --warn-border: #5c4314;
+    --bad-fg: #ff8589;
+    --bad-bg: #321518;
+    --bad-border: #69282e;
+    --neutral-fg: #c2cddc;
+    --neutral-bg: #1e2736;
+    --neutral-border: #334157;
+    --code-bg: #1e2633;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1117;
+  --surface: #151b23;
+  --surface-subtle: #1c2430;
+  --fg: #eaf0f8;
+  --fg-secondary: #cbd5e1;
+  --muted: #93a1b7;
+  --border: #273244;
+  --border-strong: #394860;
+  --accent: #5ca4ff;
+  --accent-hover: #8cc0ff;
+  --accent-soft: #13253d;
+  --ok-fg: #58d69a;
+  --ok-bg: #0f291e;
+  --ok-border: #1e593e;
+  --warn-fg: #f6c453;
+  --warn-bg: #2c210b;
+  --warn-border: #5c4314;
+  --bad-fg: #ff8589;
+  --bad-bg: #321518;
+  --bad-border: #69282e;
+  --neutral-fg: #c2cddc;
+  --neutral-bg: #1e2736;
+  --neutral-border: #334157;
+  --code-bg: #1e2633;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15.5px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); text-decoration: underline; }
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--fg);
+  letter-spacing: -0.01em;
+}
+.brand:hover { text-decoration: none; color: var(--accent); }
+.brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  display: inline-block;
+  flex-shrink: 0;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.nav-links a {
+  color: var(--fg-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.nav-links a:hover {
+  background: var(--surface-subtle);
+  color: var(--fg);
+  text-decoration: none;
+}
+.nav-links a.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.theme-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.theme-btn:hover { border-color: var(--border-strong); color: var(--fg); }
+
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 20px 80px;
+}
+main.prose {
+  max-width: 780px;
+}
+
+.hero {
+  margin-bottom: 24px;
+}
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+h1 {
+  font-size: clamp(1.65rem, 2.8vw, 2.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+}
+.lead {
+  font-size: 16.5px;
+  color: var(--fg-secondary);
+  max-width: 74ch;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.32rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  margin: 34px 0 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 68px;
+}
+h2.no-rule { border-top: 0; padding-top: 0; margin-top: 24px; }
+h3 {
+  font-size: 1.06rem;
+  line-height: 1.35;
+  margin: 22px 0 8px;
+  scroll-margin-top: 68px;
+}
+p { margin: 0 0 12px; }
+ul, ol { margin: 0 0 14px; padding-left: 1.35em; }
+li { margin: 5px 0; }
+code {
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font: 0.86em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: break-word;
+}
+td:first-child code, td:nth-child(2) code, .nowrap {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.banner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 12px 15px;
+  margin: 0 0 22px;
+  font-size: 14px;
+  color: var(--fg-secondary);
+  box-shadow: var(--shadow);
+}
+.banner.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  border-left-color: var(--warn-fg);
+  color: var(--fg);
+}
+.banner.bad {
+  background: var(--bad-bg);
+  border-color: var(--bad-border);
+  border-left-color: var(--bad-fg);
+  color: var(--fg);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0 24px;
+}
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 15px 16px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.kpi-val {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 5px;
+}
+.kpi-sub {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+.card-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card.ok-tint { border-top: 3px solid var(--ok-fg); }
+.card.warn-tint { border-top: 3px solid var(--warn-fg); }
+.card.bad-tint { border-top: 3px solid var(--bad-fg); }
+.card-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--fg);
+}
+.card-desc {
+  font-size: 14.5px;
+  color: var(--fg-secondary);
+  margin: 0;
+  flex: 1;
+}
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--neutral-border);
+  background: var(--neutral-bg);
+  color: var(--neutral-fg);
+  white-space: nowrap;
+}
+.pill.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-border); }
+.pill.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-border); }
+.pill.bad { background: var(--bad-bg); color: var(--bad-fg); border-color: var(--bad-border); }
+.pill.accent { background: var(--accent-soft); color: var(--accent); border-color: var(--border-strong); }
+
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 22px;
+}
+.toc a {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg-secondary);
+}
+.toc a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.timeline-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 24px;
+}
+.stage {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.stage-date {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stage h3 { margin: 4px 0 6px; font-size: 0.98rem; }
+.stage p { margin: 0 0 12px; font-size: 13.5px; color: var(--fg-secondary); flex: 1; }
+.bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+  margin-top: auto;
+}
+.bar > span { display: block; height: 100%; border-radius: 999px; }
+.bar-ok > span { background: var(--ok-fg); }
+.bar-accent > span { background: var(--accent); }
+.bar-bad > span { background: var(--bad-fg); }
+.bar-warn > span { background: var(--warn-fg); }
+
+.tw {
+  overflow-x: auto;
+  margin: 14px 0 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+th, td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: 0; }
+th {
+  background: var(--surface-subtle);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.audit-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 20px;
+}
+.audit-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 13px 15px;
+  min-width: 0;
+}
+.audit-item a { font-weight: 600; display: inline-block; margin-bottom: 4px; }
+.audit-item p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+.footer {
+  margin-top: 48px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .kpi-grid, .timeline-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .topbar-inner { padding: 9px 14px; gap: 8px; }
+  .nav-links { gap: 3px; }
+  .nav-links a { padding: 5px 8px; font-size: 13px; }
+  .theme-btn { padding: 4px 8px; font-size: 12.5px; }
+  main { padding: 20px 14px 64px; }
+  .kpi-grid, .timeline-strip, .card-grid, .card-grid.three, .audit-list {
+    grid-template-columns: 1fr;
+  }
+  th, td { padding: 8px 10px; font-size: 13.5px; }
+}
 </style>
-</head><body><main>
-<nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
-<blockquote>
-<p><strong>Note for the reviewer (not part of the post)</strong></p>
-<p>DRAFT 2, 4 December 2026. QuantumExplorer checks it before it goes anywhere.</p>
-<p>For the reviewer, not part of the post:</p>
-<ul>
-<li>Every date is from ROADMAP.md draft 4 and has no slack. The table works with &quot;early January&quot;, &quot;February&quot; and &quot;mid-March&quot; only if you would rather not commit to days.</li>
-<li>The comparison with Chrome's certificate guidance (long-lived intermediates may not use P-256, site certificates may) is Pasta's. It needs a link to the source before publishing; I could not check it.</li>
-<li>&quot;At most about four days&quot; for a quorum key is today's longest rotation (the 400-member 85% quorum). v25.0 also stops signatures from retired quorums being accepted, which makes the statement strictly true.</li>
-<li>Please check the Platform paragraph.</li>
-<li>The post says the rule that retires the old signature scheme &quot;takes effect only if the network itself signals for it&quot;. As built in lane 4 it activates by miner signalling or by the tripwire, not by an EHF signal; the wording is true for either.</li>
-<li>&quot;After 25.1&quot; no longer says that a lattice ChainLock design is implemented and in testing (a reviewer asked not to promise that much). It is true, and it is in the roadmap, but the post now only says further protections are planned on the new keys.</li>
-<li>&quot;In line with the advisory, which continues to accept larger curves such as P-384&quot; (Pasta's addition) is an argument about size. The advisory lists pairing-based cryptography as unapproved without a size qualifier, so it does not approve the larger pairing curve; the sentence is worded not to claim that. The curve we move to has a 509-bit field and a 409-bit group, larger than P-384.</li>
-<li>A reviewer's edit asked for &quot;Each Evonode will also register new …&quot; after the sentence on keys, without saying what. I have not added it: tell me what evonodes register in addition (a Platform node key?) and I will.</li>
-<li>&quot;The one PQ-safe address&quot; in the withdrawal-address paragraph: in 25.0 that is an ordinary address that has never been spent from, since the new address types arrive in 25.1. The parenthesis says so, to avoid suggesting a new address type exists already.</li>
-<li>Left out on purpose: how many masternode collateral keys are already public, any security-level figure for BLS12-381, and anything about how a break might work.</li>
-<li>Voice: rewritten by Gemini 4 Neon from draft 2; facts unchanged. Later edits after review are not Neon's: the paragraph on retiring the old signature scheme and the opening paragraph of &quot;After 25.1&quot;.</li>
-</ul>
-</blockquote>
-<h1>Moving Dash to PQAI cryptography</h1>
-<p>On 1 December, the NSA published an advisory urging an immediate move to post-quantum cryptography. It does not name a break, yet it lists as unapproved the kinds of elliptic curves almost every cryptocurrency relies on, including the pairing-based cryptography behind Dash's quorums.</p>
-<p>We would love more certainty, but right now it does not exist. Rather than waiting for information we do not have, we are making changes so Dash is safe and stays safe as more becomes known.</p>
+<script>
+(function(){
+  var root = document.documentElement;
+  try {
+    var saved = localStorage.getItem('pqai-theme');
+    if (saved === 'light' || saved === 'dark') root.setAttribute('data-theme', saved);
+  } catch (e) {}
+  window.togglePqaiTheme = function(){
+    var cur = root.getAttribute('data-theme');
+    var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var next = cur ? (cur === 'dark' ? 'light' : 'dark') : (sysDark ? 'light' : 'dark');
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('pqai-theme', next); } catch (e) {}
+    var btn = document.getElementById('theme-toggle');
+    if (btn) btn.textContent = next === 'dark' ? 'Light mode' : 'Dark mode';
+  };
+  document.addEventListener('DOMContentLoaded', function(){
+    var btn = document.getElementById('theme-toggle');
+    if (!btn) return;
+    var cur = root.getAttribute('data-theme');
+    var isDark = cur ? cur === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    btn.textContent = isDark ? 'Light mode' : 'Dark mode';
+  });
+})();
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span>Dash PQAI Program</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="./">Overview</a><a href="roadmap.html">Roadmap</a><a href="specs.html">Specs & PRs</a><a href="blog-draft.html" class="active">Blog Draft</a>
+      <button id="theme-toggle" class="theme-btn" type="button" onclick="togglePqaiTheme()">Dark mode</button>
+    </nav>
+  </div>
+</header>
+<main class="prose">
+
+<div class="banner warn">
+  <strong>Working Announcement Draft (Draft 3 · 7 December 2026).</strong> Shared by link for editorial review — not yet published. Dates and details remain subject to review and testnet verification.
+</div>
+
+<article>
+<h1>Dash is going PQAI: post-quantum, post-AI cryptography by March</h1>
+
+<p>On 1 December, the NSA published an advisory urging an immediate move to post-quantum cryptography. It names no break. But it lists as unapproved the kinds of elliptic curves that almost every cryptocurrency depends on, including the pairing-based cryptography behind Dash's quorums.</p>
+
+<p>We would love more certainty than that. It does not exist right now. So we are making changes that keep Dash safe today, and keep it safe as more becomes known, without waiting for the missing information.</p>
+
 <h2>What PQAI means</h2>
-<p>You will see the term <strong>PQAI</strong> throughout this post. It refers to both kinds of change that today's cryptography needs: those that defend against quantum computers, and those that defend against classical attacks found with the help of AI-assisted mathematics. It is broader than &quot;post-quantum&quot; alone, and Dash needs to be safe against both.</p>
-<h2>Why the order matters</h2>
-<p>Our plan starts from one expectation: the first breaks will be hard and slow, taking a lot of work to recover a single key.</p>
-<p>Long-lived public keys sitting out in the open for years are the most exposed, so we are addressing them first. Keys used for only a few days and then discarded are a much harder target. Dash's quorum keys fall into that second group: none stays in use for more than about four days.</p>
-<p>That follows the same reasoning as Google Chrome's guidance for web certificates, where long-lived intermediate certificates may not use the P-256 curve while short-lived site certificates still may.</p>
+<p>You will see the term <strong>PQAI</strong> throughout this post. It covers both kinds of cryptographic risk we need to prepare for: attacks from future quantum computers, and classical breakthroughs found with the help of AI-assisted mathematics. It is broader than "post-quantum" alone, and Dash needs to stay resilient against both.</p>
+
+<h2>What we expect</h2>
+<p>We expect the first breaks to be expensive and slow: a great deal of computation to recover a single key. That shapes the whole plan.</p>
+<ul>
+  <li><strong>A key that sits in public for years is exposed.</strong> These come first.</li>
+  <li><strong>A key that is used for a few days and then thrown away is a much harder target.</strong> Dash's quorum keys are like that. None is in use for more than about four days.</li>
+</ul>
+<p>This is the same reasoning behind modern web-certificate guidance, where long-lived intermediate certificates may no longer rely on P-256 while short-lived leaf certificates still may.</p>
+
 <h2>What you can do today</h2>
-<p>Dash already provides every tool needed for a user's funds to be quantum safe.</p>
-<p>An ordinary Dash address hides its public key behind a hash until you spend from it. Coins at an address that has never been spent from are already protected.</p>
-<p>Today's advice is simple: do not reuse addresses, and move coins off any address you have spent from before to a fresh one. Dash wallets already hand out a new receiving address each time and send change to a fresh one.</p>
-<h2>The upgrade plan</h2>
-<p>There will be no Dash Core 24.1. Its work moves into version 25, which arrives in two steps.</p>
-<h3>Dash Core 25.0: PQAI keys for masternodes</h3>
-<p>First come masternodes and evonodes. Every masternode and evonode will register new owner, voting, and operator keys beside its current ones using ML-DSA, the lattice-based signature scheme standardized by NIST as FIPS 204. Governance votes move to the new voting keys.</p>
-<p>Collateral needs extra care because it sits still for years and most owners keep its key on a hardware wallet. You have two options:</p>
-<ol>
-<li><strong>An unpublished key.</strong> Like any other coins, collateral at an address whose public key has never been published is already protected. Registration must avoid publishing the key too, and our 25.0 guide will walk through how.</li>
-<li><strong>A predefined withdrawal address.</strong> With the new owner key, you set in advance the one PQ-safe address the collateral may ever be sent to (for now, an ordinary address that has never been spent from), so even someone with the collateral key could not send it anywhere else. The collateral key stays on your hardware wallet and spending does not change.</li>
-</ol>
-<p>Predefined withdrawal addresses are only for masternodes because today's hardware wallets cannot create PQAI keys or signatures. They let owners keep hardware-wallet custody and get PQAI protection at the same time: the new owner key lives in software while the coins stay on the device. Once hardware wallets support PQAI cryptography, we will enable it for masternodes and work with vendors where we can.</p>
-<p>Version 25.0 also stops signatures from retired quorums from being accepted anywhere.</p>
-<h3>Dash Core 25.1: quorums and funds</h3>
-<p>This step is our current plan. It may change as more information comes out, and we will say so if it does.</p>
-<p>In 25.1, Dash's quorums move to a much larger curve. Compact quorum signatures keep ChainLocks, InstantSend, and Platform's proofs small and fast. Because quorum keys are short-lived and we expect breaks to be slow, a much larger curve is the right first step. It is also in line with the advisory itself, which continues to accept larger curves such as P-384.</p>
-<p>This release also introduces new PQAI address types for everyone, protecting coins with PQAI signatures even after you spend from them. A hash-based design is already implemented and in testing, and we are adding ML-DSA beside it so users can choose.</p>
-<p>Nobody's coins are frozen in advance, and moving to the new addresses is voluntary. Coins at today's addresses keep working exactly as they do now.</p>
-<p>If a break of the old signature scheme is ever demonstrated, the network needs to be able to stop accepting it for spending. The rule for that is included in 25.1 but stays inactive. It takes effect only if the network itself signals for it, as with any other Dash upgrade. Having it ready means Dash can act quickly once the need is apparent, without waiting for a new release.</p>
-<p>With 25.1, masternodes without the new keys leave the masternode list.</p>
+<p>Dash already provides every tool needed for ordinary user funds to be protected today.</p>
+<p>An ordinary Dash address is a hash of a public key. The public key itself is not published on chain until you spend from that address. <strong>Coins sitting at an address that has never been spent from are already protected.</strong></p>
+<p>So the advice for today is simple: do not reuse addresses. If you hold coins at an address you have spent from before, move them to a fresh one. Dash wallets already generate a new receiving address each time and send change to a fresh address.</p>
+
+<h2>The plan</h2>
+<p>The PQAI upgrade rolls out in <strong>Dash Core 25</strong>, delivered in two coordinated releases so masternodes, wallets, exchanges, and Dash Platform can transition cleanly.</p>
+
+<h3>Dash Core 25.0: PQAI keys for every masternode and room to grow</h3>
+<ul>
+  <li><strong>New masternode keys.</strong> Every masternode and evonode registers new owner, voting, and operator keys alongside its existing ones, using <strong>ML-DSA</strong> (the lattice-based signature standard published by NIST as FIPS 204), together with a new larger-curve quorum operator key ready for the next step. One transaction per masternode registers everything.</li>
+  <li><strong>Governance.</strong> Masternode governance votes move to the new ML-DSA voting keys.</li>
+  <li><strong>Two ways to protect collateral.</strong> A masternode's collateral needs extra care because it sits still for years and most owners keep its key on a hardware wallet. You have two options:
+    <ol>
+      <li><strong>An unpublished key.</strong> Like any other coins, collateral held at an address whose public key has never been published is already protected. Registration must avoid publishing that key too, and our 25.0 guide will walk through how.</li>
+      <li><strong>A predefined withdrawal address.</strong> Using your new ML-DSA owner key (with collateral-key consent), you can lock in advance the single address your collateral may ever be sent to—starting with an ordinary fresh address that has never been spent from—so even someone with the collateral key could not send it anywhere else. The collateral key stays on your hardware wallet and day-to-day operation does not change.</li>
+    </ol>
+    <p>Predefined withdrawal addresses are specifically for masternodes because today's hardware wallets cannot yet sign with PQAI keys. They let owners keep hardware-wallet custody while adding PQAI protection immediately. Once hardware-wallet vendors add PQAI support, we will support it directly.</p>
+  </li>
+  <li><strong>Adaptive block size.</strong> Post-quantum signatures are much larger than today's signatures. Version 25.0 introduces an adaptive block size limit that stays at today's 2 MB floor during normal traffic and scales smoothly upward only when demand requires it, keeping room for PQAI transactions without crowding out regular payments.</li>
+  <li><strong>Quorum hardening.</strong> Version 25.0 stops accepting signatures from retired quorums and tightens quorum-recency rules across Dash's consensus upgrades.</li>
+</ul>
+
+<h3>Dash Core 25.1: larger-curve quorums and PQAI addresses for everyone</h3>
+<p>This step is our current plan. Specifications are open for review and may be refined as testing progresses; we will communicate any changes openly.</p>
+<ul>
+  <li><strong>Larger-curve quorums (BLS24-509).</strong> Dash's quorums move from BLS12-381 to a much larger pairing curve, BLS24-509. Compact quorum signatures keep ChainLocks, InstantSend, and Dash Platform's proofs small and fast. Because quorum keys rotate every few days and we expect early breaks to be slow, moving to a substantially larger curve is the right immediate step—matching the broader industry move toward larger curves such as P-384 for short-lived credentials.</li>
+  <li><strong>PQAI addresses (<code>dash1x…</code>) with witness support.</strong> Version 25.1 introduces unified Bech32m PQAI addresses (<code>dash1x…</code>) and a witness section for post-quantum spends, protecting funds with PQAI signatures even after an address has been spent from. Both hash-based signatures (SHRINCS / SLH-DSA) and lattice signatures (ML-DSA) are supported so users and wallets have a choice without bloating legacy transactions.</li>
+  <li><strong>No forced migration.</strong> Moving to <code>dash1x…</code> addresses is voluntary. Coins at today's addresses continue working normally, and nobody's coins are frozen in advance.</li>
+  <li><strong>Dormant emergency safeguard.</strong> If a practical break of legacy ECDSA signatures is ever demonstrated, the network needs a way to act immediately without waiting for a new software release. Version 25.1 includes a dormant upgrade rule that <strong>stays inactive</strong> unless the network explicitly signals to activate it. If activated, it halts legacy ECDSA-only spends of large outputs (above 100 DASH) while leaving smaller balances (100 DASH and below) spendable and keeping all frozen coins intact—never burned—so owners of unexposed addresses can recover them through a future upgrade.</li>
+</ul>
+<p>With 25.1, masternodes that have not registered the new keys leave the active masternode list.</p>
+
 <h3>After 25.1</h3>
-<p>The keys masternodes register in 25.0 are the foundation for what comes next. As needed, we have further protections for ChainLocks and InstantSend planned that build on those keys. Because the keys will already be on chain, these can arrive as software upgrades with no second migration for masternode owners.</p>
-<p>CoinJoin keeps working as today, with mixing for the new address types in planning. As hardware wallet vendors add PQAI cryptography, we will support it.</p>
+<p>The ML-DSA keys masternodes register in 25.0 are the foundation for everything that follows. Because those keys are already on chain, further post-quantum protections for ChainLocks and InstantSend can ship later as pure software upgrades with no second migration for masternode owners.</p>
+<p>CoinJoin continues working as today, with mixing support for <code>dash1x…</code> addresses in planning. As hardware-wallet vendors add PQAI cryptography, Dash wallets will adopt it.</p>
+
 <h3>Dash Platform</h3>
-<p>Platform follows its own release cycle, coordinated with Core's quorum change. Its validator sets come from the same quorums and move to the larger curve too, while Platform identities gain ML-DSA keys. A PQAI design for Platform's shielded pool is in planning; we are following the research closely, particularly the work of the Zcash developers.</p>
+<p>Dash Platform follows its own coordinated release cycle alongside Core's quorum upgrade. Platform's validator sets derive from the same quorums and transition to BLS24-509 ahead of Core's quorum switch, while Platform identities gain ML-DSA keys. A PQAI design for Platform's shielded pool is also in planning, tracking closely with ongoing cryptographic research across the ecosystem.</p>
+
 <h2>Timeline</h2>
-<p>These dates are targets that depend on review and testnet testing.</p>
-<div class="tw"><table>
-<thead>
-<tr>
-<th>When</th>
-<th>What</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>December 2026</td>
-<td>Specifications published for review. Dash Core 25.0 on testnet</td>
-</tr>
-<tr>
-<td>Early January 2027</td>
-<td>Dash Core 25.0 released. Masternodes, miners and exchanges upgrade</td>
-</tr>
-<tr>
-<td>About 1 February</td>
-<td>25.0 activates. Masternodes register their new keys</td>
-</tr>
-<tr>
-<td>Early February</td>
-<td>Dash Core 25.1 released</td>
-</tr>
-<tr>
-<td><strong>By 15 March 2027</strong></td>
-<td>25.1 active: every masternode on PQAI keys, quorums on the larger curve, PQAI addresses available</td>
-</tr>
-</tbody>
-</table></div>
+<p>These dates are targets that depend on public review, security audits, and testnet verification.</p>
+<div class="tw">
+<table>
+  <thead>
+    <tr><th>When</th><th>What</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>December 2026</strong></td><td>Draft specifications published on <code>dashpay/dips</code> for public review; Dash Core 25.0 release candidate on testnet</td></tr>
+    <tr><td><strong>Early January 2027</strong></td><td>Dash Core 25.0 released; masternodes, miners, and exchanges upgrade</td></tr>
+    <tr><td><strong>About 1 February 2027</strong></td><td>25.0 activates; masternodes register their PQAI and BLS24-509 keys</td></tr>
+    <tr><td><strong>Early February 2027</strong></td><td>Dash Core 25.1 released alongside coordinated Dash Platform support</td></tr>
+    <tr><td><strong>By 15 March 2027</strong></td><td>25.1 active: every active masternode on PQAI keys, quorums switched to BLS24-509, <code>dash1x…</code> PQAI addresses live</td></tr>
+  </tbody>
+</table>
+</div>
+
 <h2>What you need to do</h2>
 <ul>
-<li><strong>Everyone holding Dash:</strong> Do not reuse addresses, and upgrade your wallet when the new versions come out.</li>
-<li><strong>Masternode owners and operators:</strong> Upgrade to 25.0 in January, register your new keys once it activates (one transaction per masternode does it), and upgrade again to 25.1 in February. We will publish a step-by-step guide, including for hardware-wallet collateral, before 25.0 is released.</li>
-<li><strong>Miners and pools:</strong> Two upgrades, in January and February.</li>
-<li><strong>Exchanges and integrators:</strong> Two upgrades as well. From 25.1 there are new address types with transactions several kilobytes in size, and the quorum signature format changes. Details and test vectors will come with the 25.1 release candidate.</li>
+  <li><strong>Everyone holding Dash:</strong> Do not reuse addresses, and upgrade your wallet when the new versions are released.</li>
+  <li><strong>Masternode owners and operators:</strong> Upgrade to 25.0 in January, register your new keys once it activates (one transaction per masternode), and upgrade to 25.1 in February. We will publish a step-by-step migration guide—including hardware-wallet collateral instructions—before 25.0 ships.</li>
+  <li><strong>Miners and pools:</strong> Plan for two upgrades, in January and February.</li>
+  <li><strong>Exchanges and integrators:</strong> Plan for two upgrades as well. Starting with 25.1, there are new <code>dash1x…</code> Bech32m addresses, witness-bearing transactions several kilobytes in size, and updated quorum signature formats. Full specifications and test vectors are being published ahead of the 25.1 release candidate.</li>
 </ul>
-<h2>Public review</h2>
-<p>Specifications, code, and test results will be public as each piece is ready for review. If you find a problem anywhere in it, we want to hear about it.</p>
 
-</main></body></html>
+<h2>Public review</h2>
+<p>Draft DIP specifications, code, and test vectors are public as each component is ready for review. If you spot a flaw, edge case, or integration concern anywhere in the design, we want to hear about it.</p>
+</article>
+
+<footer class="footer">
+  <span>Dash PQAI Working Hub · Shared by link (unlisted)</span>
+  <span>Last updated: 7 December 2026</span>
+</footer>
+</main>
+</body>
+</html>

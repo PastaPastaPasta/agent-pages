@@ -27,13 +27,12 @@ blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px 
 ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
 </style>
 </head><body><main>
-<nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change. <strong>Updated 7 December 2026: the masternode owner key is ML-DSA-65, the same level as the operator lattice key (it was ML-DSA-87 in earlier drafts); the voting key stays ML-DSA-44.</strong> Figures for ML-DSA-87 below are kept only as a comparison.</div>
+<nav><a href="./">Overview</a> · <a href="roadmap.html">Roadmap (v3)</a> · <a href="specs.html">Specs &amp; PRs</a></nav>
+<div class="banner"><strong>Historical baseline snapshot (4 December 2026).</strong> Preserved codebase-reading audit from before the 5–7 December architecture consolidation. <strong>Superseded design notes (as of 7 December 2026):</strong> masternode owner key is <strong>ML-DSA-65</strong> (ML-DSA-87 dropped), voting stays ML-DSA-44, registration uses a single <code>ProUpPqTx</code> (type 19) with <code>K=576</code> withdrawal enforcement; features activate under <code>pqai</code> (v25.0) and <code>pqai2</code> (v25.1); the secp256k1 tripwire was replaced by dormant EHF <code>ecdsa_freeze</code> (&gt;100 DASH); PQ outputs use unified DIP-0018 <code>dash1x…</code> Bech32m addresses; adaptive block size moved to v25.0; ChainLock certificates are archived for post-v25.1. See the current <a href="roadmap.html">Roadmap (v3)</a> and <a href="specs.html">Specs &amp; PRs</a>.</div>
 <h1>Audit A1: masternode registration, keys, collateral, the masternode list, MNAUTH</h1>
-<p>Source: Dash Core develop <code>342df2f4418</code>, read-only at
-<code>&lt;lane worktree&gt;</code>. All <code>file:line</code> references are to
+<p>Source: Dash Core develop <code>342df2f4418</code>, read-only checkout. All <code>file:line</code> references are to
 that tree. Evidence marks: <strong>[R]</strong> I traced it by reading the code cited. <strong>[I]</strong> I inferred it
-(from a DIP, a lane document, <code>platform-impact.md</code>, or protocol knowledge outside this tree), and it
+(from a DIP draft, earlier Platform impact analysis, or protocol knowledge outside this tree), and it
 was not traced here. Nothing was built or run.</p>
 <p>Constants used below:</p>
 <ul>
@@ -166,7 +165,7 @@ keys.</li>
 </tr>
 <tr>
 <td>O2</td>
-<td><strong>Owner key on Platform.</strong> Platform derives the masternode owner identity's OWNER key (<code>ECDSA_HASH160</code>) from <code>keyIDOwner</code>, and its TRANSFER key from the payout address (<code>platform-impact.md</code> M1, M2) [I]</td>
+<td><strong>Owner key on Platform.</strong> Platform derives the masternode owner identity's OWNER key (<code>ECDSA_HASH160</code>) from <code>keyIDOwner</code>, and its TRANSFER key from the payout address (earlier Platform impact analysis M1, M2) [I]</td>
 <td>ECDSA, same key as O1</td>
 <td>Public at the first Platform transition the key signs (credit withdrawals of Evo masternodes) [I]</td>
 <td>Platform: withdraw that identity's credits. Core: as O1, because it is the same key.</td>
@@ -253,7 +252,7 @@ keys.</li>
 <td><strong><code>platformNodeID</code></strong> = hash160 of the evonode's Tenderdash Ed25519 node key (<code>providertx.h:154</code>); Core checks only non-null and uniqueness (<code>providertx.cpp:280-282</code>, <code>specialtxman.cpp:1423-1428, 1545-1551</code>) and <strong>never verifies a signature</strong> [R]</td>
 <td>Ed25519 node key on the evonode's server</td>
 <td>Public in Tenderdash's P2P handshake [I]</td>
-<td>(a) and (b): impersonate the evonode's Tenderdash node identity on Platform P2P. Not consensus: Platform votes are BLS quorum shares (<code>platform-impact.md</code> T1) [I]. (c): Tenderdash sessions use ephemeral X25519 [I], so recorded traffic is readable, and it is low value.</td>
+<td>(a) and (b): impersonate the evonode's Tenderdash node identity on Platform P2P. Not consensus: Platform votes are BLS quorum shares (earlier Platform impact analysis T1) [I]. (c): Tenderdash sessions use ephemeral X25519 [I], so recorded traffic is readable, and it is low value.</td>
 </tr>
 <tr>
 <td>H1</td>
@@ -350,12 +349,12 @@ keys.</li>
 <td><strong>A one-time bootstrap to a post-quantum owner key</strong> (§3.3); from then on every owner-authorised change is checked against it and the ECDSA owner key is dead <strong>at once</strong>, not at v25.1. Store a 32-byte hash of the PQ key in the state and reveal the key in each owner transaction (owner transactions are rare).</td>
 <td>ProUpRegTx payload +2,420 / 3,309 / 4,627 (sig) +1,312 / 1,952 / 2,592 (key) for ML-DSA-44/65/87, under <code>MAX_TX_EXTRA_PAYLOAD</code> in every case (§3.4 table). State +33 B per masternode. Verification 0.04 to 0.11 ms</td>
 <td>Consensus, new type or version; activates by height or EHF</td>
-<td>Lane 4 for a PQ payout; Platform (new key type for the owner identity, <code>platform-impact.md</code> §3)</td>
+<td>Lane 4 for a PQ payout; Platform (new key type for the owner identity, earlier Platform impact analysis §3)</td>
 <td><strong>v25.0</strong> (every owner must act). Medium.</td>
 </tr>
 <tr>
 <td>O2</td>
-<td>Platform: owner identity gains a PQ key type; Core keeps reporting the new key id in <code>protx</code> JSON in <strong>new fields</strong> (Platform parses <code>ownerAddress</code> as 20 bytes and fails as a whole otherwise, <code>platform-impact.md</code> M3) [I]</td>
+<td>Platform: owner identity gains a PQ key type; Core keeps reporting the new key id in <code>protx</code> JSON in <strong>new fields</strong> (Platform parses <code>ownerAddress</code> as 20 bytes and fails as a whole otherwise, earlier Platform impact analysis M3) [I]</td>
 <td>—</td>
 <td>Platform protocol</td>
 <td>Platform team</td>
@@ -474,13 +473,13 @@ keys.</li>
 its switch the owner can no longer change the operator (<code>bad-protx-bls24-operator-bound</code>)
 because the owner key is secp256k1. <strong>Open:</strong> owner and voting keys, the collateral, ProRegTx
 replacement (C4: a collateral-key holder replaces the masternode and its BLS24-509 key with
-it), and a deadline (DECISION.md item 3: &quot;neither is built&quot;).</li>
+it), and a deadline (early planning note: neither was built yet).</li>
 <li><strong>Lane 3</strong> (<code>dip-chainlock-certificates.md</code>): a per-masternode ML-DSA-65 or XMSS attestation
 key, registered with <code>ProUpAttTx</code> (type 13, payload limit raised to 33,000 for that type), named
 in the list entry by a 41-byte record. <strong>Open:</strong> it states that after its freeze &quot;a registration
 that carries attestation keys under an owner authorisation that is itself post-quantum ...
 belongs to the lane that replaces owner and payout keys&quot;. That lane is §3.3 here.</li>
-<li><strong>Lane 4</strong> (<code>dip-pq-outputs-tripwire.md</code> &quot;Masternodes, special transactions and governance&quot;):
+<li><strong>Lane 4</strong> (early PQ outputs draft &quot;Masternodes, special transactions and governance&quot;):
 PQ payout and collateral scripts from <code>PQMasternodePayoutHeight</code>; at its retirement it refuses
 ProUpRegTx, external-collateral ProRegTx, shared-masternode transactions, ProUpServTx and
 ProUpRevTx, and stops PoSe and superblocks. <strong>Open:</strong> it never replaces the owner, voting or
@@ -634,7 +633,7 @@ gets a new proTxHash and goes to the back of the payment queue (<code>CompareByL
 uses <code>nRegisteredHeight</code> until first paid, <code>deterministicmns.cpp:134-144</code>). It is not confirmed,
 and so not eligible for quorums, for 15 blocks (<code>chainparams.cpp:189</code>; <code>BeginListForBlock</code>,
 <code>specialtxman.cpp:404-413</code>). On Platform, the owner identity id is the proTxHash
-(<code>platform-impact.md</code> M1), so the masternode gets a new identity [I]. A &quot;collateral migration&quot;
+(earlier Platform impact analysis M1), so the masternode gets a new identity [I]. A &quot;collateral migration&quot;
 transaction that spends the old collateral into a new (PQ) collateral and keeps the entry would
 avoid that. It is not needed for v25.0.</p>
 <p>Side effect to accept: anyone with the collateral key can spend it <strong>to the lock destination</strong>,
@@ -802,7 +801,7 @@ that every consumer already respects:</p>
 <code>LLMQ_100_67</code> needs 100 valid Evo masternodes; if fewer than 100 Evo masternodes upgrade by <code>D</code>,
 Platform's quorum cannot form [I].</li>
 <li><strong>Light clients</strong> see <code>isValid = false</code> in the simplified entry, as for any ban.</li>
-<li>It also gives lanes 1 and 2 the fallback their switch lacks (DECISION.md item 3: &quot;a fallback
+<li>It also gives lanes 1 and 2 the fallback their switch lacks (early planning note: &quot;a fallback
 height ... with PoSe pressure on masternodes without a key; neither is built&quot;).</li>
 </ul>
 <h3>3.6 Claim 6 (37:55 to 39:10): light clients must download every key</h3>
@@ -864,7 +863,7 @@ hash). The record itself is <code>scheme || startHeight || keyId || sinceHeight<
 for XMSS, so an ML-DSA slot needs only 33 or 37 bytes. The cheapest answer is not to reuse it but
 to <strong>make the operator lattice key the same key as lane 3's ML-DSA attestation key</strong>: then
 nothing new is in the entry at all. Lane 3's review notes that an old client parses a keyed diff
-silently and wrongly, without a protocol-version bump (DECISION.md, lane 3 round 4); any new
+silently and wrongly, without a protocol-version bump (early ChainLock certificate prototype testing); any new
 field needs that bump.</p>
 <h2>4. Things nobody has listed</h2>
 <ol>
@@ -894,7 +893,7 @@ commitment.</li>
 <li><strong>No proof of possession for BLS12-381 operator keys</strong> (<code>specialtxman.cpp:1414-1416</code>), relevant
 to aggregated member signatures (for A2).</li>
 <li><strong>Platform derives masternode identity keys from owner, voting and payout key hashes</strong>
-(<code>platform-impact.md</code> M1, M2) [I], so signatures on Platform expose them. Platform also parses
+(earlier Platform impact analysis M1, M2) [I], so signatures on Platform expose them. Platform also parses
 <code>ownerAddress</code>/<code>votingAddress</code> as 20-byte addresses and fails on anything else (M3) [I]: new PQ
 key ids must go into <strong>new</strong> JSON fields of <code>protx info</code>/<code>list</code>/<code>listdiff</code>, never into the
 existing ones.</li>
@@ -925,7 +924,7 @@ comment).</li>
 <td>PQ owner key in a software wallet; the collateral stays on the hardware wallet behind a lock to a fresh P2PKH there; move it to a PQ output when lane 4 and wallets support it. <strong>Say so to owners.</strong></td>
 </tr>
 <tr>
-<td>Masternodes whose owners do not act by the deadline (lost keys, absent owners; mainnet lost 29% of registrations in a year, DECISION.md)</td>
+<td>Masternodes whose owners do not act by the deadline (lost keys, absent owners; mainnet saw ~29% registration churn over a year in earlier data)</td>
 <td>No authority exists that can migrate them</td>
 <td>Ban at <code>D</code> (§3.5). Their <strong>exposed</strong> collaterals (all external ones) are stealable after a break: only lane 4's retirement (freezing ECDSA-only spends) protects them, with its costs. <strong>Accept and state the risk.</strong></td>
 </tr>

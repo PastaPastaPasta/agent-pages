@@ -27,8 +27,8 @@ blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px 
 ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
 </style>
 </head><body><main>
-<nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change. <strong>Updated 7 December 2026: the masternode owner key is ML-DSA-65, the same level as the operator lattice key (it was ML-DSA-87 in earlier drafts); the voting key stays ML-DSA-44.</strong> Figures for ML-DSA-87 below are kept only as a comparison.</div>
+<nav><a href="./">Overview</a> · <a href="roadmap.html">Roadmap (v3)</a> · <a href="specs.html">Specs &amp; PRs</a></nav>
+<div class="banner"><strong>Historical baseline snapshot (4 December 2026).</strong> Preserved codebase-reading audit from before the 5–7 December architecture consolidation. <strong>Superseded design notes (as of 7 December 2026):</strong> masternode owner key is <strong>ML-DSA-65</strong> (ML-DSA-87 dropped), voting stays ML-DSA-44, registration uses a single <code>ProUpPqTx</code> (type 19) with <code>K=576</code> withdrawal enforcement; features activate under <code>pqai</code> (v25.0) and <code>pqai2</code> (v25.1); the secp256k1 tripwire was replaced by dormant EHF <code>ecdsa_freeze</code> (&gt;100 DASH); PQ outputs use unified DIP-0018 <code>dash1x…</code> Bech32m addresses; adaptive block size moved to v25.0; ChainLock certificates are archived for post-v25.1. See the current <a href="roadmap.html">Roadmap (v3)</a> and <a href="specs.html">Specs &amp; PRs</a>.</div>
 <h1>Audit A4: funds, scripts, the wallet, hardware wallets, transport, trust anchors and limits</h1>
 <p>Reading audit of Dash Core develop at <code>342df2f4418</code> (worktree <code>t3-568abde5-13389f6ec7c18d24</code>), 4 December 2026.
 No build and no tests were run. Every code statement carries a <code>file:line</code> in that tree.</p>
@@ -53,7 +53,7 @@ No build and no tests were run. Every code statement carries a <code>file:line</
 <em>[One item unrelated to quantum exposure is withheld from this shared copy.]</em></li>
 </ol>
 <h2>1. What lane 4 covers in this area, and what it leaves</h2>
-<p>Read from <code>dips/dip-pq-outputs-tripwire.md</code> and <code>DECISION.md</code>; not re-reviewed.</p>
+<p>Read from early PQ outputs draft and planning notes; not re-reviewed.</p>
 <div class="tw"><table>
 <thead>
 <tr>

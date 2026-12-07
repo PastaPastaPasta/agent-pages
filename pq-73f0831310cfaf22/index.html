@@ -1,41 +1,670 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>Dash post-quantum plan: working documents</title>
+<title>Dash PQAI Program — Overview</title>
 <style>
-:root{--bg:#fbfbf9;--fg:#1c1d1f;--mut:#5d6470;--line:#d9dbe0;--code:#f0f1f3;--acc:#1c5fb8;--note:#fff6dc}
-@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e7ea;--mut:#9aa1ad;--line:#30343c;--code:#1f2228;--acc:#7fb2ff;--note:#33290c}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:980px;margin:0 auto;padding:24px 16px 80px}
-nav{font-size:14px;margin-bottom:18px}
-a{color:var(--acc)}
-h1{font-size:1.7rem;line-height:1.25;margin:.2em 0 .6em}
-h2{font-size:1.3rem;margin:1.8em 0 .5em;padding-top:.6em;border-top:1px solid var(--line)}
-h3{font-size:1.1rem;margin:1.4em 0 .4em}
-code{background:var(--code);padding:.1em .3em;border-radius:4px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-pre{background:var(--code);padding:12px;border-radius:6px;overflow-x:auto}
-pre code{background:none;padding:0}
-.tw{overflow-x:auto;margin:1em 0}
-table{border-collapse:collapse;font-size:14px;min-width:100%}
-th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}
-th{background:var(--code)}
-blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px solid #d6a400;border-radius:4px}
-.banner{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-bottom:18px}
-ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
-</style>
-</head><body><main>
+:root {
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --surface-subtle: #f1f4f9;
+  --fg: #121826;
+  --fg-secondary: #344054;
+  --muted: #5c667a;
+  --border: #dde3ec;
+  --border-strong: #c5cfde;
+  --accent: #0066cc;
+  --accent-hover: #004f9e;
+  --accent-soft: #eaf3ff;
+  --ok-fg: #0b6e42;
+  --ok-bg: #e7f7ef;
+  --ok-border: #a7e0c2;
+  --warn-fg: #8f4f00;
+  --warn-bg: #fff5e0;
+  --warn-border: #f0cc80;
+  --bad-fg: #a61d24;
+  --bad-bg: #fdecec;
+  --bad-border: #f3b2b6;
+  --neutral-fg: #3e4c63;
+  --neutral-bg: #edf1f7;
+  --neutral-border: #d0d8e5;
+  --code-bg: #eef2f7;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1117;
+    --surface: #151b23;
+    --surface-subtle: #1c2430;
+    --fg: #eaf0f8;
+    --fg-secondary: #cbd5e1;
+    --muted: #93a1b7;
+    --border: #273244;
+    --border-strong: #394860;
+    --accent: #5ca4ff;
+    --accent-hover: #8cc0ff;
+    --accent-soft: #13253d;
+    --ok-fg: #58d69a;
+    --ok-bg: #0f291e;
+    --ok-border: #1e593e;
+    --warn-fg: #f6c453;
+    --warn-bg: #2c210b;
+    --warn-border: #5c4314;
+    --bad-fg: #ff8589;
+    --bad-bg: #321518;
+    --bad-border: #69282e;
+    --neutral-fg: #c2cddc;
+    --neutral-bg: #1e2736;
+    --neutral-border: #334157;
+    --code-bg: #1e2633;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1117;
+  --surface: #151b23;
+  --surface-subtle: #1c2430;
+  --fg: #eaf0f8;
+  --fg-secondary: #cbd5e1;
+  --muted: #93a1b7;
+  --border: #273244;
+  --border-strong: #394860;
+  --accent: #5ca4ff;
+  --accent-hover: #8cc0ff;
+  --accent-soft: #13253d;
+  --ok-fg: #58d69a;
+  --ok-bg: #0f291e;
+  --ok-border: #1e593e;
+  --warn-fg: #f6c453;
+  --warn-bg: #2c210b;
+  --warn-border: #5c4314;
+  --bad-fg: #ff8589;
+  --bad-bg: #321518;
+  --bad-border: #69282e;
+  --neutral-fg: #c2cddc;
+  --neutral-bg: #1e2736;
+  --neutral-border: #334157;
+  --code-bg: #1e2633;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
 
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
-<h1>Dash post-quantum plan: working documents</h1><p>Start with the roadmap. The audits are the evidence behind it; the lane briefs say what is being built.</p><ul class="docs"><li><a href="roadmap.html">Roadmap to 15 March 2027</a><br><span class="d">Two releases, dates, workstreams, 17 decisions, risks</span></li>
-<li><a href="blog-draft.html">Blog post draft</a><br><span class="d">Public announcement, draft 2 in Neon&#x27;s voice, for review before it goes out</span></li>
-<li><a href="audit-a1-masternodes.html">Audit A1: masternode keys, collateral, mnauth</a><br><span class="d">Registration, owner, voting and operator keys, the collateral, light-client lists</span></li>
-<li><a href="audit-a2-quorums.html">Audit A2: quorums, DKG, ChainLocks, InstantSend, EHF</a><br><span class="d">What each quorum message is signed by, key lifetimes, emergency triggers</span></li>
-<li><a href="audit-a3-governance-coinjoin.html">Audit A3: governance, sporks, CoinJoin</a><br><span class="d">Vote signing and sizes, sporks on mainnet, mixing with post-quantum coins</span></li>
-<li><a href="audit-a4-wallet-funds.html">Audit A4: funds, wallet, hardware wallets, transport</a><br><span class="d">Scripts, key derivation, limits, the witness section, BIP324</span></li>
-<li><a href="audit-a5-platform.html">Audit A5: Platform consensus</a><br><span class="d">Validator sets, asset locks and withdrawals, masternode identities, the shielded pool, a dated plan</span></li>
-<li><a href="lane5-brief.html">Lane 5 brief: masternode lattice keys and the collateral lock</a><br><span class="d">What the v25.0 consensus work was asked to build</span></li>
-<li><a href="lane6-brief.html">Lane 6 brief: small hardening changes for v25.0</a><br><span class="d">Age bounds on quorum signatures and policy defaults</span></li></ul>
-</main></body></html>
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15.5px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { color: var(--accent-hover); text-decoration: underline; }
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--fg);
+  letter-spacing: -0.01em;
+}
+.brand:hover { text-decoration: none; color: var(--accent); }
+.brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  display: inline-block;
+  flex-shrink: 0;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.nav-links a {
+  color: var(--fg-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.nav-links a:hover {
+  background: var(--surface-subtle);
+  color: var(--fg);
+  text-decoration: none;
+}
+.nav-links a.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.theme-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.theme-btn:hover { border-color: var(--border-strong); color: var(--fg); }
+
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 20px 80px;
+}
+main.prose {
+  max-width: 780px;
+}
+
+.hero {
+  margin-bottom: 24px;
+}
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+h1 {
+  font-size: clamp(1.65rem, 2.8vw, 2.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+}
+.lead {
+  font-size: 16.5px;
+  color: var(--fg-secondary);
+  max-width: 74ch;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.32rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  margin: 34px 0 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 68px;
+}
+h2.no-rule { border-top: 0; padding-top: 0; margin-top: 24px; }
+h3 {
+  font-size: 1.06rem;
+  line-height: 1.35;
+  margin: 22px 0 8px;
+  scroll-margin-top: 68px;
+}
+p { margin: 0 0 12px; }
+ul, ol { margin: 0 0 14px; padding-left: 1.35em; }
+li { margin: 5px 0; }
+code {
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font: 0.86em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: break-word;
+}
+td:first-child code, td:nth-child(2) code, .nowrap {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.banner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 12px 15px;
+  margin: 0 0 22px;
+  font-size: 14px;
+  color: var(--fg-secondary);
+  box-shadow: var(--shadow);
+}
+.banner.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  border-left-color: var(--warn-fg);
+  color: var(--fg);
+}
+.banner.bad {
+  background: var(--bad-bg);
+  border-color: var(--bad-border);
+  border-left-color: var(--bad-fg);
+  color: var(--fg);
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0 24px;
+}
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 15px 16px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.kpi-val {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 5px;
+}
+.kpi-sub {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+.card-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card.ok-tint { border-top: 3px solid var(--ok-fg); }
+.card.warn-tint { border-top: 3px solid var(--warn-fg); }
+.card.bad-tint { border-top: 3px solid var(--bad-fg); }
+.card-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--fg);
+}
+.card-desc {
+  font-size: 14.5px;
+  color: var(--fg-secondary);
+  margin: 0;
+  flex: 1;
+}
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--neutral-border);
+  background: var(--neutral-bg);
+  color: var(--neutral-fg);
+  white-space: nowrap;
+}
+.pill.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-border); }
+.pill.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-border); }
+.pill.bad { background: var(--bad-bg); color: var(--bad-fg); border-color: var(--bad-border); }
+.pill.accent { background: var(--accent-soft); color: var(--accent); border-color: var(--border-strong); }
+
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 22px;
+}
+.toc a {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg-secondary);
+}
+.toc a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.timeline-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 24px;
+}
+.stage {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.stage-date {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stage h3 { margin: 4px 0 6px; font-size: 0.98rem; }
+.stage p { margin: 0 0 12px; font-size: 13.5px; color: var(--fg-secondary); flex: 1; }
+.bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+  margin-top: auto;
+}
+.bar > span { display: block; height: 100%; border-radius: 999px; }
+.bar-ok > span { background: var(--ok-fg); }
+.bar-accent > span { background: var(--accent); }
+.bar-bad > span { background: var(--bad-fg); }
+.bar-warn > span { background: var(--warn-fg); }
+
+.tw {
+  overflow-x: auto;
+  margin: 14px 0 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+th, td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+tr:last-child td { border-bottom: 0; }
+th {
+  background: var(--surface-subtle);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.audit-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 20px;
+}
+.audit-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 13px 15px;
+  min-width: 0;
+}
+.audit-item a { font-weight: 600; display: inline-block; margin-bottom: 4px; }
+.audit-item p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+.footer {
+  margin-top: 48px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .kpi-grid, .timeline-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .topbar-inner { padding: 9px 14px; gap: 8px; }
+  .nav-links { gap: 3px; }
+  .nav-links a { padding: 5px 8px; font-size: 13px; }
+  .theme-btn { padding: 4px 8px; font-size: 12.5px; }
+  main { padding: 20px 14px 64px; }
+  .kpi-grid, .timeline-strip, .card-grid, .card-grid.three, .audit-list {
+    grid-template-columns: 1fr;
+  }
+  th, td { padding: 8px 10px; font-size: 13.5px; }
+}
+</style>
+<script>
+(function(){
+  var root = document.documentElement;
+  try {
+    var saved = localStorage.getItem('pqai-theme');
+    if (saved === 'light' || saved === 'dark') root.setAttribute('data-theme', saved);
+  } catch (e) {}
+  window.togglePqaiTheme = function(){
+    var cur = root.getAttribute('data-theme');
+    var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var next = cur ? (cur === 'dark' ? 'light' : 'dark') : (sysDark ? 'light' : 'dark');
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('pqai-theme', next); } catch (e) {}
+    var btn = document.getElementById('theme-toggle');
+    if (btn) btn.textContent = next === 'dark' ? 'Light mode' : 'Dark mode';
+  };
+  document.addEventListener('DOMContentLoaded', function(){
+    var btn = document.getElementById('theme-toggle');
+    if (!btn) return;
+    var cur = root.getAttribute('data-theme');
+    var isDark = cur ? cur === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    btn.textContent = isDark ? 'Light mode' : 'Dark mode';
+  });
+})();
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span>Dash PQAI Program</a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="./" class="active">Overview</a><a href="roadmap.html">Roadmap</a><a href="specs.html">Specs & PRs</a><a href="blog-draft.html">Blog Draft</a>
+      <button id="theme-toggle" class="theme-btn" type="button" onclick="togglePqaiTheme()">Dark mode</button>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="hero">
+  <div class="eyebrow"><span class="pill accent">Updated 7 December 2026</span><span>Working Plan · Shared by Link</span></div>
+  <h1>Dash PQAI Cryptography Upgrade</h1>
+  <p class="lead">Post-quantum and post-AI cryptographic hardening for Dash Core and Dash Platform targeting <strong>15 March 2027</strong>: ML-DSA masternode keys, adaptive block size, BLS24-509 quorums, unified <code>dash1x…</code> PQAI outputs with witness support, and a dormant emergency ECDSA freeze backstop.</p>
+</div>
+
+<div class="banner">
+  <strong>Working documentation, not a final public announcement.</strong> All wire formats, DIPs, and PR statuses below reflect settled decisions through <strong>7 December 2026</strong>: ML-DSA-65 owner &amp; operator keys, ML-DSA-44 voting keys, single <code>ProUpPqTx</code> (type 19), unified DIP-0018 <code>dash1x…</code> addresses, flat <code>cbTx</code> v5/v6, and a dormant <code>ecdsa_freeze</code> (&gt;100 DASH) EHF deployment replacing the earlier secp256k1 tripwire.
+</div>
+
+<section class="kpi-grid" aria-label="Program status summary">
+  <div class="kpi">
+    <div class="kpi-label">Target Completion</div>
+    <div class="kpi-val">15 Mar 2027</div>
+    <div class="kpi-sub">Core v25.0 (~1 Feb) &amp; Core v25.1 (8–15 Mar)</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Core Groundwork</div>
+    <div class="kpi-val">2 Merged · 4 Open</div>
+    <div class="kpi-sub"><code>#8317</code> &amp; <code>#8303</code> merged; <code>#8334</code>, <code>#8349</code>, <code>#8313</code>, draft <code>#8310</code> open</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Public DIP Drafts</div>
+    <div class="kpi-val">8 Core + 3 Related</div>
+    <div class="kpi-sub"><code>dips#199–#205</code>, <code>#208</code> open on <code>dashpay/dips</code></div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Critical Path Gate</div>
+    <div class="kpi-val" style="color:var(--bad-fg)">Platform BLS24</div>
+    <div class="kpi-sub">Must ship &amp; activate (67% vote) before Core schedules <code>pqai2</code></div>
+  </div>
+</section>
+
+<h2 class="no-rule">Release Readiness Overview</h2>
+<div class="timeline-strip">
+  <div class="stage">
+    <div class="stage-top"><span class="pill ok">Done</span><span class="stage-date">6–7 Dec 2026</span></div>
+    <h3>Deployment Groundwork</h3>
+    <p>EHF deployment <code>pqai</code> (bit 16) and coin-age relay fee floor merged to <code>develop</code> (<code>#8317</code>, <code>#8303</code>). Public DIPs opened.</p>
+    <div class="bar bar-ok"><span style="width:100%"></span></div>
+  </div>
+  <div class="stage">
+    <div class="stage-top"><span class="pill accent">In Progress</span><span class="stage-date">Active ~1 Feb 2027</span></div>
+    <h3>Dash Core v25.0 (<code>pqai</code>)</h3>
+    <p>Code freeze 18 Dec. Adaptive block size (<code>#8334</code>), quorum hardening (<code>#8349</code>, <code>#8313</code>, EHF rule), <code>src/bls24</code> C subtree, and <code>ProUpPqTx</code> type 19 ML-DSA keys.</p>
+    <div class="bar bar-accent"><span style="width:45%"></span></div>
+  </div>
+  <div class="stage">
+    <div class="stage-top"><span class="pill bad">Hard Gate</span><span class="stage-date">Jan – Feb 2027</span></div>
+    <h3>Platform &amp; Rust Stack</h3>
+    <p>Standalone Rust BLS24-509 verifier, <code>rust-dashcore</code>, <code>tenderdash</code>, Drive &amp; dashmate support must activate 9–18 days ahead of <code>pqai2</code>.</p>
+    <div class="bar bar-bad"><span style="width:15%"></span></div>
+  </div>
+  <div class="stage">
+    <div class="stage-top"><span class="pill warn">Spec Ready</span><span class="stage-date">Active 8–15 Mar 2027</span></div>
+    <h3>Dash Core v25.1 (<code>pqai2</code>)</h3>
+    <p>BLS24-509 quorums &amp; 80% switch, <code>dash1x…</code> PQAI outputs, BIP-144 witness discount, and dormant <code>ecdsa_freeze</code> (&gt;100 DASH) rule.</p>
+    <div class="bar bar-warn"><span style="width:30%"></span></div>
+  </div>
+</div>
+
+<h2>Core Documents</h2>
+<div class="card-grid three">
+  <article class="card">
+    <div><span class="pill accent">v3 · Authoritative</span></div>
+    <h3 class="card-title"><a href="roadmap.html">Technical &amp; Release Roadmap</a></h3>
+    <p class="card-desc">Full architecture through 15 March 2027: threat-model honesty (what PQAI covers vs does not cover), release schedule, wire formats, Platform hard gate, open owner decisions, and risks.</p>
+    <div class="card-meta"><span>Updated 7 Dec 2026</span><a href="roadmap.html">Open roadmap →</a></div>
+  </article>
+  <article class="card">
+    <div><span class="pill ok">Live Tracker</span></div>
+    <h3 class="card-title"><a href="specs.html">Specifications, Wire Formats &amp; PRs</a></h3>
+    <p class="card-desc">Clickable index of all <code>dashpay/dips</code> drafts and <code>dashpay/dash</code> PRs, frozen wire parameters (<code>ProUpPqTx</code>, DIP-0018 <code>dash1x…</code>, BLS24-509 quorums, witness, <code>ecdsa_freeze</code>), and ecosystem status.</p>
+    <div class="card-meta"><span>8 DIPs · 6 Core PRs</span><a href="specs.html">Open specs →</a></div>
+  </article>
+  <article class="card">
+    <div><span class="pill warn">Editorial Review</span></div>
+    <h3 class="card-title"><a href="blog-draft.html">Public Announcement Draft (Draft 3)</a></h3>
+    <p class="card-desc">Plain-language public post explaining PQAI, what holders can do today, Dash Core 25.0 and 25.1, Platform coordination, and the dormant emergency safeguard.</p>
+    <div class="card-meta"><span>Refreshed 7 Dec 2026</span><a href="blog-draft.html">Read draft →</a></div>
+  </article>
+</div>
+
+<h2>Historical Baseline Audits (4 December 2026)</h2>
+<p>These five codebase-reading audits established the cryptographic baseline on Dash Core <code>develop</code> and Dash Platform on 4 December 2026. Each page is preserved intact for technical reference and carries an updated 7 December banner listing every design decision that changed afterward.</p>
+<div class="audit-list">
+  <div class="audit-item">
+    <a href="audit-a1-masternodes.html">Audit A1: Masternode Registration, Keys, Collateral &amp; MNAUTH</a>
+    <p>Collateral root authority, owner/voting/operator key exposure, predefined withdrawal covenant, and simplified MN list sizing.</p>
+  </div>
+  <div class="audit-item">
+    <a href="audit-a2-quorums.html">Audit A2: Quorums, DKG, ChainLocks, InstantSend &amp; EHF</a>
+    <p>LLMQ rotation windows, retired-quorum acceptance risks, EHF quorum roles, and emergency switch properties.</p>
+  </div>
+  <div class="audit-item">
+    <a href="audit-a3-governance-coinjoin.html">Audit A3: Governance, Sporks, CoinJoin &amp; AuxPoW</a>
+    <p>Governance vote signatures, proposal payees, spork authority, CoinJoin coordination, and payload size bounds.</p>
+  </div>
+  <div class="audit-item">
+    <a href="audit-a4-wallet-funds.html">Audit A4: Wallet, User Funds, Addresses &amp; Indexes</a>
+    <p>Unexposed P2PKH safety, PQ input/witness sizes, key derivation, and address/spent index compatibility.</p>
+  </div>
+  <div class="audit-item">
+    <a href="audit-a5-platform.html">Audit A5: Dash Platform Consensus (Drive, Tenderdash, SDKs)</a>
+    <p>Drive, Tenderdash, <code>rust-dashcore</code>, <code>base-sdk</code>, dashmate key wiring, and Protocol 16/17 activation sequencing.</p>
+  </div>
+</div>
+
+<footer class="footer">
+  <span>Dash PQAI Working Hub · Shared by link (unlisted)</span>
+  <span>Last updated: 7 December 2026</span>
+</footer>
+</main>
+</body>
+</html>

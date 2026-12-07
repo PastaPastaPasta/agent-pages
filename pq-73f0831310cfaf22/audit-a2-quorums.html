@@ -27,11 +27,11 @@ blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px 
 ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
 </style>
 </head><body><main>
-<nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change. <strong>Updated 7 December 2026: the masternode owner key is ML-DSA-65, the same level as the operator lattice key (it was ML-DSA-87 in earlier drafts); the voting key stays ML-DSA-44.</strong> Figures for ML-DSA-87 below are kept only as a comparison.</div>
+<nav><a href="./">Overview</a> · <a href="roadmap.html">Roadmap (v3)</a> · <a href="specs.html">Specs &amp; PRs</a></nav>
+<div class="banner"><strong>Historical baseline snapshot (4 December 2026).</strong> Preserved codebase-reading audit from before the 5–7 December architecture consolidation. <strong>Superseded design notes (as of 7 December 2026):</strong> masternode owner key is <strong>ML-DSA-65</strong> (ML-DSA-87 dropped), voting stays ML-DSA-44, registration uses a single <code>ProUpPqTx</code> (type 19) with <code>K=576</code> withdrawal enforcement; features activate under <code>pqai</code> (v25.0) and <code>pqai2</code> (v25.1); the secp256k1 tripwire was replaced by dormant EHF <code>ecdsa_freeze</code> (&gt;100 DASH); PQ outputs use unified DIP-0018 <code>dash1x…</code> Bech32m addresses; adaptive block size moved to v25.0; ChainLock certificates are archived for post-v25.1. See the current <a href="roadmap.html">Roadmap (v3)</a> and <a href="specs.html">Specs &amp; PRs</a>.</div>
 <h1>Audit A2: quorums, DKG, signing, ChainLocks, InstantSend, EHF signals, asset unlocks</h1>
 <p>Reading audit of Dash Core develop at <code>342df2f4418</code> (worktree <code>t3-568abde5-13389f6ec7c18d24</code>), 4 December 2026. Nothing was built or run. Every <code>file:line</code> is in that tree unless it names a document under ``.</p>
-<p>Markers: <strong>[read]</strong> traced by reading the code at the cited lines; <strong>[inferred]</strong> follows from code I read but I did not trace every step or run it; <strong>[doc]</strong> taken from a lane DIP or <code>platform-impact.md</code>; <strong>[not checked]</strong> outside this tree or not verified.</p>
+<p>Markers: <strong>[read]</strong> traced by reading the code at the cited lines; <strong>[inferred]</strong> follows from code I read but I did not trace every step or run it; <strong>[doc]</strong> taken from an early DIP draft or Platform impact analysis; <strong>[not checked]</strong> outside this tree or not verified.</p>
 <h2>0. Facts everything below uses</h2>
 <p>Mainnet quorum types and roles (<code>src/kernel/chainparams.cpp:295-303</code>, parameters in <code>src/llmq/params.h</code>, enabled set in <code>src/validation.cpp:6911-6935</code>). Mainnet makes 576 blocks a day (<code>nPowTargetSpacing</code> 2.5 min, <code>src/kernel/chainparams.cpp:213</code>).</p>
 <div class="tw"><table>
@@ -208,7 +208,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <p>What none of the three covers, and is the subject of most of this file:</p>
 <ol>
 <li>Acceptance of signatures from <strong>any historical quorum</strong>: EHF signals, InstantSend locks and <code>platformban</code> have no age bound today (section 4, claim 2). This decides whether &quot;not long-living&quot; is true at all.</li>
-<li>The <strong>EHF role on mainnet is <code>LLMQ_400_85</code></strong>, not the ChainLock type. Lane 1's DIP says <code>llmq_400_85</code> &quot;has no role on mainnet today&quot; (<code>dips/dip-bls-larger-curve.md</code>, section &quot;Quorum types and scheme selection&quot;) and maps &quot;ChainLocks, EHF&quot; to <code>llmq_400_60</code>; <code>src/kernel/chainparams.cpp:303</code> sets <code>llmqTypeMnhf = LLMQ_400_85</code>. Lane 1 also does not support 400-member BLS24 shapes, so its design has no mainnet home for the EHF role yet.</li>
+<li>The <strong>EHF role on mainnet is <code>LLMQ_400_85</code></strong>, not the ChainLock type. Lane 1's DIP says <code>llmq_400_85</code> &quot;has no role on mainnet today&quot; (early BLS24-509 draft, section &quot;Quorum types and scheme selection&quot;) and maps &quot;ChainLocks, EHF&quot; to <code>llmq_400_60</code>; <code>src/kernel/chainparams.cpp:303</code> sets <code>llmqTypeMnhf = LLMQ_400_85</code>. Lane 1 also does not support 400-member BLS24 shapes, so its design has no mainnet home for the EHF role yet.</li>
 <li><strong>Who can collect the encrypted shares</strong>: any peer, via <code>QWATCH</code> (section 3, row R2).</li>
 <li><strong>Light-client limits</strong> if operator keys or <code>membersSig</code> become lattice-sized: <code>mnlistdiff</code> would exceed 3 MiB (section 4, claim 1).</li>
 <li><strong>EHF as an emergency trigger</strong> (claim 3), and the <strong>InstantSend fallback</strong> (claim 5).</li>
@@ -563,7 +563,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tr>
 <tr>
 <td>R16</td>
-<td>Platform signing via <code>quorum platformsign</code>: <code>rpc/quorums.cpp:518-581,633-651</code>; Tenderdash commits, vote extensions, withdrawals [doc: <code>platform-impact.md</code> T1-T16, W1-W4, S1]</td>
+<td>Platform signing via <code>quorum platformsign</code>: <code>rpc/quorums.cpp:518-581,633-651</code>; Tenderdash commits, vote extensions, withdrawals [doc: earlier Platform impact analysis T1-T16, W1-W4, S1]</td>
 <td>share of the <code>LLMQ_100_67</code> key; recovered 96 B signature in every Platform commit and proof</td>
 <td>public</td>
 <td>(b): forge Platform commits and every GroveDB proof that SDKs and light clients accept (one 96-byte signature authenticates any answer); with the shares (DL of each public share) also Tenderdash votes. (a): Platform keeps two months of keys (<code>params.h:480</code>); proofs of old heights can be forged with an old key [inferred]</td>
@@ -782,7 +782,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li>Bound islock acceptance to the current and previous cycle.</li>
 <li>Require an active quorum for EHF signals (consensus, from a height) and for <code>platformban</code>.</li>
 </ol>
-<p>One warning from the lanes' history (DECISION.md, &quot;InstantSend at a boundary was wrong … seven times&quot;): a lock acceptance rule that depends on the receiver's tip can split nodes around a cycle boundary. The bound must keep the same one-cycle grace as <code>IsQuorumActive</code>. It should be reviewed for exactly that before it ships; ChainLocks resolve a split, but only while ChainLocks themselves are sound.</p>
+<p>One warning from the lanes' history (earlier prototype testing repeatedly hit cycle-boundary InstantSend bugs): a lock acceptance rule that depends on the receiver's tip can split nodes around a cycle boundary. The bound must keep the same one-cycle grace as <code>IsQuorumActive</code>. It should be reviewed for exactly that before it ships; ChainLocks resolve a split, but only while ChainLocks themselves are sound.</p>
 <h3>Claim 3. Activations by EHF, including a pre-built switch to a lattice fallback (31:26-32:44, 33:41-34:04)</h3>
 <p><strong>The mechanism is real; as an emergency switch it is the wrong tool.</strong> Traced:</p>
 <ul>
@@ -868,7 +868,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>Platform proposer selection / validator-set rotation</td>
 <td>Drive's choice among Core's active Platform quorums</td>
-<td><strong>not traced</strong> (outside this tree; <code>platform-impact.md</code> D2 does not say how the next quorum is chosen)</td>
+<td><strong>not traced</strong> (outside this tree; earlier Platform impact analysis D2 does not say how the next quorum is chosen)</td>
 <td>-</td>
 </tr>
 <tr>
@@ -941,12 +941,12 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tbody>
 </table></div>
 <p>Verification is not the problem: 45 × 0.066 ms ≈ 3 ms per lock, 150 s of CPU a day at 50,000 locks. Bandwidth and abuse are the problem. A 200-byte transaction would cause about 150 kB of mandatory relay to every node, a 750× amplifier for spam floods like 3 December's.</p>
-<p>Smaller quorums do not rescue it. At 20 / 15, an adversary holding 20 % of masternodes stalls a given quorum with 6 seats with probability about 0.2 (binomial, my arithmetic), against about 0.13 for 16 of 60 today. Asset lock proofs would carry the certificate inside a Platform state transition (<code>platform-impact.md</code> A1), whose size limit I did not check.</p>
+<p>Smaller quorums do not rescue it. At 20 / 15, an adversary holding 20 % of masternodes stalls a given quorum with 6 seats with probability about 0.2 (binomial, my arithmetic), against about 0.13 for 16 of 60 today. Asset lock proofs would carry the certificate inside a Platform state transition (earlier Platform impact analysis A1), whose size limit I did not check.</p>
 <p>Lane 3's batching sketch (one certificate per interval over a Merkle root of locked txids) cuts the per-transaction cost [doc]. It needs a new lock format, signer state for conflicts, wallet and Platform proof formats, and is unbuilt; it cannot be designed, reviewed and deployed by March.</p>
 <p>Honest options:</p>
 <ol>
 <li><strong>Keep BLS locks (BLS24-509 from v25.1) and bound acceptance</strong> (claim 2): margin, not quantum safety. With quantum-safe ChainLocks (lane 3), a forged lock can deceive a recipient only until the next ChainLock (one or two blocks) and stall honest blocks only until then.</li>
-<li><strong>Switch InstantSend off on a non-BLS, non-spork trigger</strong> (claim 3: BLS tripwire, lane 4's tripwire, or a height). Merchants and exchanges wait for a ChainLock (about 2.5 to 5 minutes). Platform uses chain asset lock proofs, which carry no signature (<code>platform-impact.md</code> A4) but need ChainLocks to advance Platform's core height. The existing spork switch is secp256k1-signed (row R21), so it is not a quantum-safe off switch.</li>
+<li><strong>Switch InstantSend off on a non-BLS, non-spork trigger</strong> (claim 3: BLS tripwire, lane 4's tripwire, or a height). Merchants and exchanges wait for a ChainLock (about 2.5 to 5 minutes). Platform uses chain asset lock proofs, which carry no signature (earlier Platform impact analysis A4) but need ChainLocks to advance Platform's core height. The existing spork switch is secp256k1-signed (row R21), so it is not a quantum-safe off switch.</li>
 <li><strong>Post-quantum per-lock certificates</strong>: not by March.</li>
 </ol>
 <p>Recommendation: (1) now, with (2) armed in v25.0 and documented to merchants as the behaviour on a trigger.</p>
@@ -964,7 +964,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <tr>
 <td>Tenderdash</td>
 <td><code>quorum platformsign</code> share size (96 B checked), <code>quorum info</code> (48 B keys), <code>quorum verify</code>, commit format (<code>threshold_block_signature</code> 96 B, <code>MaxVoteBytesBLS12381</code>), validator public key type <code>bls12381</code> in protobuf, state-sync authentication, its light client</td>
-<td>[doc] <code>platform-impact.md</code> T1-T16</td>
+<td>[doc] earlier Platform impact analysis T1-T16</td>
 </tr>
 <tr>
 <td>Drive</td>
@@ -1042,7 +1042,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tr>
 <tr>
 <td>ChainLocks</td>
-<td>only lane 3 is post-quantum; its attester set only shrinks after the freeze and misses locks after about six months [doc: DECISION.md]</td>
+<td>only lane 3 is post-quantum; its attester set only shrinks after the freeze and misses locks after about six months [early planning estimate]</td>
 <td>lane 3 if its exit is built; otherwise BLS24-509, and ChainLocks off by consensus on the trigger (PoW finality, deeper confirmations)</td>
 </tr>
 <tr>

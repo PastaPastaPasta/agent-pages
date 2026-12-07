@@ -27,8 +27,8 @@ blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px 
 ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
 </style>
 </head><body><main>
-<nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change. <strong>Updated 7 December 2026: the masternode owner key is ML-DSA-65, the same level as the operator lattice key (it was ML-DSA-87 in earlier drafts); the voting key stays ML-DSA-44.</strong></div>
+<nav><a href="./">Overview</a> · <a href="roadmap.html">Roadmap (v3)</a> · <a href="specs.html">Specs &amp; PRs</a></nav>
+<div class="banner"><strong>Historical baseline snapshot (4 December 2026).</strong> Preserved codebase-reading audit from before the 5–7 December architecture consolidation. <strong>Superseded design notes (as of 7 December 2026):</strong> masternode owner key is <strong>ML-DSA-65</strong> (ML-DSA-87 dropped), voting stays ML-DSA-44, registration uses a single <code>ProUpPqTx</code> (type 19) with <code>K=576</code> withdrawal enforcement; features activate under <code>pqai</code> (v25.0) and <code>pqai2</code> (v25.1); the secp256k1 tripwire was replaced by dormant EHF <code>ecdsa_freeze</code> (&gt;100 DASH); PQ outputs use unified DIP-0018 <code>dash1x…</code> Bech32m addresses; adaptive block size moved to v25.0; ChainLock certificates are archived for post-v25.1. See the current <a href="roadmap.html">Roadmap (v3)</a> and <a href="specs.html">Specs &amp; PRs</a>.</div>
 <h1>Audit A5: Platform consensus (Drive, Tenderdash, the protocol library, rust-dashcore)</h1>
 <p>Status: reading audit, 4 December 2026. Nothing was built, run, fetched or changed in any checkout.
 Input for QuantumExplorer (Platform owner) and for the roadmap; nothing here is to be implemented
@@ -44,7 +44,7 @@ by this audit.</p>
 </thead>
 <tbody>
 <tr>
-<td>dashpay/platform <code>&lt;workspace&gt;/platform</code></td>
+<td>dashpay/platform <code>dashpay/platform</code></td>
 <td><code>7fa955a74d2f</code> = tag <code>v5.1.0-rc.2</code> (detached, 26 Nov 2026), protocol version 15 (<code>packages/rs-platform-version/src/version/mod.rs:37</code>)</td>
 <td>the checkout as it stands</td>
 </tr>
@@ -54,9 +54,9 @@ by this audit.</p>
 <td>read with <code>git show</code> / <code>git grep</code> on the local ref, no checkout and no fetch. This is where ML-DSA-65 identity keys (#6354, merged 2 Dec) and the emergency switches (#6395, #6410, #6416) live</td>
 </tr>
 <tr>
-<td>dashpay/tenderdash <code>&lt;workspace&gt;/tenderdash</code></td>
+<td>dashpay/tenderdash <code>dashpay/tenderdash</code></td>
 <td><code>932168ff1b5f</code> (<code>v1.8-dev</code>)</td>
-<td>Platform pins <code>tenderdash-abci</code> tag <code>v2.0.0-dev.2</code> (<code>packages/rs-drive-abci/Cargo.toml:54</code>); the signing path was compared against <code>origin/master</code> in <code>platform-impact.md</code> §1.11</td>
+<td>Platform pins <code>tenderdash-abci</code> tag <code>v2.0.0-dev.2</code> (<code>packages/rs-drive-abci/Cargo.toml:54</code>); the signing path was compared against <code>origin/master</code> in earlier Platform impact analysis §1.11</td>
 </tr>
 <tr>
 <td>dashpay/rust-dashcore</td>
@@ -70,18 +70,18 @@ by this audit.</p>
 </tr>
 <tr>
 <td>Dash Core</td>
-<td>develop <code>342df2f4418</code> (this worktree)</td>
+<td>develop <code>342df2f4418</code> (read-only checkout)</td>
 <td>for the Core side of each interface</td>
 </tr>
 <tr>
-<td>Lane DIPs, <code>platform-impact.md</code>, <code>LANE5-masternode-keys.md</code>, call transcript</td>
+<td>Early DIP drafts, Platform impact notes, and masternode-keys working brief</td>
 <td>as of 4 Dec 19:00</td>
-<td><code>dips/dip-pq-masternode-keys.md</code> (lane 5) <strong>does not exist yet</strong>, so lane 5's RPC shapes are requirements below, not facts</td>
+<td>the PQ masternode keys draft <strong>does not exist yet</strong>, so lane 5's RPC shapes are requirements below, not facts</td>
 </tr>
 </tbody>
 </table></div>
 <p>Marks: <strong>[code]</strong> I opened the file and read the lines cited. <strong>[doc]</strong> from a document named there.
-<strong>[prior]</strong> taken from <code>platform-impact.md</code> and not re-read by me. <strong>[inferred]</strong> my conclusion,
+<strong>[prior]</strong> taken from earlier Platform impact analysis and not re-read by me. <strong>[inferred]</strong> my conclusion,
 not tested. <strong>not checked</strong> means exactly that.</p>
 <p>Paths: <code>pf/</code> = <code>platform/packages/</code>, <code>pf5.2:</code> = the same path on <code>origin/v5.2-dev</code>, <code>td/</code> =
 tenderdash, <code>rdc/</code> = rust-dashcore at <code>3905d948</code>, <code>bsdk/</code> = base-sdk at <code>89828032</code>, <code>core/</code> =
@@ -122,7 +122,7 @@ four repositories [code: grep]. Moving Platform at Core's switch also needs a Co
 behaviour that does not exist yet (§7).</li>
 </ol>
 <h2>2. Inventory table</h2>
-<p>One row per distinct use. Columns follow <code>AUDIT-COMMON.md</code>:</p>
+<p>One row per distinct use. Columns follow the shared audit schema:</p>
 <ul>
 <li><strong>Where</strong>: where it is produced and verified, and what carries it.</li>
 <li><strong>Primitive / key</strong>: the scheme, the key, and who holds it.</li>
@@ -166,7 +166,7 @@ keys. That distinction recurs below.</p>
 <td>BLS12-381 threshold share; key = this member's DKG secret share of the Platform quorum, held by Core on the evonode (operator's server). Per-quorum, lives as long as Core keeps the share (<code>keepOldKeys</code> = 2 months, <code>params.h:480</code>)</td>
 <td>Each member's <code>pubKeyShare</code> is public (from the verification vector; <code>quorum info</code>) from the commitment's block on</td>
 <td>(a) Nothing live: by the time one share key is broken the quorum has left the active set. (b) Breaking 67 share keys, or simply the <strong>quorum key</strong> (C2), lets the attacker sign any vote → equivocate, i.e. two valid commits at one height. Honest full nodes execute blocks themselves and refuse invalid state transitions [inferred from Drive's block execution]. So no theft from honest validators' state, but a fork for light clients and syncing nodes, and a halt if honest validators see conflicting commits (not checked what Tenderdash does on a double-signed commit by a threshold key). (c) None: nothing secret</td>
-<td>Swap the curve (BLS24-509, Core lane 1). Smallest change that is actually post-quantum: individual ML-DSA validator signatures (<code>platform-impact.md</code> §2.3 P-b/P-c), a redesign</td>
+<td>Swap the curve (BLS24-509, Core lane 1). Smallest change that is actually post-quantum: individual ML-DSA validator signatures (earlier Platform impact analysis §2.3 P-b/P-c), a redesign</td>
 <td>BLS24: share 96→64 B; verifying one share costs 6.8 ms instead of 0.65 ms, so 100 validators × 2 vote types = <strong>1.36 s of one core per round</strong> instead of 0.13 s, plus 0.68 s per vote extension per round. Batch verification (one multi-pairing per message) would cut it [inferred]. The permit budget <code>VerificationBudget</code> was sized for BLS12-381 timings and must be retuned (not checked how)</td>
 <td>Consensus (Tenderdash consensus version + Platform protocol version)</td>
 <td>Lane 1 Platform type (142 mainnet, 119 testnet), Core RPC across the switch (§7 item R3), BLS24 in Go (C9)</td>
@@ -246,7 +246,7 @@ keys. That distinction recurs below.</p>
 </tr>
 <tr>
 <td>C8</td>
-<td><strong>Random beacon</strong> (unmerged Tenderdash branch, <code>platform-impact.md</code> §1.11) [prior]</td>
+<td><strong>Random beacon</strong> (unmerged Tenderdash branch, earlier Platform impact analysis §1.11) [prior]</td>
 <td>Uniqueness of the threshold signature</td>
 <td>—</td>
 <td>Biasable output if the key is forged</td>
@@ -313,7 +313,7 @@ keys. That distinction recurs below.</p>
 </tr>
 <tr>
 <td>V3</td>
-<td><strong>Chain asset-lock proof</strong> <code>{core_chain_locked_height, out_point}</code>, checked against Core <code>getrawtransaction</code> (<code>platform-impact.md</code> A4) [prior]</td>
+<td><strong>Chain asset-lock proof</strong> <code>{core_chain_locked_height, out_point}</code>, checked against Core <code>getrawtransaction</code> (earlier Platform impact analysis A4) [prior]</td>
 <td>No signature; rests on V1</td>
 <td>—</td>
 <td>Only through V1</td>
@@ -337,7 +337,7 @@ keys. That distinction recurs below.</p>
 </tr>
 <tr>
 <td>V5</td>
-<td><strong>Quorum lists and keys</strong> <code>quorum listextended</code> / <code>quorum info</code> (<code>platform-impact.md</code> D1–D3) [prior]. Types are rust-dashcore <code>QuorumType</code> enum members; unknown names become <code>UNKNOWN</code> and are refused in config [prior]</td>
+<td><strong>Quorum lists and keys</strong> <code>quorum listextended</code> / <code>quorum info</code> (earlier Platform impact analysis D1–D3) [prior]. Types are rust-dashcore <code>QuorumType</code> enum members; unknown names become <code>UNKNOWN</code> and are refused in config [prior]</td>
 <td>BLS12-381 quorum keys</td>
 <td>Public</td>
 <td>via C, V1, V2</td>
@@ -588,9 +588,9 @@ An attacker who forges unlocks bypasses Platform entirely and meets only Core's 
 <li><strong>What a larger curve or a lattice fallback changes.</strong> BLS24-509 changes sizes only (payload v3,
 −30 B) and moves the break to a larger quantum machine. Lane 3's lattice fallback (certificates of
 per-member signatures) would make each withdrawal carry a certificate of 67 ML-DSA-65 signatures:
-67 × 3,309 = 222 kB per unlock, above <code>MAX_TX_EXTRA_PAYLOAD = 10,000</code> (<code>core/src/consensus/consensus.h:22</code>) [code]. Lane 3 raised its own type to 33,000 B [doc LANE5 brief], still far
+67 × 3,309 = 222 kB per unlock, above <code>MAX_TX_EXTRA_PAYLOAD = 10,000</code> (<code>core/src/consensus/consensus.h:22</code>) [code]. Lane 3 raised its own type to 33,000 B [early masternode-keys brief], still far
 below. So it needs either a relayed-beside-the-transaction design or an aggregated proof
-(<code>platform-impact.md</code> I2). Withdrawals have no post-quantum form before 15 March.</li>
+(earlier Platform impact analysis I2). Withdrawals have no post-quantum form before 15 March.</li>
 </ul>
 <h3>2.6 The shielded pool</h3>
 <p>Deployed from protocol 12 (<code>pf/rs-platform-version/src/version/feature_initial_protocol_versions.rs:4</code>); token pools from
@@ -776,19 +776,19 @@ preimage resistance suffices.</li>
 <td>—</td>
 </tr>
 <tr>
-<td>Earlier desk analysis (<code>platform-impact.md</code>): &quot;No post-quantum key type exists&quot; (K1); &quot;pause shielded transitions by protocol version&quot;; &quot;neither [trigger] exists for this purpose today&quot; (§3)</td>
+<td>Earlier desk analysis (earlier Platform impact analysis): &quot;No post-quantum key type exists&quot; (K1); &quot;pause shielded transitions by protocol version&quot;; &quot;neither [trigger] exists for this purpose today&quot; (§3)</td>
 <td><strong>Outdated</strong>: protocol 16 on v5.2-dev has <code>ML_DSA_65</code> and evonode-voted emergency switches that act in one block</td>
 <td>§2.4, M5, S1</td>
 </tr>
 </tbody>
 </table></div>
-<h2>4. Corrections to <code>platform-impact.md</code></h2>
+<h2>4. Corrections to earlier Platform impact analysis</h2>
 <ol>
 <li><strong>BLS24-509 sizes are inverted</strong> (§2.1 &quot;key 64 B, signature 255 B&quot;, &quot;+159 bytes per proof and
 +16 bytes per quorum key&quot;). Lane 1: public key 256 B in G2, signature 64 B in G1. So: proof
 <strong>−32 B</strong>, cached quorum key <strong>+208 B</strong>, ChainLock 132 → 102 B, InstantSend lock −32 B, asset
 unlock payload 145 → 115 B, validator set +208 B per member. Verification ~10× slower
-(6.8 ms against 0.65 ms, <code>AUDIT-COMMON.md</code>).</li>
+(6.8 ms against 0.65 ms, shared benchmark table).</li>
 <li>K1 (&quot;no post-quantum key type&quot;) and §3 (no trigger, pause &quot;by protocol version&quot;) are outdated
 for the 5.2 line: see M5, K4, S1.</li>
 <li>A2/A3 understate the InstantSend path: the transaction itself comes from the client and Core is
@@ -832,7 +832,7 @@ the switch. It saves only the Tenderdash and SDK signature work, and it leaves w
 proofs and <code>platformban</code> forgeable.</p>
 <h2>6. Dated plan for Platform to be on the new rules when v25.1 activates</h2>
 <p>Dates: Core v25.0 code-complete 18 Dec, final ~5 Jan, active ~1 Feb; v25.1 final ~8 Feb, active
-by 15 Mar (LANE5 brief) [doc]. Platform activation takes two epochs after 67% have upgraded (§3).</p>
+by 15 Mar (early masternode-keys brief) [doc]. Platform activation takes two epochs after 67% have upgraded (§3).</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -938,7 +938,7 @@ release, and it is not optional. The role moves in a later Core deployment.</p>
 </tr>
 <tr>
 <td>R7</td>
-<td>KATs for BLS24 (<code>contrib/bls24/reference.py</code>) and for ML-DSA as Core signs it (context strings per role, LANE5 brief §5). Platform's ML-DSA uses the empty context and the deterministic variant (K4), so a Platform verifier of Core-made lattice signatures (M5) must be told Core's context string</td>
+<td>KATs for BLS24 (<code>contrib/bls24/reference.py</code>) and for ML-DSA as Core signs it (context strings per role, early masternode-keys brief §5). Platform's ML-DSA uses the empty context and the deterministic variant (K4), so a Platform verifier of Core-made lattice signatures (M5) must be told Core's context string</td>
 <td>C9, M5</td>
 <td>Now</td>
 </tr>
@@ -956,11 +956,11 @@ release, and it is not optional. The role moves in a later Core deployment.</p>
 <tbody>
 <tr>
 <td>Platform consensus (C1–C3), proofs (C5), withdrawals (C6), <code>platformban</code> (C7)</td>
-<td>BLS24-509 is a larger elliptic curve, margin not safety. The post-quantum form (individual ML-DSA validator signatures or certificates, <code>platform-impact.md</code> P-b/P-c) is a Tenderdash and SDK redesign, with 222 kB commits and per-unlock certificates above Core's payload limit</td>
+<td>BLS24-509 is a larger elliptic curve, margin not safety. The post-quantum form (individual ML-DSA validator signatures or certificates, earlier Platform impact analysis P-b/P-c) is a Tenderdash and SDK redesign, with 222 kB commits and per-unlock certificates above Core's payload limit</td>
 <td>Move to BLS24 if the dates hold. On a break: <code>StopTransfersToCore</code> and <code>AssetLockFunding</code> (v5.2-dev), and <strong>Core refusing Platform asset unlocks</strong>. Say publicly that Platform proofs are not post-quantum</td>
 </tr>
 <tr>
-<td>Light-client trust roots (O2, S4 in <code>platform-impact.md</code>)</td>
+<td>Light-client trust roots (O2, S4 in earlier Platform impact analysis)</td>
 <td>WebPKI and BLS ChainLock chains</td>
 <td>Pin quorum keys from an own node; accept and say so</td>
 </tr>

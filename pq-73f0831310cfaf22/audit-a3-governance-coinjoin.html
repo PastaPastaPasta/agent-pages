@@ -27,10 +27,10 @@ blockquote{margin:1em 0;padding:8px 14px;background:var(--note);border-left:4px 
 ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-size:14px}
 </style>
 </head><body><main>
-<nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change. <strong>Updated 7 December 2026: the masternode owner key is ML-DSA-65, the same level as the operator lattice key (it was ML-DSA-87 in earlier drafts); the voting key stays ML-DSA-44.</strong> Figures for ML-DSA-87 below are kept only as a comparison.</div>
+<nav><a href="./">Overview</a> · <a href="roadmap.html">Roadmap (v3)</a> · <a href="specs.html">Specs &amp; PRs</a></nav>
+<div class="banner"><strong>Historical baseline snapshot (4 December 2026).</strong> Preserved codebase-reading audit from before the 5–7 December architecture consolidation. <strong>Superseded design notes (as of 7 December 2026):</strong> masternode owner key is <strong>ML-DSA-65</strong> (ML-DSA-87 dropped), voting stays ML-DSA-44, registration uses a single <code>ProUpPqTx</code> (type 19) with <code>K=576</code> withdrawal enforcement; features activate under <code>pqai</code> (v25.0) and <code>pqai2</code> (v25.1); the secp256k1 tripwire was replaced by dormant EHF <code>ecdsa_freeze</code> (&gt;100 DASH); PQ outputs use unified DIP-0018 <code>dash1x…</code> Bech32m addresses; adaptive block size moved to v25.0; ChainLock certificates are archived for post-v25.1. See the current <a href="roadmap.html">Roadmap (v3)</a> and <a href="specs.html">Specs &amp; PRs</a>.</div>
 <h1>Audit A3: governance, sporks, CoinJoin and other masternode-signed messages</h1>
-<p>Source: Dash Core develop <code>342df2f4418</code>, read-only at <code>&lt;lane worktree&gt;</code>. Every <code>file:line</code> is relative to its <code>src/</code> directory. Nothing was built or run. The numbers come from the measured table in <code>AUDIT-COMMON.md</code> and from serialisations computed from the code.</p>
+<p>Source: Dash Core develop <code>342df2f4418</code>, read-only checkout. Every <code>file:line</code> is relative to its <code>src/</code> directory. Nothing was built or run. The numbers come from the measured table in the shared cryptographic size table and from serialisations computed from the code.</p>
 <p>Tags: <strong>[traced]</strong> means read in the code; <strong>[inferred]</strong> means a conclusion from code that was read but not exercised; <strong>[not verified]</strong> means ecosystem knowledge or an assumption that was not checked here.</p>
 <p>Mainnet scale used throughout: about 3,000 masternodes (one vote message each; an evonode carries weight 4 in the tally, <code>evo/dmn_types.h:33,38</code>, but still sends one message). No mainnet node was available, so proposal counts and participation are <strong>assumptions</strong>: 40 live proposals per cycle as &quot;realistic&quot;, 100 as &quot;high&quot;, and 3,000 voters per proposal as the upper bound. Check them with <code>gobject list</code> / <code>gobject getcurrentvotes</code> on a mainnet node.</p>
 <hr />
@@ -62,7 +62,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>New voting key type (ML-DSA) registered by a new ProTx version (A1). The vote carries a scheme-tagged signature verified against the <strong>full public key stored in the deterministic list</strong>. Remove the size-based key dispatch (<code>governance.cpp:46-49</code>) and the 65/96-byte parse limit (<code>vote.h:216-220</code>). Define a domain-separated signature hash in place of the message-magic string. After a cutover height, refuse ECDSA votes. <strong>Interim</strong>: none in code. Tell owners to separate the voting key from the owner key (a ProUpRegTx today), which protects the owner key and not the vote</td>
 <td>Per vote 150 B → 2,507 B (ML-DSA-44) / 3,396 B (65) / 4,714 B (87). Per proposal at 3,000 voters 0.45 → 7.5 / 10.2 / 14.1 MB. Per cycle at 40 proposals 18 → 301 / 408 / 566 MB. Verification is faster than today (0.040 ms against an ECDSA recovery). Details in §2</td>
 <td>Governance validity decides whether a superblock is triggered, and superblock payees are <strong>block validity at the tip</strong> (<code>validation.cpp:2556-2592</code>, <code>governance/superblock.cpp:523-527</code>). Acceptance of new votes and refusal of old ones must activate <strong>by height or deployment</strong>, never as local policy</td>
-<td>A1 ProTx with a PQ voting key; the wallet's PQ key type (A4); external voting tools; Platform's masternode voter identities (<code>platform-impact.md</code> M2)</td>
+<td>A1 ProTx with a PQ voting key; the wallet's PQ key type (A4); external voting tools; Platform's masternode voter identities (earlier Platform impact analysis M2)</td>
 <td><strong>v25.0</strong>: owners need a full superblock cycle (about 29 days) to register keys and re-vote. Medium (one to two weeks in Core) plus the ecosystem</td>
 </tr>
 <tr>
@@ -232,7 +232,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <td>none needed for value. Accepting PQ collateral inputs needs <code>:472</code> and the size/fee issue in §2.5</td>
 <td>§2.5</td>
 <td>P2P policy</td>
-<td>Fee floor (PLAN.md §2.5)</td>
+<td>Fee floor (the relay-fee floor plan)</td>
 <td>can wait</td>
 </tr>
 <tr>
@@ -542,7 +542,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li>Mixing transactions are zero-fee: the 0.1 DASH <code>dstx</code> fee delta pays for them (C2). PQ mixing would multiply free block use by 4 to 40.</li>
 </ul>
 <h3>2.5 Collaterals against the fee floor</h3>
-<p>This section notes only where sizes change PLAN.md §2.5.</p>
+<p>This section notes only where sizes change the relay-fee floor plan.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -592,7 +592,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tbody>
 </table></div>
 <ul>
-<li><strong>CoinJoin collateral.</strong> PLAN.md already says a charged collateral of 10,000 duffs is below a 100 duff/B floor for P2PKH. With PQ inputs it is below the floor by 7 to 80 times, so &quot;raise the collateral&quot; would mean 0.004 to 0.008 DASH per session. The exemption route is the only one that scales. Moot until CoinJoin takes PQ inputs (C3), which it cannot by March.</li>
+<li><strong>CoinJoin collateral.</strong> The relay-fee floor plan already notes a charged collateral of 10,000 duffs is below a 100 duff/B floor for P2PKH. With PQ inputs it is below the floor by 7 to 80 times, so &quot;raise the collateral&quot; would mean 0.004 to 0.008 DASH per session. The exemption route is the only one that scales. Moot until CoinJoin takes PQ inputs (C3), which it cannot by March.</li>
 <li><strong>Governance collateral.</strong> Fees stay negligible against the 1 DASH burn, even at 100 duff/B with an SLH-DSA input. The only blocker is the P2PKH-or-unspendable output rule (<code>collateral.cpp:25</code>, G4).</li>
 </ul>
 <hr />
@@ -754,13 +754,13 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h3>Claim 6 (84:25 to 84:50): the 100 duff/B floor against governance and CoinJoin collaterals</h3>
 <ul>
 <li><strong>Governance collateral:</strong> the fee is negligible against the 1 DASH burn at any scheme (§2.5: ≤ 0.008 DASH even with an SLH-DSA input). The only blocker is the P2PKH-or-unspendable output rule (<code>collateral.cpp:25</code>), not the fee.</li>
-<li><strong>CoinJoin collateral:</strong> sizes make PLAN.md §2.5's problem worse. With PQ inputs a 10,000-duff collateral pays 1.25 to 14 duff/B, so it fails a 100 duff/B floor by 7 to 80 times. &quot;Raise the collateral&quot; stops scaling, and the collateral must be <strong>exempt</strong> (it is checked by the masternode with <code>ATMPIfSaneFee</code> test-accept, <code>coinjoin.cpp:499</code>). Moot until CoinJoin accepts PQ inputs.</li>
+<li><strong>CoinJoin collateral:</strong> sizes make the relay-fee floor issue worse. With PQ inputs a 10,000-duff collateral pays 1.25 to 14 duff/B, so it fails a 100 duff/B floor by 7 to 80 times. &quot;Raise the collateral&quot; stops scaling, and the collateral must be <strong>exempt</strong> (it is checked by the masternode with <code>ATMPIfSaneFee</code> test-accept, <code>coinjoin.cpp:499</code>). Moot until CoinJoin accepts PQ inputs.</li>
 <li><strong>Mixing transactions:</strong> zero-fee through the <code>dstx</code> fee delta. Unaffected by the floor, but PQ inputs make each mix 4 to 40 times more free block space.</li>
 </ul>
 <hr />
 <h2>4. Things nobody has listed</h2>
 <ol>
-<li><strong>Governance votes expose owner keys.</strong> The RPC makes the owner key the voting key when <code>votingAddress</code> is empty (<code>rpc/evo.cpp:235-240</code>). Every vote is a recoverable signature (<code>messagesigner.cpp:91-104</code>), so every such masternode that has voted has published its owner public key. That is takeover by ProUpRegTx (A1). Worth adding to the exposure census (<code>dash-crypto-emergency-plan.md</code> 1.1): count masternodes with <code>keyIDVoting == keyIDOwner</code> that have voted.</li>
+<li><strong>Governance votes expose owner keys.</strong> The RPC makes the owner key the voting key when <code>votingAddress</code> is empty (<code>rpc/evo.cpp:235-240</code>). Every vote is a recoverable signature (<code>messagesigner.cpp:91-104</code>), so every such masternode that has voted has published its owner public key. That is takeover by ProUpRegTx (A1). Worth adding to the exposure census (earlier key-exposure census): count masternodes with <code>keyIDVoting == keyIDOwner</code> that have voted.</li>
 <li><strong>Voting keys are effectively all public.</strong> A voting key is exposed by its first vote, and votes sit on every node and on explorers. Treasury theft needs only voting keys (about 10 % of weight plus enough to outvote opponents), not operator keys (G1).</li>
 <li><strong>Migrating the voting key wipes every vote.</strong> <code>governance.cpp:1233</code> removes a masternode's votes when its voting key changes. Time the cutover <strong>right after a superblock</strong>, with a full cycle to re-vote, or keep the old key valid in parallel until a cutover height.</li>
 <li><strong>Orphan-vote memory amplification</strong>: 1,000,000 entries × lattice votes = 2.7 to 4.9 GB from one key holder (G7). Needs a byte or per-masternode cap before larger votes are accepted. Pre-existing at about 0.35 GB.</li>
@@ -771,7 +771,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>A <code>dstx</code> buys free block space</strong> (0.1 DASH fee delta). A broken operator key lets an attacker mine zero-fee mixing-shaped transactions; with PQ inputs each is 4 to 40 times larger (C2).</li>
 <li><strong>The mainnet spork key is public and its messages still circulate.</strong> Core ignores them (<code>spork.cpp:184-192</code>), but old nodes and third-party clients may not [not verified]. Stop relaying them on mainnet (S1).</li>
 <li><strong>The vote signature format is Bitcoin message signing on mainnet</strong> (<code>vote.cpp:174-184</code>, <code>wallet.cpp:2615-2636</code>; &quot;Harden Spork6&quot; applies to testnet only). Every external voting tool depends on it, and its replacement needs a published spec.</li>
-<li><strong>Platform contested-resource voting</strong> uses identities derived from the masternode voting key hash (<code>platform-impact.md</code> M2). It changes when the voting key changes.</li>
+<li><strong>Platform contested-resource voting</strong> uses identities derived from the masternode voting key hash (earlier Platform impact analysis M2). It changes when the voting key changes.</li>
 </ol>
 <hr />
 <h2>5. What cannot be made quantum safe by 15 March 2027, and the honest fallback</h2>
@@ -816,7 +816,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h2>6. What the lanes cover in this area</h2>
 <ul>
 <li><strong>Lane 1</strong> (<code>dip-bls-larger-curve.md</code> 530-533, 1281, 1981-1993, 2153-2163, 2317-2344): operator-signed governance objects and votes, <code>dsq</code> and <code>dstx</code> checked with the BLS24-509 key where registered. It leaves the voting key (ECDSA), sporks, CoinJoin client signatures and transport, and leaves these objects on an elliptic curve. Recommendation: go directly to the lattice key (claim 4).</li>
-<li><strong>Lane 4</strong> (<code>dip-pq-outputs-tripwire.md</code> 1095-1096, 1679-1782, 1847-1848, 1882-1899, 2071-2074): PQ proposal payees; no superblock after a retirement; CoinJoin stays legacy and stops after it; sporks &quot;not in scope&quot;. It leaves the voting key, operator-signed governance, sporks and CoinJoin.</li>
+<li><strong>Lane 4</strong> (early PQ outputs draft 1095-1096, 1679-1782, 1847-1848, 1882-1899, 2071-2074): PQ proposal payees; no superblock after a retirement; CoinJoin stays legacy and stops after it; sporks &quot;not in scope&quot;. It leaves the voting key, operator-signed governance, sporks and CoinJoin.</li>
 <li><strong>Lanes 2 and 3</strong>: nothing in this area.</li>
 </ul>
 <hr />

@@ -604,7 +604,7 @@ th {
       <td><a href="https://github.com/dashpay/dips/pull/202"><code>dips#202</code></a></td>
       <td>v25.1 (<code>pqai2</code>)</td>
       <td><span class="pill warn">Draft</span></td>
-      <td><strong>PQ Outputs &amp; Dormant <code>ecdsa_freeze</code> (&gt;100 DASH)</strong> — <code>OP_2 &lt;32B&gt;</code> MAST, SHRINCS/SLH-DSA/ML-DSA/hybrid, dormant EHF freeze. <em>Note: PR title still reads "ECDSA Tripwire" (pending owner title update); AssumeUTXO snapshot refusal post-<code>pqai2</code> open.</em></td>
+      <td><strong>PQ Outputs &amp; Dormant <code>ecdsa_freeze</code> (&gt;100 DASH)</strong> — <code>OP_2 &lt;32B&gt;</code> MAST, SHRINCS/SLH-DSA/ML-DSA/hybrid, dormant EHF freeze (PR title &amp; body updated 7 Dec; AssumeUTXO snapshot refusal post-<code>pqai2</code> open).</td>
     </tr>
     <tr>
       <td><a href="https://github.com/dashpay/dips/pull/203"><code>dips#203</code></a></td>
@@ -669,19 +669,19 @@ th {
       <td><a href="https://github.com/dashpay/dash/pull/8349"><code>dash#8349</code></a></td>
       <td><span class="pill accent">Open</span></td>
       <td><code>24.1</code></td>
-      <td>Accept <code>platformban</code> only from a recent Platform quorum. 54/54 CI green; pending 1-commit reorg-refusal fix &amp; human review.</td>
+      <td>Accept <code>platformban</code> only from a recent Platform quorum. 54/54 CI green; optional 1-commit reorg-refusal follow-up awaits owner cherry-pick/drop &amp; human review.</td>
     </tr>
     <tr>
       <td><a href="https://github.com/dashpay/dash/pull/8334"><code>dash#8334</code></a></td>
       <td><span class="pill accent">Open</span></td>
       <td><em>None set</em></td>
-      <td>Adaptive block size limit (<code>cbTx</code> v5, 8 MB ceiling, flat 9 MiB, <code>getblockchaininfo.blocksizelimit</code>). Mainnet &amp; testnet <code>-assumevalid=0</code> syncs passed; needs milestone &amp; human review.</td>
+      <td>Adaptive block size limit (<code>cbTx</code> v5, 8 MB ceiling, flat 9 MiB, <code>getblockchaininfo.blocksizelimit</code>). Mainnet &amp; testnet <code>-assumevalid=0</code> syncs passed; <code>Require a milestone</code> is the only failing check (waiting on <code>24.1</code> vs <code>25</code> decision) &amp; human review.</td>
     </tr>
     <tr>
       <td><a href="https://github.com/dashpay/dash/pull/8313"><code>dash#8313</code></a></td>
-      <td><span class="pill bad">Needs Fix</span></td>
+      <td><span class="pill accent">Open</span></td>
       <td><code>25</code></td>
-      <td>Refuse InstantSend locks signed by retired quorums. Failing <code>Validate PR title</code> check; awaits split-brain design decision.</td>
+      <td>Refuse InstantSend locks signed by retired quorums. CI green (<code>Validate PR title</code> passes); awaits split-brain policy call &amp; human review.</td>
     </tr>
     <tr>
       <td><a href="https://github.com/dashpay/dash/pull/8310"><code>dash#8310</code></a></td>

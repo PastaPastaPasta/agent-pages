@@ -28,7 +28,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </style>
 </head><body><main>
 <nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change. <strong>Updated 7 December 2026: the masternode owner key is ML-DSA-65, the same level as the operator lattice key (it was ML-DSA-87 in earlier drafts); the voting key stays ML-DSA-44.</strong></div>
 <h1>Dash PQAI roadmap to 15 March 2027</h1>
 <p><strong>Draft 46, Saturday 5 December 2026, about 18:31 UTC. For Pasta, QuantumExplorer and knst. Shared by link only.</strong></p>
 <ul>
@@ -132,7 +132,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </ul>
 <p>Decided by Pasta on 4 December. On 15 March 2027, on mainnet:</p>
 <ol>
-<li><strong>Every long-lived key the chain trusts has a lattice key on chain.</strong> Each masternode has an ML-DSA-87 owner key, an ML-DSA-44 voting key and an ML-DSA-65 operator key. Masternodes without them are out of the list.</li>
+<li><strong>Every long-lived key the chain trusts has a lattice key on chain.</strong> Each masternode has an ML-DSA-65 owner key, an ML-DSA-44 voting key and an ML-DSA-65 operator key, and its owner and operator keys must differ. Masternodes without them are out of the list.</li>
 <li><strong>Collateral cannot be taken with the collateral key alone.</strong> The lattice owner key signs a lock transaction that commits the only address the collateral may ever be spent to. That address is most likely a key hash whose public key has never been published, for example on a hardware wallet. Whoever breaks the collateral key can then move the coins only to the owner's own address.</li>
 <li><strong>Anyone can hold coins behind a post-quantum signature.</strong> The output type is active and wallets can use it. The switch that retires ECDSA spending is built and armed, and is fired only on proof of a break.</li>
 <li><strong>Quorums run on a larger curve with a lattice fallback in the binary.</strong> Quorum keys live for hours to days and move to BLS24-509. The fallback (ChainLocks by lattice certificates) ships dormant with a trigger that does not depend on BLS.</li>
@@ -503,7 +503,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>Smaller:</strong> seeds on the command line end up in shell and console history; the vendored ML-DSA code makes CI's fuzz job abort until a sanitizer suppression is added (lane 3 carries the same code).</li>
 </ul>
 </li>
-<li><strong>Keys (decided):</strong> owner ML-DSA-87, voting ML-DSA-44, operator ML-DSA-65 next to the BLS key.</li>
+<li><strong>Keys (decided):</strong> owner ML-DSA-65, voting ML-DSA-44, operator ML-DSA-65 next to the BLS key. The owner key was ML-DSA-87 until 7 December, when it was consolidated on ML-DSA-65; the owner and operator keys must be different keys.</li>
 <li><strong>Rules I gave the lane:</strong>
 <ul>
 <li>Once a masternode has a lattice owner key, no ECDSA owner signature is accepted for it again. This is per masternode and immediate, not a second network-wide date.</li>
@@ -1464,7 +1464,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </tr>
 <tr>
 <td>Identity keys</td>
-<td>ML-DSA-65 exists on <code>v5.2-dev</code> only. At most three ML-DSA keys fit in one identity create or update under the 20 KiB limit. Core's ML-DSA-44 voting and ML-DSA-87 owner keys have no Platform key type</td>
+<td>ML-DSA-65 exists on <code>v5.2-dev</code> only. At most three ML-DSA keys fit in one identity create or update under the 20 KiB limit. Core's ML-DSA-44 voting key has no Platform key type; the ML-DSA-65 owner key uses the same type as the operator key</td>
 <td>Import the operator's ML-DSA-65 key first; add an ML-DSA-44 type for voting; leave the owner key out</td>
 <td>QuantumExplorer</td>
 </tr>

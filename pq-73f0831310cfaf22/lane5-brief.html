@@ -28,7 +28,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </style>
 </head><body><main>
 <nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change. <strong>Updated 7 December 2026: the masternode owner key is ML-DSA-65, the same level as the operator lattice key (it was ML-DSA-87 in earlier drafts); the voting key stays ML-DSA-44.</strong></div>
 <h1>Lane 5: post-quantum masternode keys and the collateral lock</h1>
 <p>Read <code>LANE-COMMON.md</code> first, then <code>LANE-ADDENDUM-1.md</code> and <code>LANE-ADDENDUM-2.md</code> (written for lanes 1 to 4; everything general in them applies to you: fork branch only, no pull requests, issues or comments anywhere, never push to <code>upstream</code> (dashpay/dash), push only to <code>origin</code> (PastaPastaPasta/dash), signed commits, machine rules, the report format, a validator that reads every change it forces as committed). Then this file.</p>
 <h2>Why</h2>
@@ -38,14 +38,14 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li><strong>v25.1</strong> (final about 8 February, active by 15 March): quorums move to BLS24-509 (lane 1), funds get post-quantum outputs (lane 4), a lattice fallback for quorum signing ships dormant (lane 3), and masternodes without the new keys leave the list.</li>
 </ul>
 <p>Pasta's reasoning for doing the keys first: once lattice keys are on chain, every later change (a lattice-based DKG, another short-lived quorum key) is &quot;just more code&quot;, with no further chain-level migration by masternode owners.</p>
-<p>Pasta decided the schemes: <strong>owner key ML-DSA-87, voting key ML-DSA-44, operator lattice key ML-DSA-65</strong> (FIPS 204).</p>
+<p>Pasta decided the schemes: <strong>owner key ML-DSA-65, voting key ML-DSA-44, operator lattice key ML-DSA-65</strong> (FIPS 204). The owner key was first set at ML-DSA-87 and consolidated on ML-DSA-65 on 7 December.</p>
 <h2>A fact the design must start from</h2>
 <p>The call assumed a collateral is safe while its public key is unpublished. It is published for almost every masternode: a ProRegTx with external collateral carries a signature by the collateral key from which the public key is recovered (<code>src/evo/specialtxman.cpp:1224</code> to <code>:1227</code>, used at <code>:1327</code> to <code>:1444</code>). Another thread measured 30 of 3,009 mainnet masternodes whose collateral key has never been exposed. So after the break an attacker can sign for almost any collateral. What protects it is a consensus rule, not the key hash.</p>
 <h2>What to build</h2>
 <p>Branch <code>feat/pq-masternode-keys</code> on <code>origin</code>, from develop <code>342df2f4418</code> (the base of the other four lanes: a combined branch will merge all five). One dormant deployment of its own, as the other lanes have.</p>
 <h3>1. Lattice keys in the masternode record</h3>
 <ul>
-<li><strong>Owner key (ML-DSA-87).</strong> Set by a provider transaction signed by the current owner key: the ECDSA key the first time, the lattice key from then on. <strong>Once a masternode has a lattice owner key, no ECDSA owner signature is accepted for it again</strong> (per masternode, immediately; the call floated switching everyone at v25.1's activation, but per masternode is safer and needs no second date). New registrations after a parameter height must carry one.</li>
+<li><strong>Owner key (ML-DSA-65).</strong> Set by a provider transaction signed by the current owner key: the ECDSA key the first time, the lattice key from then on. <strong>Once a masternode has a lattice owner key, no ECDSA owner signature is accepted for it again</strong> (per masternode, immediately; the call floated switching everyone at v25.1's activation, but per masternode is safer and needs no second date). New registrations after a parameter height must carry one.</li>
 <li><strong>Voting key (ML-DSA-44).</strong> Set by the owner. Governance votes that today need the ECDSA voting key are signed by it once it is set.</li>
 <li><strong>Operator lattice key (ML-DSA-65).</strong> It sits next to the BLS12-381 operator key, which stays (quorums need it until v25.1 and BLS24-509 after). Decide and argue who may add it: the owner by ProUpRegTx (QuantumExplorer's position: it is the long-term rule), or the operator once with its BLS key (Pasta's position: the operator is who has the key). You may allow both for the first registration if you can show it is safe. Once set, the things an operator authorises alone (ProUpServTx, ProUpRevTx, <code>mnauth</code>) need the lattice key <strong>as well as</strong> the BLS key (&quot;both must sign&quot;), so neither a BLS break nor an ML-DSA flaw alone takes over the role.</li>
 <li><strong>Proof of possession</strong> for every new key at registration.</li>

@@ -28,7 +28,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </style>
 </head><body><main>
 <nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change. <strong>Updated 7 December 2026: the masternode owner key is ML-DSA-65, the same level as the operator lattice key (it was ML-DSA-87 in earlier drafts); the voting key stays ML-DSA-44.</strong> Figures for ML-DSA-87 below are kept only as a comparison.</div>
 <h1>Audit A3: governance, sporks, CoinJoin and other masternode-signed messages</h1>
 <p>Source: Dash Core develop <code>342df2f4418</code>, read-only at <code>&lt;lane worktree&gt;</code>. Every <code>file:line</code> is relative to its <code>src/</code> directory. Nothing was built or run. The numbers come from the measured table in <code>AUDIT-COMMON.md</code> and from serialisations computed from the code.</p>
 <p>Tags: <strong>[traced]</strong> means read in the code; <strong>[inferred]</strong> means a conclusion from code that was read but not exercised; <strong>[not verified]</strong> means ecosystem knowledge or an assumption that was not checked here.</p>
@@ -699,7 +699,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <p><strong>Recommendation, with the arithmetic:</strong></p>
 <ul>
 <li><strong>Voting: ML-DSA-44.</strong> It is the volume key. 44 against 65 saves 889 B per vote: about 107 MB per cycle at 120,000 votes and 2.7 MB per proposal at 3,000 voters. The treasury that a voting-key forgery steals is bounded per cycle, and votes can be re-cast with a new key. The NIST category 2 margin suffices.</li>
-<li><strong>Owner: ML-DSA-87 (or SLH-DSA-128s, see claim 3)</strong>, with <strong>only a 32-byte hash in the list</strong>, revealing key and signature in each owner-signed transaction. Cost: 2,592 + 4,627 = 7,219 B per owner transaction, a few per masternode per lifetime. Over 3,000 masternodes that is about 22 MB once, in blocks. The list cost is nil. It fits <code>MAX_TX_EXTRA_PAYLOAD</code> = 10,000 if no other PQ key is in the same payload (A1). The owner key controls the payout, the operator and the voting key, so the strongest level costs almost nothing here.</li>
+<li><strong>Owner: ML-DSA-87 (or SLH-DSA-128s, see claim 3)</strong>, with <strong>only a 32-byte hash in the list</strong>, revealing key and signature in each owner-signed transaction. Cost: 2,592 + 4,627 = 7,219 B per owner transaction, a few per masternode per lifetime. Over 3,000 masternodes that is about 22 MB once, in blocks. The list cost is nil. It fits <code>MAX_TX_EXTRA_PAYLOAD</code> = 10,000 if no other PQ key is in the same payload (A1). The owner key controls the payout, the operator and the voting key, so the strongest level costs almost nothing here. <em>Decided 7 December: the owner key is ML-DSA-65 (1,952 + 3,309 = 5,261 B per owner transaction).</em></li>
 <li><strong>Operator lattice key: A1/A2's choice.</strong> For my messages, 44 against 65 is 889 B per trigger vote (≈ 5 MB per cycle at 6,000 trigger votes) and per dsq; negligible either way. The list cost of the key (1,312 against 1,952 B × 3,000 = 3.9 against 5.9 MB in full-node state) matters more.</li>
 </ul>
 <p>So the call's split is right in direction. The owner key can be 87 only because it is <strong>not</strong> stored in full in the list and signs rarely.</p>
@@ -823,7 +823,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <h2>7. Open questions for Pasta</h2>
 <ol>
 <li><strong>Voting key level: ML-DSA-44?</strong> Recommend <strong>yes</strong> (claim 2: about 107 MB per cycle less than 65 at full participation).</li>
-<li><strong>Owner key: ML-DSA-87 or SLH-DSA-128s, with a hash in the list?</strong> Recommend <strong>SLH-DSA-128s</strong>: hash-only assumption, 32-byte key, rare signatures (claim 3). Choose ML-DSA-87 if one signature family for all masternode keys matters more.</li>
+<li><strong>Owner key: ML-DSA-87 or SLH-DSA-128s, with a hash in the list?</strong> Recommend <strong>SLH-DSA-128s</strong>: hash-only assumption, 32-byte key, rare signatures (claim 3). Choose ML-DSA-87 if one signature family for all masternode keys matters more. <em>Decided: one family, at ML-DSA-65 for the owner key.</em></li>
 <li><strong>Full PQ voting key in the list state, digest in the SML?</strong> Recommend <strong>yes</strong> (claim 1). This is A1's <code>mnlistdiff</code> call.</li>
 <li><strong>Operator-signed governance and CoinJoin: skip BLS24-509 and go straight to lattice?</strong> Recommend <strong>yes</strong> (claim 4).</li>
 <li><strong>Voting cutover timing.</strong> Recommend accepting PQ votes from v25.0 activation and refusing ECDSA votes from the first superblock after 15 March, with the old key valid in parallel until then, so no owner loses votes to <code>governance.cpp:1233</code>.</li>
@@ -839,7 +839,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 <li>Where voting key = owner key (the RPC default for an empty <code>votingAddress</code>, <code>rpc/evo.cpp:239</code>), every vote also published the owner key: takeover via ProUpRegTx.</li>
 <li>&quot;Just swap the key&quot; is partly true. It is medium Core work: 96-byte vote and object caps, size-based key dispatch, message-magic signing, wallet key type, activation by height (votes decide superblock validity), and a voting-key change deletes all of a masternode's votes (<code>governance.cpp:1233</code>).</li>
 <li>Costs at ML-DSA-44 / 65 / 87: 2,507 / 3,396 / 4,714 B per vote, 7.5 / 10.2 / 14.1 MB per proposal at 3,000 voters, about 301 / 408 / 566 MB of sync per cycle at 40 proposals. Store the full key in the list and only a digest for light clients.</li>
-<li>Recommended levels: voting ML-DSA-44; owner SLH-DSA-128s (or ML-DSA-87) with only a hash in the list, at about 7.2 to 7.9 KB per rare owner transaction. &quot;Hash-based is one-time&quot; is wrong: SLH-DSA is stateless and many-time.</li>
+<li>Recommended levels: voting ML-DSA-44; owner SLH-DSA-128s (or ML-DSA-87) with only a hash in the list, at about 7.2 to 7.9 KB per rare owner transaction. <em>Decided: voting ML-DSA-44, owner ML-DSA-65.</em> &quot;Hash-based is one-time&quot; is wrong: SLH-DSA is stateless and many-time.</li>
 <li>The orphan-vote cache (1 M entries) grows from about 0.35 GB to 2.7 to 4.9 GB with lattice votes, reachable by one key holder; cap it in bytes in v25.0.</li>
 <li>Sporks are inert on mainnet in Core (<code>spork.cpp:184-192</code>), but the mainnet spork key is public and messages still relay; stop relaying them in v25.0.</li>
 <li>CoinJoin has no elliptic-curve privacy to break. The masternode sees each participant's linkage, so the risks are recorded BIP324 traffic, hijacked masternode identities and keys leaked in failed sessions and collaterals. dsq and dstx should move to the operator's lattice key.</li>

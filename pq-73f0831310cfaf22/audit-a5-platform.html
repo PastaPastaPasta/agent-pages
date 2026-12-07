@@ -28,7 +28,7 @@ ul.docs{padding-left:1.1em}ul.docs li{margin:.5em 0}.d{color:var(--mut);font-siz
 </style>
 </head><body><main>
 <nav><a href="./">All documents</a></nav>
-<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change.</div>
+<div class="banner">Working document, shared by link. Draft of 4 December 2026. Not an announcement; dates and designs will change. <strong>Updated 7 December 2026: the masternode owner key is ML-DSA-65, the same level as the operator lattice key (it was ML-DSA-87 in earlier drafts); the voting key stays ML-DSA-44.</strong></div>
 <h1>Audit A5: Platform consensus (Drive, Tenderdash, the protocol library, rust-dashcore)</h1>
 <p>Status: reading audit, 4 December 2026. Nothing was built, run, fetched or changed in any checkout.
 Input for QuantumExplorer (Platform owner) and for the roadmap; nothing here is to be implemented
@@ -399,8 +399,8 @@ keys. That distinction recurs below.</p>
 <td>secp256k1, owner's cold wallet</td>
 <td>Hash on Core; the public key is revealed by the first owner signature (any <code>ProUpRegTx</code>, <code>ProUpRevTx</code>)</td>
 <td>(a) Withdraw the identity's credits, but only to the payout address: a nuisance, not theft [code + inferred]</td>
-<td>Map Core's lattice owner key (ML-DSA-87, lane 5) to a new key type, or let it lapse: the owner withdrawal adds nothing the payout key (M2) cannot do</td>
-<td>ML-DSA-87: key 2,592 B, sig 4,627 B</td>
+<td>Map Core's lattice owner key (ML-DSA-65, lane 5) to a new key type, or let it lapse: the owner withdrawal adds nothing the payout key (M2) cannot do</td>
+<td>ML-DSA-65: key 1,952 B, sig 3,309 B</td>
 <td>Platform protocol</td>
 <td>Lane 5 RPC fields</td>
 <td>Can wait. Small</td>
@@ -902,7 +902,7 @@ release, and it is not optional. The role moves in a later Core deployment.</p>
 <tbody>
 <tr>
 <td>R1</td>
-<td>Lane 5: new JSON fields in <code>protx info</code>, <code>protx listdiff</code>, <code>masternodelist</code> for the lattice owner (ML-DSA-87), voting (ML-DSA-44) and operator (ML-DSA-65) keys, as hex keys or 32-byte hashes. <strong>Existing fields keep their type.</strong> Lane 4: a PQ payout appears in a new field (for example <code>payoutScript</code>), never as an unparsable <code>payoutAddress</code></td>
+<td>Lane 5: new JSON fields in <code>protx info</code>, <code>protx listdiff</code>, <code>masternodelist</code> for the lattice owner (ML-DSA-65), voting (ML-DSA-44) and operator (ML-DSA-65) keys, as hex keys or 32-byte hashes. <strong>Existing fields keep their type.</strong> Lane 4: a PQ payout appears in a new field (for example <code>payoutScript</code>), never as an unparsable <code>payoutAddress</code></td>
 <td>V4, M1–M5</td>
 <td>Code-complete 18 Dec (v25.0); lane 4 before v25.1 RC</td>
 </tr>
@@ -1020,7 +1020,7 @@ in protocol 16 or 17. It is the only place where a single forged quorum signatur
 unbounded value.</li>
 <li><strong>Q6. Which lattice keys should Platform import?</strong> <em>Recommendation:</em> operator ML-DSA-65 first
 (no new key type, serves M5). Then voting ML-DSA-44, which needs an <code>ML_DSA_44</code> type (M3).
-Leave owner ML-DSA-87 out unless the owner identity gains a use (M1). Store hashes, with the
+The owner key is ML-DSA-65 too, so it would need no new type; still leave it out unless the owner identity gains a use (M1). Store hashes, with the
 key carried in the transition, rather than whole keys in state, if votes are rare.</li>
 <li><strong>Q7. The ML-KEM wrapper for shielded notes and DashPay requests (S2, S3).</strong> Pasta said to
 follow Zcash for the pool. <em>Recommendation:</em> still add the identity ML-KEM key type and the
